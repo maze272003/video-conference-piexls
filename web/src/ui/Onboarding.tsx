@@ -8,20 +8,25 @@ const previewSlug = (name: string, slug: string) => {
   return base.slice(0, 63);
 };
 
-/** Onboarding wizard, steps 1–2: create the organization, then confirm the setup. */
+/** Onboarding wizard: 1 organization → 2 confirm → 3 first team → 4 first workspace.
+ * The server's onboarding_step decides which step renders (refresh-safe, no local flags). */
 export function Onboarding() {
   const orgs = useStore((s) => s.orgs);
-  const step = orgs.length === 0 ? 1 : 2;
+  const activeOrg = useStore((s) => s.activeOrg);
+  // step 2 (confirmation) and step 3 (team form) share the server's "organization created"
+  // state; Continue switches locally, the team create advances the server step to 3.
+  const [teamForm, setTeamForm] = useState(false);
+  const step = orgs.length === 0 ? 1 : activeOrg?.onboardingStep === 3 ? 4 : activeOrg?.onboardingStep !== 2 || teamForm ? 3 : 2;
 
   return (
     <main className="join">
       <div className="join-card onboarding">
         <div className="onboarding-steps" aria-label={t("on.progress")}>
-          <span className={"step" + (step >= 1 ? " on" : "")}>1</span>
-          <span className="step-line" aria-hidden="true" />
-          <span className={"step" + (step >= 2 ? " on" : "")}>2</span>
+          {[1, 2, 3, 4].map((n) => (
+            <span key={n} className={"step" + (step >= n ? " on" : "")}>{n}</span>
+          ))}
         </div>
-        {step === 1 ? <Step1 /> : <Step2 />}
+        {step === 1 ? <Step1 /> : step === 2 ? <Step2 onContinue={() => setTeamForm(true)} /> : step === 3 ? <Step3 /> : <Step4 />}
       </div>
     </main>
   );
@@ -90,7 +95,7 @@ function Step1() {
   );
 }
 
-function Step2() {
+function Step2(props: { onContinue: () => void }) {
   const activeOrg = useStore((s) => s.activeOrg);
   const org = activeOrg ?? useStore((s) => s.orgs)[0];
   const [busy, setBusy] = useState(false);
@@ -102,11 +107,11 @@ function Step2() {
   const finish = async () => {
     if (busy) return;
     setBusy(true);
-    await fetch("/api/orgs/" + org.slug + "/onboarding/complete", { method: "POST" }).catch(() => {});
     try {
       await refreshMe();
     } finally {
       setBusy(false);
+      props.onContinue(); // stay in the wizard: the team form is step 3
     }
   };
 
@@ -123,7 +128,96 @@ function Step2() {
       </div>
       <small className="muted slug-preview">{t("on.urlPreview", { url: "/organizations/" + org.slug })}</small>
       <button className="primary" disabled={busy} onClick={() => void finish()}>{t("on.continueSetup")}</button>
-      <button className="btn" disabled={busy} onClick={() => void finish()}>{t("on.gotoDashboard")}</button>
+      <button className="btn" disabled={busy} onClick={() => void finish()}>{t("on.skipForNow")}</button>
     </div>
+  );
+}
+
+
+/** Step 3: create the first team. The creator becomes the team owner. */
+function Step3() {
+  const activeOrg = useStore((s) => s.activeOrg);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const preview = (slug || name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !name.trim() || !activeOrg) return;
+    setBusy(true);
+    setErr("");
+    const r = await fetch("/api/orgs/" + activeOrg.slug + "/teams", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim(), slug: preview || undefined }),
+    }).catch(() => null);
+    if (!r || !r.ok) {
+      const j = r ? await r.json().catch(() => ({})) : {};
+      setErr((j as { error?: string }).error ?? t("on.error"));
+      setBusy(false);
+      return;
+    }
+    await refreshMe(); // onboardingStep=3 renders step 4
+  };
+
+  return (
+    <form className="onboarding-form" onSubmit={submit}>
+      <h1>{t("on.teamReadyTitle")}</h1>
+      <p className="muted">{t("on.teamReadyHint")}</p>
+      <label className="field"><span>{t("team.name")}</span>
+        <input autoFocus maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="field"><span>{t("team.slugLabel")}</span>
+        <input maxLength={63} placeholder={preview} value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <small className="slug-preview">{t("on.urlPreview", { url: "/organizations/" + (activeOrg?.slug ?? "…") + "/teams/" + (preview || "…") })}</small></label>
+      {err && <p className="error" role="alert">{err}</p>}
+      <button className="primary" disabled={busy || !name.trim()}>{t("on.createTeam")}</button>
+    </form>
+  );
+}
+
+/** Step 4: create the first workspace (starter office template), or skip for now. */
+function Step4() {
+  const activeOrg = useStore((s) => s.activeOrg);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const preview = (slug || name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
+
+  const create = async (withOffice: boolean) => {
+    if (busy || !activeOrg) return;
+    setBusy(true);
+    setErr("");
+    if (withOffice) {
+      const r = await fetch("/api/orgs/" + activeOrg.slug + "/workspaces", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: (name.trim() || "Team Office"), slug: preview || undefined, teamId: undefined, access: "org" }),
+      }).catch(() => null);
+      if (!r || !r.ok) {
+        const j = r ? await r.json().catch(() => ({})) : {};
+        setErr((j as { error?: string }).error ?? t("on.error"));
+        setBusy(false);
+        return;
+      }
+    } else {
+      await fetch("/api/orgs/" + activeOrg.slug + "/onboarding/complete", { method: "POST" }).catch(() => {});
+    }
+    await refreshMe();
+  };
+
+  return (
+    <form className="onboarding-form" onSubmit={(e) => { e.preventDefault(); void create(true); }}>
+      <h1>{t("on.wsReadyTitle")}</h1>
+      <p className="muted">{t("on.wsReadyHint")}</p>
+      <label className="field"><span>{t("ws.name")}</span>
+        <input maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ws.defaultName")} /></label>
+      <label className="field"><span>{t("on.orgSlug")}</span>
+        <input maxLength={63} placeholder={preview} value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <small className="slug-preview">{t("on.urlPreview", { url: "/organizations/" + (activeOrg?.slug ?? "…") + "/workspaces/" + (preview || "…") })}</small></label>
+      {err && <p className="error" role="alert">{err}</p>}
+      <button className="primary" disabled={busy}>{t("on.createWorkspace")}</button>
+      <button type="button" className="btn" disabled={busy} onClick={() => void create(false)}>{t("on.skipForNow")}</button>
+    </form>
   );
 }

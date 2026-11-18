@@ -167,3 +167,22 @@ func TestTeamScoping(t *testing.T) {
 		t.Fatalf("cross-org department must be rejected: %v", err)
 	}
 }
+
+// The world role merges both sources: legacy office promotions keep working, org guests stay
+// restricted (ws.go regression guard for the phase-3 admin scenario).
+func TestMergeWorkspaceRole(t *testing.T) {
+	cases := []struct{ legacy, derived, want string }{
+		{"admin", "member", "admin"}, // office promotion survives the org derivation
+		{"member", "admin", "admin"}, // org/team roles grant admin
+		{"member", "member", "member"},
+		{"", "member", "member"},
+		{"member", "guest", "guest"}, // an org guest is restricted even with a legacy office row // legacy office member keeps working
+		{"guest", "member", "member"},
+		{"guest", "guest", "guest"}, // org guests stay restricted
+	}
+	for _, c := range cases {
+		if got := MergeWorkspaceRole(c.legacy, c.derived); got != c.want {
+			t.Errorf("MergeWorkspaceRole(%q, %q) = %q, want %q", c.legacy, c.derived, got, c.want)
+		}
+	}
+}

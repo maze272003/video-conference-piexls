@@ -320,3 +320,26 @@ func TestEnsureOfficeMirrorsMembersIntoTheOrganization(t *testing.T) {
 		t.Fatalf("session ownership must be enforced: %v", err)
 	}
 }
+
+// The bootstrap organization of a fresh install is legacy-operational: office joiners must
+// never be pushed through the onboarding wizard (regression: fresh joiners hit the wizard).
+func TestEnsureOfficeBootstrapsAnOnboardedOrganization(t *testing.T) {
+	s := newOrgStore(t)
+	ctx := context.Background()
+	if _, err := s.EnsureOffice(ctx, "default", "Office", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EnsureOffice(ctx, "default", "Office", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	uid := orgUser(t, s, "Mia")
+	_ = uid
+	first, _, err := s.AddMember(ctx, 1, "Mia", []byte("{}"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if org, err := s.OrganizationByID(ctx, 1); err != nil || !org.OnboardingDone {
+		t.Fatalf("bootstrap org must be onboarded: %+v %v", org, err)
+	}
+	_ = first
+}

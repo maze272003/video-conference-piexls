@@ -56,7 +56,7 @@ RETURNING office_id, role`, hashToken(tok), time.Now().Unix()).Scan(&inv.OfficeI
 
 func (s *Store) OfficeByID(ctx context.Context, id int64) (*Office, error) {
 	o := &Office{}
-	err := s.DB.QueryRowContext(ctx, `SELECT id,COALESCE(org_id,0),slug,COALESCE(ws_slug,slug),name,map_json,map_rev FROM offices WHERE id=?`, id).Scan(&o.ID, &o.OrgID, &o.Slug, &o.WsSlug, &o.Name, &o.MapJSON, &o.MapRev)
+	err := s.DB.QueryRowContext(ctx, `SELECT id,COALESCE(org_id,0),COALESCE(team_id,0),slug,COALESCE(ws_slug,slug),name,map_json,map_rev,COALESCE(archived,0) FROM offices WHERE id=?`, id).Scan(&o.ID, &o.OrgID, &o.TeamID, &o.Slug, &o.WsSlug, &o.Name, &o.MapJSON, &o.MapRev, &o.Archived)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

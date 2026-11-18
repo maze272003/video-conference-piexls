@@ -43,6 +43,7 @@ type Area struct {
 	Floor    string `json:"floor"`
 	Access   Access `json:"access"`
 	Capacity int    `json:"capacity,omitempty"`
+	Archived bool   `json:"archived,omitempty"` // stored but excluded from the compiled world
 }
 
 type Prop struct {
@@ -273,6 +274,12 @@ func Compile(m *Map) (*Compiled, error) {
 	if err := Validate(m); err != nil {
 		return nil, err
 	}
+	// archived rooms are kept in the stored map but excluded from the compiled world
+	if hasArchived(m.Areas) {
+		fm := *m
+		fm.Areas = withoutArchived(m.Areas)
+		m = &fm
+	}
 	c := &Compiled{Map: m, W: m.W, H: m.H, Solid: make([]bool, m.W*m.H), AreaAt: make([]int16, m.W*m.H),
 		Portals: map[int]Point{}, Spotlights: map[int]struct{}{}}
 	for y, row := range m.Walls {
@@ -325,6 +332,25 @@ func Compile(m *Map) (*Compiled, error) {
 	}
 	c.JSON = encodeWire(c)
 	return c, nil
+}
+
+func hasArchived(areas []Area) bool {
+	for _, a := range areas {
+		if a.Archived {
+			return true
+		}
+	}
+	return false
+}
+
+func withoutArchived(areas []Area) []Area {
+	out := make([]Area, 0, len(areas))
+	for _, a := range areas {
+		if !a.Archived {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func encodeWire(c *Compiled) []byte {

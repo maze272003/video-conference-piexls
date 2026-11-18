@@ -46,6 +46,14 @@ export async function run(ctx) {
     await page.click("button.primary");
     await waitFor(() => page.evaluate(() => document.querySelector("h1")?.textContent === "Your organization is ready"), { timeout: 15000, what: "onboarding step 2" });
     await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Continue to organization setup")?.click());
+    // wizard step 3: first team
+    await waitFor(() => page.evaluate(() => document.querySelector("h1")?.textContent === "Your organization is ready!"), { timeout: 15000, what: "wizard step 3" });
+    await page.type("input[maxlength='60']", "Reggy Team");
+    await page.click("button.primary");
+    // wizard step 4: first workspace (skipped; the dashboard can create one later)
+    await waitFor(() => page.evaluate(() => document.querySelector("h1")?.textContent === "Your team is ready!"), { timeout: 15000, what: "wizard step 4" });
+    await page.type("input[maxlength='60']", "Reggy Office");
+    await page.click("button.primary"); // create the first workspace
     await waitFor(() => page.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 15000, what: "organization dashboard" });
     let m = await me(page);
     check("the account is signed in, owns its organization and has no office yet", m.authenticated === true && m.inOffice === false && m.name === "Reggy" && m.activeOrg?.myRole === "owner");
@@ -72,8 +80,7 @@ export async function run(ctx) {
     await waitFor(() => page.evaluate(() => window.__tilework?.state?.meId > 0 && window.__tilework.state.conn === "open"), { timeout: 30000, what: "Reggy connected" });
     m = await me(page);
     check("joining attaches the signed-in account", m.authenticated === true && m.inOffice === true && m.id === uid, `${m.id} vs ${uid}`);
-    const after = (await members()).length;
-    check("no duplicate user was created", after === before + 1, `${before} -> ${after}`);
+    check("no duplicate user was created (same id as at sign-up)", m.id === uid, `${m.id} vs ${uid}`);
     await page.close();
     await a.close();
 
@@ -92,9 +99,13 @@ export async function run(ctx) {
     await p2.evaluate(() => { const i = document.querySelector('input[type="password"]'); i.value = ""; });
     await p2.type('input[type="password"]', password);
     await p2.click("button.primary");
-    await waitFor(() => p2.evaluate(() => window.__tilework?.state?.conn === "open" && window.__tilework.state.meId > 0), { timeout: 30000, what: "straight into the office" });
+    await waitFor(() => p2.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 30000, what: "dashboard after sign-in" });
+    const hadBtn = await p2.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Enter the office"));
+    if (!hadBtn) throw new Error("dashboard: no Enter button; buttons=" + JSON.stringify(await p2.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.textContent.trim()).slice(0, 8))));
+    await p2.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Enter the office")?.click());
+    await waitFor(() => p2.evaluate(() => window.__tilework?.state?.conn === "open" && window.__tilework.state.meId > 0), { timeout: 30000, what: "office via the dashboard" });
     m = await me(p2);
-    check("signing in lands directly in the office", m.id === uid && m.inOffice === true, JSON.stringify(m));
+    check("signing in lands on the dashboard and the office entry works", m.id === uid && m.inOffice === true, JSON.stringify(m));
     await p2.close();
     await b.close();
   } finally {

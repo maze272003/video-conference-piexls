@@ -143,6 +143,7 @@ func (s *Server) createOrg(w http.ResponseWriter, r *http.Request) {
 			s.log.Error("bind org session", "err", serr)
 		}
 	}
+	_ = s.st.SetOnboardingStep(r.Context(), org.ID, 2) // wizard: organization created
 	s.auditOrg(r, org.ID, se.UserID, "org.create", org.ID, org.Slug, "")
 	writeJSON(w, http.StatusOK, orgJSON(org, "owner"))
 }

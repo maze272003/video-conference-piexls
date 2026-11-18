@@ -102,6 +102,22 @@ func CanManageDepartment(orgRole, deptRole string) bool {
 	return deptRole == "admin"
 }
 
+// MergeWorkspaceRole combines the legacy office membership role with the org/team-derived
+// workspace role. Admin wins from either source (office promotions keep working); an org
+// guest is restricted even if a legacy office row says otherwise.
+func MergeWorkspaceRole(legacy, derived string) string {
+	if derived == "guest" {
+		return "guest" // an org guest is restricted even if a legacy office row says otherwise
+	}
+	if legacy == "admin" || derived == "admin" {
+		return "admin"
+	}
+	if legacy == "member" || derived == "member" {
+		return "member"
+	}
+	return legacy
+}
+
 // EffectiveWorkspaceRole maps org/team roles onto the world's binary admin|member contract:
 // organization owners/admins and team owners/admins administer the workspace they enter.
 func EffectiveWorkspaceRole(orgRole, teamRole string) string {

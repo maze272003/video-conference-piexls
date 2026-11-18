@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"tilework/internal/authz"
 	"tilework/internal/store"
 	"tilework/internal/world"
 )
@@ -30,17 +31,57 @@ type inMsg struct {
 
 const maxFrame = 2048
 
+func ptrVal(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	se, err := s.session(r)
 	if err != nil {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	office, err := s.st.OfficeBySlug(r.Context(), s.cfg.OfficeSlug)
-	if err != nil || se.OfficeID == nil || office.ID != *se.OfficeID {
-		// single-office deployment for now: the session must belong to it
+	var office *store.Office
+	if se.OfficeID != nil {
+		office, err = s.st.OfficeByID(r.Context(), *se.OfficeID)
+	} else {
+		// legacy single-office sessions (never bound): the configured default office
+		office, err = s.st.OfficeBySlug(r.Context(), s.cfg.OfficeSlug)
+	}
+	if err != nil || office == nil {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
+	}
+	// admission is re-checked on EVERY connect: removal from the organization/team,
+	// workspace archival, or suspension must cut off retained sessions immediately.
+	if office.Archived {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if ok, aerr := s.st.CanJoinWorkspace(r.Context(), office.OrgID, office.ID, se.UserID); aerr != nil || !ok {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	// organization-aware workspace authorization replaces the legacy office role where the
+	// office belongs to an organization: org admins and team owners/admins administer, guests
+	// stay restricted (the world enforces per-area access from this role).
+	role := se.Role // legacy office membership (join flow, office promotions)
+	if office.OrgID > 0 {
+		teamRole := ""
+		if office.TeamID > 0 {
+			teamRole, _ = s.st.TeamRole(r.Context(), office.OrgID, office.TeamID, se.UserID)
+		}
+		orgRole := se.OrgRole
+		if office.OrgID != ptrVal(se.OrgID) || se.OrgRole == "" {
+			if or, oerr := s.st.OrgRole(r.Context(), office.OrgID, se.UserID); oerr == nil {
+				orgRole = or
+			}
+		}
+		// both sources grant admin: office promotions and org/team roles stay compatible
+		role = authz.MergeWorkspaceRole(role, authz.EffectiveWorkspaceRole(orgRole, teamRole))
 	}
 	wd, err := s.worldFor(office)
 	if err != nil {
@@ -60,12 +101,19 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	defer cancel()
 
-	role := se.Role
 	// The world calls this synchronously, right before it closes the outbound channel, so the writer
 	// below always knows the reason when it sees the channel close. It must stay non-blocking.
 	var closeReason atomic.Uint32
+	lastX, lastY := se.LastX, se.LastY
+	if office.OrgID > 0 {
+		if x, y, ok, perr := s.st.WorkspacePosition(r.Context(), office.ID, se.UserID); perr == nil && ok {
+			lastX, lastY = &x, &y
+		} else {
+			lastX, lastY = nil, nil // never leak another workspace's coordinates
+		}
+	}
 	conn, err := wd.Join(ctx, world.UserInfo{ID: uint32(se.UserID), Name: se.Name, Avatar: se.Avatar, Role: role,
-		LastX: se.LastX, LastY: se.LastY}, func(reason world.KickReason) { closeReason.Store(uint32(reason)) })
+		LastX: lastX, LastY: lastY}, func(reason world.KickReason) { closeReason.Store(uint32(reason)) })
 	if err != nil {
 		c.Close(websocket.StatusTryAgainLater, "office unavailable")
 		return

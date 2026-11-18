@@ -102,6 +102,16 @@ func (s *Store) DepartmentByID(ctx context.Context, orgID, deptID int64) (*Depar
 	return d, err
 }
 
+// DepartmentName returns one department display name (org-scoped).
+func (s *Store) DepartmentName(ctx context.Context, orgID, deptID int64) (string, error) {
+	var name string
+	err := s.DB.QueryRowContext(ctx, `SELECT name FROM departments WHERE org_id=? AND id=?`, orgID, deptID).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return name, err
+}
+
 func (s *Store) DepartmentBySlug(ctx context.Context, orgID int64, slug string) (*Department, error) {
 	d, err := scanDepartment(s.DB.QueryRowContext(ctx, `SELECT `+deptColumns+` FROM departments WHERE org_id=? AND slug=?`, orgID, slug))
 	if errors.Is(err, sql.ErrNoRows) {

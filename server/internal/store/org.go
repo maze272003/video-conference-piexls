@@ -21,6 +21,7 @@ type Organization struct {
 	Status            string // active | suspended | archived
 	AllowJoinRequests bool
 	OnboardingDone    bool
+	OnboardingStep    int
 	CreatedBy         int64
 	CreatedAt         int64
 }
@@ -37,7 +38,7 @@ func scanOrganization(row interface{ Scan(...any) error }) (*Organization, error
 	o := &Organization{}
 	var createdBy sql.NullInt64
 	err := row.Scan(&o.ID, &o.Slug, &o.Name, &o.Description, &o.LogoSpec, &o.Status,
-		&o.AllowJoinRequests, &o.OnboardingDone, &createdBy, &o.CreatedAt)
+		&o.AllowJoinRequests, &o.OnboardingDone, &o.OnboardingStep, &createdBy, &o.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +46,7 @@ func scanOrganization(row interface{ Scan(...any) error }) (*Organization, error
 	return o, nil
 }
 
-const orgColumns = `id, slug, name, description, logo_spec, status, allow_join_requests, onboarding_done, created_by, created_at`
+const orgColumns = `id, slug, name, description, logo_spec, status, allow_join_requests, onboarding_done, onboarding_step, created_by, created_at`
 
 // CreateOrganization inserts the organization and its owner membership in one transaction.
 // The caller must have validated the slug (format + reserved words); a taken slug yields ErrSlugTaken.

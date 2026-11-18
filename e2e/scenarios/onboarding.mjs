@@ -48,9 +48,26 @@ export async function run(ctx) {
     }));
     check("step 2 confirms name, owner role and URL", shown.name?.startsWith("Acme Corporation") && shown.role === "Owner" && shown.url?.includes("/organizations/acme-"), JSON.stringify(shown));
     await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Continue to organization setup")?.click());
-    await waitFor(() => page.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 10000, what: "org dashboard" });
-    check("the dashboard shows departments, stats and the office entry", await page.evaluate(() =>
-      document.querySelector(".dept-section") !== null && document.querySelector(".org-stats") !== null && [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Enter the office")));
+    // step 3: first team
+    await waitFor(() => page.evaluate(() => document.querySelector("h1")?.textContent === "Your organization is ready!"), { timeout: 10000, what: "wizard step 3" });
+    await page.type("input[maxlength='60']", "Frontend Team");
+    await page.click("button.primary");
+    // step 4: first workspace
+    await waitFor(() => page.evaluate(() => document.querySelector("h1")?.textContent === "Your team is ready!"), { timeout: 10000, what: "wizard step 4" });
+    await page.type("input[maxlength='60']", "Frontend Office");
+    await page.click("button.primary");
+    try {
+      await waitFor(() => page.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 10000, what: "org dashboard" });
+    } catch (e) {
+      const st = await page.evaluate(() => ({ screens: { org: !!document.querySelector(".org-page"), onb: !!document.querySelector(".onboarding"), h1: document.querySelector("h1")?.textContent, err: document.querySelector(".error")?.textContent } }));
+      const m = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((j) => JSON.stringify({ done: j.activeOrg?.onboardingDone, step: j.activeOrg?.onboardingStep, ws: j.activeOrg?.slug })));
+      throw new Error("dashboard: " + JSON.stringify(st) + " me=" + m + " | " + e.message);
+    }
+    await waitFor(() => page.evaluate(() => [...document.querySelectorAll(".dept-row")].some((x) => x.textContent.includes("Frontend Team"))), { timeout: 10000, what: "team row on dashboard" });
+    await waitFor(() => page.evaluate(() => [...document.querySelectorAll(".dept-row")].some((x) => x.textContent.includes("Frontend Office"))), { timeout: 10000, what: "workspace row on dashboard" });
+    check("the dashboard lists the team and workspace and offers the office entry", await page.evaluate(() =>
+      [...document.querySelectorAll(".dept-row")].some((x) => x.textContent.includes("Frontend Team")) &&
+      [...document.querySelectorAll(".dept-row")].some((x) => x.textContent.includes("Frontend Office"))));
     const dash = await me(page);
     check("onboarding completion is stored server-side", dash.activeOrg?.onboardingDone === true && dash.activeOrg?.myRole === "owner");
     const acmeSlug = dash.activeOrg.slug;

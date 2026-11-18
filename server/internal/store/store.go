@@ -27,13 +27,15 @@ type Store struct {
 }
 
 type Office struct {
-	ID      int64
-	OrgID   int64 // 0 only for rows created before migration 008 and never touched since
-	Slug    string
-	WsSlug  string // per-(org,team) route slug; falls back to Slug for pre-008 rows
-	Name    string
-	MapJSON string
-	MapRev  int64
+	ID       int64
+	OrgID    int64
+	Archived bool  // 0 only for rows created before migration 008 and never touched since
+	TeamID   int64 // 0 = organization-wide workspace
+	Slug     string
+	WsSlug   string // per-(org,team) route slug; falls back to Slug for pre-008 rows
+	Name     string
+	MapJSON  string
+	MapRev   int64
 }
 
 type Session struct {
@@ -124,6 +126,11 @@ func (s *Store) EnsureOffice(ctx context.Context, slug, name, mapJSON string) (*
 	if _, err := s.DB.ExecContext(ctx, `INSERT INTO organizations(slug,name,description,status,created_at) SELECT ?,?,?,'active',? WHERE NOT EXISTS (SELECT 1 FROM organizations)`, slug, name, "", now); err != nil {
 		return nil, err
 	}
+	// the bootstrap organization is legacy-operational (it predates the wizard): its members
+	// join the office directly and must never be pushed through onboarding
+	if _, err := s.DB.ExecContext(ctx, `UPDATE organizations SET onboarding_step=4, onboarding_done=1 WHERE id=(SELECT MIN(id) FROM organizations) AND onboarding_step=0`); err != nil {
+		return nil, err
+	}
 	if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO offices(slug,name,map_json,created_at,org_id,ws_slug) VALUES (?,?,?,?, (SELECT MIN(id) FROM organizations), ?)`, slug, name, mapJSON, now, slug); err != nil {
 		return nil, err
 	}
@@ -136,7 +143,7 @@ func (s *Store) EnsureOffice(ctx context.Context, slug, name, mapJSON string) (*
 
 func (s *Store) OfficeBySlug(ctx context.Context, slug string) (*Office, error) {
 	o := &Office{}
-	err := s.DB.QueryRowContext(ctx, `SELECT id,COALESCE(org_id,0),slug,COALESCE(ws_slug,slug),name,map_json,map_rev FROM offices WHERE slug=?`, slug).Scan(&o.ID, &o.OrgID, &o.Slug, &o.WsSlug, &o.Name, &o.MapJSON, &o.MapRev)
+	err := s.DB.QueryRowContext(ctx, `SELECT id,COALESCE(org_id,0),COALESCE(team_id,0),slug,COALESCE(ws_slug,slug),name,map_json,map_rev,COALESCE(archived,0) FROM offices WHERE slug=?`, slug).Scan(&o.ID, &o.OrgID, &o.TeamID, &o.Slug, &o.WsSlug, &o.Name, &o.MapJSON, &o.MapRev, &o.Archived)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -221,10 +228,37 @@ func (s *Store) insertSession(ctx context.Context, userID int64, officeID *int64
 	return tok, err
 }
 
+// SavePosition persists the last position of a user in one office: legacy default-office
+// rows keep writing memberships, organization workspaces write workspace_positions.
+func (s *Store) SavePosition(ctx context.Context, officeID, userID int64, x, y float64) error {
+	var orgID sql.NullInt64
+	if err := s.DB.QueryRowContext(ctx, `SELECT org_id FROM offices WHERE id=?`, officeID).Scan(&orgID); err != nil {
+		return err
+	}
+	if orgID.Valid && orgID.Int64 > 0 {
+		return s.SaveWorkspacePosition(ctx, officeID, userID, x, y)
+	}
+	return s.SaveLastPos(ctx, officeID, userID, x, y)
+}
+
+// SetOnboardingStep advances the wizard progress (never goes backwards).
+func (s *Store) SetOnboardingStep(ctx context.Context, orgID int64, step int) error {
+	// step 4 completes the wizard: keep the 008 boolean in sync
+	_, err := s.DB.ExecContext(ctx, `UPDATE organizations SET onboarding_step=MAX(onboarding_step,?), onboarding_done=CASE WHEN ?=4 THEN 1 ELSE onboarding_done END WHERE id=?`, step, step, orgID)
+	return err
+}
+
+// OnboardingStep reads the wizard progress for the dashboard and the wizard resume logic.
+func (s *Store) OnboardingStep(ctx context.Context, orgID int64) (int, error) {
+	var step int
+	err := s.DB.QueryRowContext(ctx, `SELECT onboarding_step FROM organizations WHERE id=?`, orgID).Scan(&step)
+	return step, err
+}
+
 // BindSessionOffice attaches an existing session to an office (after joining it) and fills
 // the organization context from that office when the session had none.
 func (s *Store) BindSessionOffice(ctx context.Context, tok string, officeID int64) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET office_id=?, org_id=COALESCE(org_id, (SELECT org_id FROM offices WHERE id=?)) WHERE token_hash=?`, officeID, officeID, hashToken(tok))
+	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET office_id=?, org_id=COALESCE((SELECT org_id FROM offices WHERE id=?), org_id) WHERE token_hash=?`, officeID, officeID, hashToken(tok))
 	return err
 }
 

@@ -72,7 +72,14 @@ export async function joinAs(browser, name, { path = "/", avatar = null, viewpor
     await page.type("input", name);
     await page.click("button.primary");
   }
-  await waitFor(() => page.evaluate(() => window.__tilework?.state?.meId > 0 && window.__tilework.state.conn === "open"), { timeout: 30000, what: name + " connected" });
+  try {
+    await waitFor(() => page.evaluate(() => window.__tilework?.state?.meId > 0 && window.__tilework.state.conn === "open"), { timeout: 30000, what: name + " connected" });
+  } catch (e) {
+    const d = await page.evaluate(() => ({ phase: window.__tilework?.state?.phase, conn: window.__tilework?.state?.conn, h1: document.querySelector("h1")?.textContent, onb: !!document.querySelector(".onboarding"), me: null }))
+      .catch(() => ({}));
+    const m = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((j) => JSON.stringify({ inOffice: j.inOffice, orgs: j.orgs?.length, done: j.activeOrg?.onboardingDone, step: j.activeOrg?.onboardingStep }))).catch(() => "?");
+    throw new Error(name + " stuck: " + JSON.stringify(d) + " me=" + m + " | " + e.message);
+  }
   return { ctx, page, name, logs, id: await page.evaluate(() => window.__tilework.state.meId) };
 }
 

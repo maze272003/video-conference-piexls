@@ -33,6 +33,7 @@ type Server struct {
 
 	mu     sync.Mutex
 	worlds map[int64]*world.World
+	wstop  map[int64]context.CancelFunc
 
 	posQ    chan posSave
 	chatQ   chan chatSave
@@ -75,7 +76,7 @@ type posSave struct {
 }
 
 func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.Store, md *media.Client) *Server {
-	s := &Server{cfg: cfg, log: log, st: st, media: md, ctx: ctx, worlds: map[int64]*world.World{},
+	s := &Server{cfg: cfg, log: log, st: st, media: md, ctx: ctx, worlds: map[int64]*world.World{}, wstop: map[int64]context.CancelFunc{},
 		posQ: make(chan posSave, 1024), chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
 	if id, err := st.InstanceID(ctx); err == nil {
 		s.inst = id
@@ -114,10 +115,29 @@ func (s *Server) savePositions(ctx context.Context) {
 				s.log.Error("save chat", "err", err) // never log the message text
 			}
 		case p := <-s.posQ:
-			if err := s.st.SaveLastPos(ctx, p.office, p.user, p.x, p.y); err != nil {
+			if err := s.st.SavePosition(ctx, p.office, p.user, p.x, p.y); err != nil {
 				s.log.Error("save last position", "err", err)
 			}
 		}
+	}
+}
+
+// worldIfLoaded returns the live world for an office without starting one (nil when idle).
+func (s *Server) worldIfLoaded(officeID int64) *world.World {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.worlds[officeID]
+}
+
+// forgetWorld stops and removes a live world (workspace deletion).
+func (s *Server) forgetWorld(officeID int64) {
+	s.mu.Lock()
+	stop, ok := s.wstop[officeID]
+	delete(s.worlds, officeID)
+	delete(s.wstop, officeID)
+	s.mu.Unlock()
+	if ok {
+		stop()
 	}
 }
 
@@ -192,8 +212,10 @@ func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 		default:
 		}
 	}
+	runCtx, stopWorld := context.WithCancel(s.ctx)
 	s.workers.Add(1)
-	go func() { defer s.workers.Done(); w.Run(s.ctx) }()
+	go func() { defer s.workers.Done(); defer stopWorld(); w.Run(runCtx) }()
+	s.wstop[o.ID] = stopWorld
 	s.worlds[o.ID] = w
 	return w, nil
 }
@@ -226,6 +248,26 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/orgs/{org}", s.patchOrg)
 	mux.HandleFunc("GET /api/orgs/{org}/members", s.listOrgMembers)
 	mux.HandleFunc("POST /api/orgs/{org}/onboarding/complete", s.completeOnboarding)
+	mux.HandleFunc("GET /api/orgs/{org}/teams", s.listTeams)
+	mux.HandleFunc("POST /api/orgs/{org}/teams", s.createTeam)
+	mux.HandleFunc("GET /api/orgs/{org}/teams/{team}", s.getTeam)
+	mux.HandleFunc("PATCH /api/orgs/{org}/teams/{team}", s.patchTeam)
+	mux.HandleFunc("DELETE /api/orgs/{org}/teams/{team}", s.deleteTeam)
+	mux.HandleFunc("POST /api/orgs/{org}/teams/{team}/status", s.setTeamStatus)
+	mux.HandleFunc("GET /api/orgs/{org}/teams/{team}/members", s.listTeamMembers)
+	mux.HandleFunc("POST /api/orgs/{org}/teams/{team}/members", s.addTeamMember)
+	mux.HandleFunc("PATCH /api/orgs/{org}/teams/{team}/members/{user}", s.changeTeamMemberRole)
+	mux.HandleFunc("DELETE /api/orgs/{org}/teams/{team}/members/{user}", s.removeTeamMember)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces", s.listWorkspaces)
+	mux.HandleFunc("POST /api/orgs/{org}/workspaces", s.createWorkspace)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}", s.getWorkspace)
+	mux.HandleFunc("PATCH /api/orgs/{org}/workspaces/{workspace}", s.patchWorkspace)
+	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}", s.deleteWorkspace)
+	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/enter", s.enterWorkspace)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms", s.listRooms)
+	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms", s.createRoom)
+	mux.HandleFunc("PATCH /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.patchRoom)
+	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.deleteRoom)
 	mux.HandleFunc("GET /api/orgs/{org}/departments", s.listDepartments)
 	mux.HandleFunc("POST /api/orgs/{org}/departments", s.createDepartment)
 	mux.HandleFunc("GET /api/orgs/{org}/departments/{dept}", s.getDepartment)
@@ -433,6 +475,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 				activeOrg = map[string]any{"id": o.ID, "slug": o.Slug, "name": o.Name}
 			}
 			activeOrg["onboardingDone"] = o.OnboardingDone
+			if step, serr := s.st.OnboardingStep(r.Context(), o.ID); serr == nil {
+				activeOrg["onboardingStep"] = step
+			}
 			activeOrg["status"] = o.Status
 		}
 	}

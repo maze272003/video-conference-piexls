@@ -57,7 +57,39 @@ export interface ActiveOrg {
   name: string;
   myRole: string;
   onboardingDone?: boolean;
+  onboardingStep?: number;
   status?: string;
+}
+
+export interface TeamSummary {
+  id: number;
+  slug: string;
+  name: string;
+  description?: string;
+  status?: string;
+  deptId?: number;
+  deptName?: string;
+  members?: number;
+  myRole?: string;
+}
+
+export interface WorkspaceSummary {
+  id: number;
+  slug: string;
+  name: string;
+  access?: string;
+  teamId?: number;
+  teamName?: string;
+  description?: string;
+  myRole?: string;
+}
+
+export interface RoomSummary {
+  id: string;
+  name: string;
+  access?: string;
+  capacity?: number;
+  archived?: boolean;
 }
 
 export interface State {

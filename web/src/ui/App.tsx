@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import type { ActiveOrg, OrgSummary } from "../store";
 import { AuthScreen } from "./AuthScreen";
 import { Onboarding } from "./Onboarding";
-import { OrgPage } from "./OrgPage";
+import { OrgPage } from "./OrgHome";
+import { TeamPage, WorkspacePage } from "./TeamPage";
 import { JoinScreen } from "./JoinScreen";
 import { OfficeScreen } from "./OfficeScreen";
 import { setState, useStore } from "../store";
@@ -50,6 +51,7 @@ export function routeMe(j: Me) {
 
 export function App() {
   const phase = useStore((s) => s.phase);
+  const activeOrg = useStore((s) => s.activeOrg);
   useEffect(() => {
     fetch("/api/me")
       .then((r) => r.json())
@@ -59,7 +61,14 @@ export function App() {
   if (phase === "boot") return <div className="boot" />;
   if (phase === "auth") return <AuthScreen />;
   if (phase === "onboarding") return <Onboarding />;
-  if (phase === "org") return <OrgPage />;
+  if (phase === "org") {
+    const m = location.pathname.match(/^\/organizations\/([^/]+)(?:\/teams\/([^/]+))?\/workspaces\/([^/]+)/);
+    if (m && m[3]) return <WorkspacePage orgSlug={m[1]} teamSlug={m[2] ?? ""} wsSlug={m[3]} />;
+    const t2 = location.pathname.match(/^\/organizations\/([^/]+)\/teams\/([^/]+)/);
+    if (t2) return <TeamPage orgSlug={t2[1]} teamSlug={t2[2]} />;
+    if (m && m[1]) return <OrgPage orgSlug={m[1]} />;
+    return <OrgPage orgSlug={activeOrg?.slug ?? ""} />;
+  }
   if (phase === "join") return <JoinScreen />;
   return <OfficeScreen />;
 }
