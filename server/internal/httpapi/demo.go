@@ -91,7 +91,7 @@ func (s *Server) demoReset(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := s.st.Audit(ctx, office.ID, 0, "demo.reset", 0, "", ""); err != nil {
+	if err := s.st.Audit(ctx, office.OrgID, office.ID, 0, "demo.reset", 0, "", ""); err != nil {
 		s.log.Error("audit", "err", err)
 	}
 	s.log.Info("demo office reset")

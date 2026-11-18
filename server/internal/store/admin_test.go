@@ -106,8 +106,8 @@ func TestAuditTrailOrderAndPruning(t *testing.T) {
 	s, o := open(t)
 	ctx := context.Background()
 	a, _, _ := s.AddMember(ctx, o.ID, "Ana", json.RawMessage("{}"), "")
-	s.Audit(ctx, o.ID, a, "member.role", 7, "Bia", "member -> admin")
-	s.Audit(ctx, o.ID, 0, "invite.create", 0, "", "role=member")
+	s.Audit(ctx, 0, o.ID, a, "member.role", 7, "Bia", "member -> admin")
+	s.Audit(ctx, 0, o.ID, 0, "invite.create", 0, "", "role=member")
 	es, err := s.ListAudit(ctx, o.ID, 10)
 	if err != nil || len(es) != 2 {
 		t.Fatalf("audit: %+v %v", es, err)
@@ -116,7 +116,7 @@ func TestAuditTrailOrderAndPruning(t *testing.T) {
 		t.Fatalf("newest first, system actor for id 0: %+v", es)
 	}
 	for i := 0; i < auditKeep+20; i++ {
-		s.Audit(ctx, o.ID, a, "x", 0, "", "")
+		s.Audit(ctx, 0, o.ID, a, "x", 0, "", "")
 	}
 	var n int
 	s.DB.QueryRow(`SELECT COUNT(*) FROM audit_log WHERE office_id=?`, o.ID).Scan(&n)

@@ -37,7 +37,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	office, err := s.st.OfficeBySlug(r.Context(), s.cfg.OfficeSlug)
-	if err != nil || office.ID != se.OfficeID {
+	if err != nil || se.OfficeID == nil || office.ID != *se.OfficeID {
 		// single-office deployment for now: the session must belong to it
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return

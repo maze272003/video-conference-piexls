@@ -37,8 +37,39 @@ export interface MediaPrefs {
   spkId: string;
 }
 
+export interface AuthMethods {
+  password: boolean;
+  github: boolean;
+  google: boolean;
+}
+
+export interface OrgSummary {
+  id: number;
+  slug: string;
+  name: string;
+  myRole: string;
+  status?: string;
+}
+
+export interface ActiveOrg {
+  id: number;
+  slug: string;
+  name: string;
+  myRole: string;
+  onboardingDone?: boolean;
+  status?: string;
+}
+
 export interface State {
-  phase: "boot" | "join" | "play";
+  phase: "boot" | "auth" | "onboarding" | "join" | "play" | "org";
+  /** The session is signed in to an account (email/password or a provider). */
+  authed: boolean;
+  authMethods: AuthMethods | null;
+  myName: string;
+  /** The server allows a name-only join without an account (dev or public demo). */
+  guestJoin: boolean;
+  orgs: OrgSummary[];
+  activeOrg: ActiveOrg | null;
   conn: "connecting" | "open" | "reconnecting" | "replaced";
   meId: number;
   role: Role;
@@ -92,6 +123,12 @@ const load = <T,>(k: string, d: T): T => {
 
 const initial: State = {
   phase: "boot",
+  authed: false,
+  authMethods: null,
+  myName: "",
+  guestJoin: false,
+  orgs: [],
+  activeOrg: null,
   conn: "connecting",
   meId: 0,
   role: "member",

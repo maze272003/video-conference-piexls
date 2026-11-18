@@ -18,7 +18,7 @@ func (s *Server) adminSession(w http.ResponseWriter, r *http.Request) *store.Ses
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return nil
 	}
-	if se.Role != "admin" {
+	if se.OfficeID == nil || se.Role != "admin" {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "admin only"})
 		return nil
 	}
@@ -31,7 +31,11 @@ func (s *Server) adminSession(w http.ResponseWriter, r *http.Request) *store.Ses
 
 // audit records an admin action. A failure to record is logged but never blocks the action itself.
 func (s *Server) audit(r *http.Request, se *store.Session, action string, targetID int64, targetName, detail string) {
-	if err := s.st.Audit(r.Context(), se.OfficeID, se.UserID, action, targetID, targetName, detail); err != nil {
+	var org int64
+	if se.OrgID != nil {
+		org = *se.OrgID
+	}
+	if err := s.st.Audit(r.Context(), org, *se.OfficeID, se.UserID, action, targetID, targetName, detail); err != nil {
 		s.log.Error("audit", "action", action, "err", err)
 	}
 }
@@ -75,7 +79,7 @@ func (s *Server) announce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	wd := s.worlds[se.OfficeID]
+	wd := s.worlds[*se.OfficeID]
 	s.mu.Unlock()
 	if wd != nil {
 		wd.Announce(r.Context(), se.Name, req.Text)
@@ -89,7 +93,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request) {
 	if se == nil {
 		return
 	}
-	ms, err := s.st.ListMembers(r.Context(), se.OfficeID)
+	ms, err := s.st.ListMembers(r.Context(), *se.OfficeID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
@@ -116,7 +120,7 @@ func (s *Server) patchMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
 	}
-	name, old, err := s.st.SetRole(r.Context(), se.OfficeID, id, req.Role)
+	name, old, err := s.st.SetRole(r.Context(), *se.OfficeID, id, req.Role)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such member"})
@@ -131,7 +135,7 @@ func (s *Server) patchMember(w http.ResponseWriter, r *http.Request) {
 	}
 	if old != req.Role {
 		s.audit(r, se, "member.role", id, name, old+" -> "+req.Role)
-		s.evict(r, se.OfficeID, id)
+		s.evict(r, *se.OfficeID, id)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": id, "role": req.Role})
 }
@@ -151,7 +155,7 @@ func (s *Server) deleteMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "you cannot remove yourself"})
 		return
 	}
-	name, err := s.st.RemoveMember(r.Context(), se.OfficeID, id)
+	name, err := s.st.RemoveMember(r.Context(), *se.OfficeID, id)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such member"})
@@ -165,7 +169,7 @@ func (s *Server) deleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, se, "member.remove", id, name, "")
-	s.evict(r, se.OfficeID, id)
+	s.evict(r, *se.OfficeID, id)
 	writeJSON(w, http.StatusOK, map[string]any{"removed": id})
 }
 
@@ -174,7 +178,7 @@ func (s *Server) listInvites(w http.ResponseWriter, r *http.Request) {
 	if se == nil {
 		return
 	}
-	list, err := s.st.ListInvites(r.Context(), se.OfficeID, 100)
+	list, err := s.st.ListInvites(r.Context(), *se.OfficeID, 100)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
@@ -192,7 +196,7 @@ func (s *Server) revokeInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid id"})
 		return
 	}
-	if err := s.st.RevokeInvite(r.Context(), se.OfficeID, id); err != nil {
+	if err := s.st.RevokeInvite(r.Context(), *se.OfficeID, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such invite"})
 			return
@@ -209,7 +213,7 @@ func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
 	if se == nil {
 		return
 	}
-	es, err := s.st.ListAudit(r.Context(), se.OfficeID, 100)
+	es, err := s.st.ListAudit(r.Context(), *se.OfficeID, 100)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
@@ -224,7 +228,7 @@ func (s *Server) getFullMap(w http.ResponseWriter, r *http.Request) {
 	if se == nil {
 		return
 	}
-	office, err := s.st.OfficeByID(r.Context(), se.OfficeID)
+	office, err := s.st.OfficeByID(r.Context(), *se.OfficeID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return

@@ -16,6 +16,12 @@ services:
       TILEWORK_ALLOWED_ORIGINS: "${APP_DOMAIN:?set APP_DOMAIN}"
       TILEWORK_OFFICE_NAME: "${OFFICE_NAME:-Office}"
       TILEWORK_METRICS_TOKEN: "${METRICS_TOKEN:-}"
+      # Accounts: public origin and GitHub/Google sign-in (all optional; see deploy/.env.example).
+      TILEWORK_PUBLIC_URL: "${TILEWORK_PUBLIC_URL:-https://${APP_DOMAIN}}"
+      TILEWORK_OAUTH_GITHUB_CLIENT_ID: "${OAUTH_GITHUB_CLIENT_ID:-}"
+      TILEWORK_OAUTH_GITHUB_CLIENT_SECRET: "${OAUTH_GITHUB_CLIENT_SECRET:-}"
+      TILEWORK_OAUTH_GOOGLE_CLIENT_ID: "${OAUTH_GOOGLE_CLIENT_ID:-}"
+      TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET: "${OAUTH_GOOGLE_CLIENT_SECRET:-}"
       # Public sandbox (see deploy/README.md "Public demo"): invite-less member joins, content reset every N hours.
       TILEWORK_DEMO: "${DEMO:-}"
       TILEWORK_DEMO_RESET_HOURS: "${DEMO_RESET_HOURS:-6}"

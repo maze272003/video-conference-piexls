@@ -185,13 +185,19 @@ type AuditEntry struct {
 const auditKeep = 2000 // entries kept per office
 
 // Audit records an admin action and prunes the oldest entries. actorID 0 means "system / CLI".
-func (s *Store) Audit(ctx context.Context, officeID, actorID int64, action string, targetID int64, targetName, detail string) error {
-	var actor, target any
+func (s *Store) Audit(ctx context.Context, orgID, officeID, actorID int64, action string, targetID int64, targetName, detail string) error {
+	var actor, target, org, office any
 	if actorID > 0 {
 		actor = actorID
 	}
 	if targetID > 0 {
 		target = targetID
+	}
+	if orgID > 0 {
+		org = orgID
+	}
+	if officeID > 0 {
+		office = officeID
 	}
 	if len(targetName) > 64 {
 		targetName = targetName[:64]
@@ -204,11 +210,17 @@ func (s *Store) Audit(ctx context.Context, officeID, actorID int64, action strin
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_log(office_id,actor_id,action,target_id,target_name,detail,created_at) VALUES (?,?,?,?,?,?,?)`,
-		officeID, actor, action, target, targetName, detail, time.Now().Unix()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO audit_log(org_id,office_id,actor_id,action,target_id,target_name,detail,created_at) VALUES (?,?,?,?,?,?,?,?)`,
+		org, office, actor, action, target, targetName, detail, time.Now().Unix()); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM audit_log WHERE office_id=? AND id <= (SELECT id FROM audit_log WHERE office_id=? ORDER BY id DESC LIMIT 1 OFFSET ?)`, officeID, officeID, auditKeep); err != nil {
+	// prune per scope: org rows count against the org, office-only rows against the office
+	scope := officeID
+	if orgID > 0 {
+		scope = orgID
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM audit_log WHERE COALESCE(org_id, office_id) = ? AND id <= (SELECT id FROM audit_log WHERE COALESCE(org_id, office_id) = ? ORDER BY id DESC LIMIT 1 OFFSET ?)`,
+		scope, scope, auditKeep); err != nil {
 		return err
 	}
 	return tx.Commit()

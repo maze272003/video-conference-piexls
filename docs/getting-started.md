@@ -62,7 +62,10 @@ That stack is for local evaluation only. The production stack, HTTPS, ports, bac
 
 ## Configuration
 
-Everything is configured through environment variables.
+Everything is configured through environment variables. The server also reads a `.env`
+file from its working directory (see `.env.example` at the repository root): one
+`KEY=value` per line, `#` comments, optional quotes. Real environment variables always
+win over `.env`, so Compose, systemd and `scripts/dev.sh` overrides keep working.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -83,6 +86,16 @@ Everything is configured through environment variables.
 | `LIVEKIT_URL` | empty | Public `ws(s)://` URL browsers use; empty disables media |
 | `LIVEKIT_API_URL` | derived | `http(s)://` URL the server uses for admin calls |
 | `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | empty | LiveKit credentials |
+| `TILEWORK_OAUTH_GITHUB_CLIENT_ID` / `TILEWORK_OAUTH_GITHUB_CLIENT_SECRET` | empty | Enable **Sign in with GitHub** (both values required) |
+| `TILEWORK_OAUTH_GOOGLE_CLIENT_ID` / `TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET` | empty | Enable **Sign in with Google** (both values required) |
+| `TILEWORK_PUBLIC_URL` | dev: `http://127.0.0.1:5173` | Origin browsers use, for OAuth redirect URIs; **required (https) in production when any provider is configured** |
+
+Accounts: anyone can create an account with an email and a password (`POST /api/auth/register`,
+five one-time recovery codes are shown once), sign in and out, or use GitHub or Google when a
+provider is configured. Provider accounts are linked to the same user when their **verified**
+email matches; emails that are not verified are refused. OAuth apps need a callback URL of
+`<public URL>/api/auth/oauth/github/callback` (or `google`). Self-hosted instances that skip
+all of this keep the invite-based name-only join of the previous version.
 
 ## Endpoints and command line
 

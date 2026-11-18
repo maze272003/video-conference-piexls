@@ -41,6 +41,8 @@ type Server struct {
 	workers sync.WaitGroup
 
 	inst     string // installation id, namespaces SFU rooms
+	authLim  *limiter
+	orgLim   *limiter
 	joinLim  *limiter
 	mapLim   *limiter
 	profLim  *limiter
@@ -62,7 +64,8 @@ type boardSave struct {
 }
 
 type actionSave struct {
-	office, actor  int64
+	office, org    int64
+	actor          int64
 	action, target string
 }
 
@@ -73,7 +76,7 @@ type posSave struct {
 
 func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.Store, md *media.Client) *Server {
 	s := &Server{cfg: cfg, log: log, st: st, media: md, ctx: ctx, worlds: map[int64]*world.World{},
-		posQ: make(chan posSave, 1024), chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
+		posQ: make(chan posSave, 1024), chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
 	if id, err := st.InstanceID(ctx); err == nil {
 		s.inst = id
 	} else {
@@ -103,7 +106,7 @@ func (s *Server) savePositions(ctx context.Context) {
 				s.log.Error("save whiteboard", "err", err) // never log the strokes
 			}
 		case a := <-s.auditQ:
-			if err := s.st.Audit(ctx, a.office, a.actor, a.action, 0, a.target, ""); err != nil {
+			if err := s.st.Audit(ctx, a.org, a.office, a.actor, a.action, 0, a.target, ""); err != nil {
 				s.log.Error("audit action", "err", err)
 			}
 		case c := <-s.chatQ:
@@ -178,7 +181,7 @@ func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 	}
 	w.OnAction = func(office int64, actor uint32, action, target string) {
 		select {
-		case s.auditQ <- actionSave{office, int64(actor), action, target}:
+		case s.auditQ <- actionSave{office: office, org: o.OrgID, actor: int64(actor), action: action, target: target}:
 		default:
 			s.log.Error("audit queue full")
 		}
@@ -212,6 +215,26 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.HandleFunc("GET /metrics", s.metrics)
+	mux.HandleFunc("POST /api/auth/register", s.register)
+	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("POST /api/auth/logout", s.logout)
+	mux.HandleFunc("POST /api/auth/recover", s.recoverAccount)
+	mux.HandleFunc("GET /api/auth/oauth/{provider}/start", s.oauthStart)
+	mux.HandleFunc("GET /api/auth/oauth/{provider}/callback", s.oauthCallback)
+	mux.HandleFunc("POST /api/orgs", s.createOrg)
+	mux.HandleFunc("GET /api/orgs/{org}", s.getOrg)
+	mux.HandleFunc("PATCH /api/orgs/{org}", s.patchOrg)
+	mux.HandleFunc("GET /api/orgs/{org}/members", s.listOrgMembers)
+	mux.HandleFunc("POST /api/orgs/{org}/onboarding/complete", s.completeOnboarding)
+	mux.HandleFunc("GET /api/orgs/{org}/departments", s.listDepartments)
+	mux.HandleFunc("POST /api/orgs/{org}/departments", s.createDepartment)
+	mux.HandleFunc("GET /api/orgs/{org}/departments/{dept}", s.getDepartment)
+	mux.HandleFunc("PATCH /api/orgs/{org}/departments/{dept}", s.patchDepartment)
+	mux.HandleFunc("DELETE /api/orgs/{org}/departments/{dept}", s.deleteDepartment)
+	mux.HandleFunc("GET /api/orgs/{org}/departments/{dept}/members", s.listDepartmentMembers)
+	mux.HandleFunc("POST /api/orgs/{org}/departments/{dept}/members", s.addDepartmentMember)
+	mux.HandleFunc("DELETE /api/orgs/{org}/departments/{dept}/members/{user}", s.removeDepartmentMember)
+	mux.HandleFunc("POST /api/orgs/{org}/switch", s.switchOrg)
 	mux.HandleFunc("POST /api/join", s.join)
 	mux.HandleFunc("POST /api/invites", s.createInvite)
 	mux.HandleFunc("GET /api/admin/members", s.listMembers)
@@ -334,6 +357,32 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "office unavailable"})
 		return
 	}
+	// A signed-in account joins as itself: the membership is attached to the existing user.
+	if c, cerr := r.Cookie(cookieName); cerr == nil {
+		if se, serr := s.st.LookupSession(r.Context(), c.Value); serr == nil {
+			role, aerr := s.st.EnsureMember(r.Context(), o.ID, se.UserID, forced)
+			if aerr != nil {
+				s.log.Error("attach member", "err", aerr)
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+				return
+			}
+			joinedName := se.Name
+			if name != "" { // the join form may refine name and avatar for this office
+				joinedName = name
+				_ = s.st.UpdateProfile(r.Context(), se.UserID, name, NormalizeAvatar(req.Avatar))
+			}
+			if berr := s.st.BindSessionOffice(r.Context(), c.Value, o.ID); berr != nil {
+				s.log.Error("bind session", "err", berr)
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+				return
+			}
+			if req.Invite != "" {
+				s.audit(r, &store.Session{UserID: se.UserID, OfficeID: &o.ID}, "member.join", se.UserID, joinedName, "role="+role)
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"id": se.UserID, "name": joinedName, "role": role})
+			return
+		}
+	}
 	uid, role, err := s.st.AddMember(r.Context(), o.ID, name, NormalizeAvatar(req.Avatar), forced)
 	if err != nil {
 		s.log.Error("add member", "err", err)
@@ -347,7 +396,7 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setCookie(w, tok)
 	if req.Invite != "" {
-		s.audit(r, &store.Session{UserID: uid, OfficeID: o.ID}, "member.join", uid, name, "role="+role)
+		s.audit(r, &store.Session{UserID: uid, OfficeID: &o.ID}, "member.join", uid, name, "role="+role)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"id": uid, "name": name, "role": role})
 }
@@ -363,10 +412,33 @@ func (s *Server) session(r *http.Request) (*store.Session, error) {
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	se, err := s.session(r)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"authenticated": false, "dev": s.cfg.Dev(), "demo": s.demoInfo()})
+		writeJSON(w, http.StatusOK, map[string]any{"authenticated": false, "auth": s.authMethods(), "dev": s.cfg.Dev(), "demo": s.demoInfo()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "id": se.UserID, "name": se.Name, "role": se.Role, "avatar": se.Avatar, "dev": s.cfg.Dev(), "demo": s.demoInfo()})
+	orgs, oerr := s.st.OrganizationsForUser(r.Context(), se.UserID)
+	if oerr != nil {
+		s.log.Error("orgs for user", "err", oerr)
+		orgs = nil
+	}
+	var activeOrg map[string]any
+	for i, o := range orgs {
+		if se.OrgID != nil && o.ID == *se.OrgID {
+			activeOrg = map[string]any{"id": o.ID, "slug": o.Slug, "name": o.Name, "myRole": o.Role}
+			orgs[i].Role = o.Role
+		}
+	}
+	if se.OrgID != nil {
+		if o, err := s.st.OrganizationByID(r.Context(), *se.OrgID); err == nil {
+			if activeOrg == nil {
+				activeOrg = map[string]any{"id": o.ID, "slug": o.Slug, "name": o.Name}
+			}
+			activeOrg["onboardingDone"] = o.OnboardingDone
+			activeOrg["status"] = o.Status
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "id": se.UserID, "name": se.Name, "role": se.Role,
+		"inOffice": se.OfficeID != nil, "avatar": se.Avatar, "auth": s.authMethods(), "dev": s.cfg.Dev(), "demo": s.demoInfo(),
+		"orgs": orgs, "activeOrg": activeOrg})
 }
 
 var errBadOrigin = errors.New("origin not allowed")
@@ -403,7 +475,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	if req.Hours == 0 {
 		req.Hours = 24
 	}
-	tok, err := s.st.CreateInvite(r.Context(), se.OfficeID, req.Role, req.MaxUses, time.Duration(req.Hours)*time.Hour, se.UserID)
+	tok, err := s.st.CreateInvite(r.Context(), *se.OfficeID, req.Role, req.MaxUses, time.Duration(req.Hours)*time.Hour, se.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -440,7 +512,7 @@ func (s *Server) putMap(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
 		return
 	}
-	office, err := s.st.OfficeByID(r.Context(), se.OfficeID)
+	office, err := s.st.OfficeByID(r.Context(), *se.OfficeID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
@@ -493,9 +565,11 @@ func (s *Server) putProfile(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
-	if office, err := s.st.OfficeByID(r.Context(), se.OfficeID); err == nil {
-		if wd, err := s.worldFor(office); err == nil {
-			wd.UpdateProfile(r.Context(), uint32(se.UserID), name, av)
+	if se.OfficeID != nil {
+		if office, err := s.st.OfficeByID(r.Context(), *se.OfficeID); err == nil {
+			if wd, err := s.worldFor(office); err == nil {
+				wd.UpdateProfile(r.Context(), uint32(se.UserID), name, av)
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"name": name, "avatar": json.RawMessage(av)})

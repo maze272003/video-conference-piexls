@@ -1,8 +1,11 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTileworkConfiguration(t *testing.T) {
@@ -30,6 +33,37 @@ func TestLegacyConfigurationRequiresMigration(t *testing.T) {
 				t.Fatalf("legacy configuration must fail with migration guidance: %v", err)
 			}
 		})
+	}
+}
+
+// The server reads ./.env for keys that are not already in the environment: comments,
+// inline comments, quotes and 'export' prefixes are handled; real variables win.
+func TestDotEnvFillsUnsetVariablesOnly(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(`
+# comment line
+TILEWORK_OFFICE_NAME=DotEnv Office   # trailing comment
+TILEWORK_OFFICE_SLUG="quoted-slug"
+export TILEWORK_METRICS_TOKEN=0123456789abcdef
+MALFORMED LINE WITHOUT EQUALS
+=NOKEY
+TILEWORK_SESSION_DAYS=7
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TILEWORK_ENV", "dev")
+	t.Setenv("TILEWORK_SESSION_DAYS", "30") // real environment wins over .env
+	t.Setenv("LIVEKIT_URL", "")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.OfficeName != "DotEnv Office" || c.OfficeSlug != "quoted-slug" || c.MetricsToken != "0123456789abcdef" {
+		t.Fatalf("dotenv values not applied: %+v", c)
+	}
+	if c.SessionTTL != 30*24*time.Hour {
+		t.Fatalf("a real environment variable must win over .env: %v", c.SessionTTL)
 	}
 }
 

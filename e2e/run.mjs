@@ -15,7 +15,7 @@ const PORT = process.env.TILEWORK_TEST_PORT ?? "18080";
 process.env.TILEWORK_APP = process.env.TILEWORK_API = EXTERNAL || `http://127.0.0.1:${PORT}`;
 process.env.TILEWORK_LK_HTTP ??= "http://127.0.0.1:7880";
 
-const all = ["proximity", "consent", "rooms", "access", "editor", "social", "admin", "a11y", "security", "resilience", "features", "spotlight", "movement", "presence", "offices", "idle"];
+const all = ["auth", "onboarding", "proximity", "consent", "rooms", "access", "editor", "social", "admin", "a11y", "security", "resilience", "features", "spotlight", "movement", "presence", "offices", "idle"];
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : EXTERNAL ? ["proximity", "consent", "rooms"] : all;
 
 const children = [];
@@ -30,7 +30,10 @@ if (!process.env.SKIP_BUILD && !EXTERNAL) {
 
 if (!EXTERNAL && !(await portOpen(7880))) {
   console.log("# starting livekit-server --dev");
-  children.push(spawn("livekit-server", ["--dev", "--bind", "127.0.0.1"], { stdio: "ignore" }));
+  const lk = spawn("livekit-server", ["--dev", "--bind", "127.0.0.1"], { stdio: "ignore" });
+  // media scenarios need the SFU; scenarios that do not (auth, admin) still run without it
+  lk.on("error", (e) => console.log("# livekit-server unavailable (" + e.code + "): media scenarios will fail"));
+  children.push(lk);
   for (let i = 0; i < 50 && !(await portOpen(7880)); i++) await sleep(200);
 }
 

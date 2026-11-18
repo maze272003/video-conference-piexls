@@ -10,7 +10,14 @@ export function JoinScreen() {
   const [err, setErr] = useState("");
   const notice = useStore((s) => s.notice);
   const demo = useStore((s) => s.demo);
+  const authed = useStore((s) => s.authed);
+  const myName = useStore((s) => s.myName);
   const invite = new URLSearchParams(location.search).get("invite") ?? "";
+
+  const signOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setState({ authed: false, myName: "", notice: t("auth.signedOut"), phase: "auth" });
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +41,16 @@ export function JoinScreen() {
       <form className="join-card" onSubmit={submit}>
         <h1>{t("join.title")}</h1>
         {notice && <p className="error" role="alert">{notice}</p>}
+        {authed ? (
+          <p className="auth-links">
+            {t("auth.joinHint", { name: myName })}{" "}
+            <button type="button" className="link" onClick={() => void signOut()}>{t("auth.signout")}</button>
+          </p>
+        ) : (
+          <p className="auth-links">
+            <button type="button" className="link" onClick={() => setState({ phase: "auth" })}>{t("auth.tab.login")}</button>
+          </p>
+        )}
         {demo && (
           <div className="demo-note" role="note">
             <strong>{t("demo.title")}</strong>

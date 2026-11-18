@@ -4,9 +4,11 @@
 package config
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +31,14 @@ type Config struct {
 	LiveKitAPIURL string // http(s) URL used by this server for admin calls
 	LiveKitKey    string
 	LiveKitSecret string
+
+	// OAuth sign-in (GitHub, Google). A provider is enabled by setting both its client id and
+	// secret. PublicURL is the origin browsers reach the app on (needed to build redirect URIs).
+	OAuthGitHubClientID     string
+	OAuthGitHubClientSecret string
+	OAuthGoogleClientID     string
+	OAuthGoogleClientSecret string
+	PublicURL               string
 
 	TickHz         int
 	AOICells       int
@@ -63,7 +73,48 @@ func envInt(k string, d int) int {
 
 func (c *Config) Dev() bool { return c.Env != "production" }
 
+// envLineRe bounds keys to the usual shell-variable shape, so a stray line in .env cannot
+// inject anything odd into the environment.
+var envLineRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// loadDotEnv applies a .env file from the working directory for keys that are not already
+// set in the environment: one KEY=VALUE per line, # comments (whole line or after a space),
+// optional surrounding quotes. Real environment variables always win, so Compose, systemd
+// or scripts/dev.sh overrides keep working.
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return // no .env: nothing to do
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(sc.Text()), "export "))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if !envLineRe.MatchString(k) {
+			continue
+		}
+		if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+			v = v[1 : len(v)-1] // quoted: keep everything, including '#'
+		} else if i := strings.Index(v, " #"); i >= 0 {
+			v = strings.TrimSpace(v[:i]) // trailing comment
+		}
+		if _, set := os.LookupEnv(k); !set {
+			_ = os.Setenv(k, v)
+		}
+	}
+}
+
 func Load() (*Config, error) {
+	loadDotEnv(".env")
 	// Reject retired configuration so a production upgrade cannot silently use dev defaults.
 	for _, entry := range os.Environ() {
 		key, value, _ := strings.Cut(entry, "=")
@@ -72,28 +123,43 @@ func Load() (*Config, error) {
 		}
 	}
 	c := &Config{
-		Env:            env("TILEWORK_ENV", "dev"),
-		Addr:           env("TILEWORK_ADDR", ":8080"),
-		DBPath:         env("TILEWORK_DB", "data/tilework.db"),
-		StaticDir:      env("TILEWORK_STATIC_DIR", ""),
-		OfficeSlug:     env("TILEWORK_OFFICE_SLUG", "default"),
-		OfficeName:     env("TILEWORK_OFFICE_NAME", "Office"),
-		MetricsToken:   env("TILEWORK_METRICS_TOKEN", ""),
-		SessionTTL:     time.Duration(envInt("TILEWORK_SESSION_DAYS", 30)) * 24 * time.Hour,
-		LiveKitURL:     env("LIVEKIT_URL", ""),
-		LiveKitAPIURL:  env("LIVEKIT_API_URL", ""),
-		LiveKitKey:     env("LIVEKIT_API_KEY", ""),
-		LiveKitSecret:  env("LIVEKIT_API_SECRET", ""),
-		TickHz:         envInt("TILEWORK_TICK_HZ", 15),
-		AOICells:       envInt("TILEWORK_AOI_CELLS", 2),
-		MaxPlayers:     envInt("TILEWORK_MAX_PLAYERS", 2000),
-		MaxGroup:       envInt("TILEWORK_MAX_GROUP", 8),
-		JoinRate:       envInt("TILEWORK_JOIN_RATE", 20),
-		MediaTTL:       time.Duration(envInt("TILEWORK_MEDIA_TOKEN_TTL_SECONDS", 30)) * time.Second,
-		MediaReconcile: time.Duration(envInt("TILEWORK_MEDIA_RECONCILE_SECONDS", 10)) * time.Second,
-		Demo:           env("TILEWORK_DEMO", "") == "1" || env("TILEWORK_DEMO", "") == "true",
-		DemoReset:      time.Duration(envInt("TILEWORK_DEMO_RESET_HOURS", 6)) * time.Hour,
+		Env:                     env("TILEWORK_ENV", "dev"),
+		Addr:                    env("TILEWORK_ADDR", ":8080"),
+		DBPath:                  env("TILEWORK_DB", "data/tilework.db"),
+		StaticDir:               env("TILEWORK_STATIC_DIR", ""),
+		OfficeSlug:              env("TILEWORK_OFFICE_SLUG", "default"),
+		OfficeName:              env("TILEWORK_OFFICE_NAME", "Office"),
+		MetricsToken:            env("TILEWORK_METRICS_TOKEN", ""),
+		SessionTTL:              time.Duration(envInt("TILEWORK_SESSION_DAYS", 30)) * 24 * time.Hour,
+		LiveKitURL:              env("LIVEKIT_URL", ""),
+		LiveKitAPIURL:           env("LIVEKIT_API_URL", ""),
+		LiveKitKey:              env("LIVEKIT_API_KEY", ""),
+		LiveKitSecret:           env("LIVEKIT_API_SECRET", ""),
+		TickHz:                  envInt("TILEWORK_TICK_HZ", 15),
+		AOICells:                envInt("TILEWORK_AOI_CELLS", 2),
+		MaxPlayers:              envInt("TILEWORK_MAX_PLAYERS", 2000),
+		MaxGroup:                envInt("TILEWORK_MAX_GROUP", 8),
+		JoinRate:                envInt("TILEWORK_JOIN_RATE", 20),
+		MediaTTL:                time.Duration(envInt("TILEWORK_MEDIA_TOKEN_TTL_SECONDS", 30)) * time.Second,
+		MediaReconcile:          time.Duration(envInt("TILEWORK_MEDIA_RECONCILE_SECONDS", 10)) * time.Second,
+		Demo:                    env("TILEWORK_DEMO", "") == "1" || env("TILEWORK_DEMO", "") == "true",
+		DemoReset:               time.Duration(envInt("TILEWORK_DEMO_RESET_HOURS", 6)) * time.Hour,
+		OAuthGitHubClientID:     env("TILEWORK_OAUTH_GITHUB_CLIENT_ID", ""),
+		OAuthGitHubClientSecret: env("TILEWORK_OAUTH_GITHUB_CLIENT_SECRET", ""),
+		OAuthGoogleClientID:     env("TILEWORK_OAUTH_GOOGLE_CLIENT_ID", ""),
+		OAuthGoogleClientSecret: env("TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET", ""),
+		PublicURL:               env("TILEWORK_PUBLIC_URL", ""),
 	}
+	if c.PublicURL == "" {
+		if c.Env == "production" {
+			if c.OAuthGitHubClientID != "" || c.OAuthGoogleClientID != "" {
+				return nil, errors.New("OAuth sign-in in production requires TILEWORK_PUBLIC_URL (the https origin browsers use)")
+			}
+		} else {
+			c.PublicURL = "http://127.0.0.1:5173" // the dev stack's Vite origin
+		}
+	}
+	c.PublicURL = strings.TrimRight(c.PublicURL, "/")
 	if o := env("TILEWORK_ALLOWED_ORIGINS", ""); o != "" {
 		c.AllowedOrigins = strings.Split(o, ",")
 	}
