@@ -76,7 +76,7 @@ export async function run(ctx) {
 
     // ---- enter the office as the same account (no second user created)
     const before = (await members()).length;
-    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Enter the office")?.click());
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Enter the office"))?.click());
     await waitFor(() => page.evaluate(() => window.__tilework?.state?.meId > 0 && window.__tilework.state.conn === "open"), { timeout: 30000, what: "Reggy connected" });
     m = await me(page);
     check("joining attaches the signed-in account", m.authenticated === true && m.inOffice === true && m.id === uid, `${m.id} vs ${uid}`);
@@ -100,9 +100,9 @@ export async function run(ctx) {
     await p2.type('input[type="password"]', password);
     await p2.click("button.primary");
     await waitFor(() => p2.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 30000, what: "dashboard after sign-in" });
-    const hadBtn = await p2.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Enter the office"));
-    if (!hadBtn) throw new Error("dashboard: no Enter button; buttons=" + JSON.stringify(await p2.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.textContent.trim()).slice(0, 8))));
-    await p2.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Enter the office")?.click());
+    // the dashboard mounts its sections progressively: wait for the office entry button
+    await waitFor(() => p2.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent.includes("Enter the office"))), { timeout: 15000, what: "office entry button" });
+    await p2.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Enter the office"))?.click());
     await waitFor(() => p2.evaluate(() => window.__tilework?.state?.conn === "open" && window.__tilework.state.meId > 0), { timeout: 30000, what: "office via the dashboard" });
     m = await me(p2);
     check("signing in lands on the dashboard and the office entry works", m.id === uid && m.inOffice === true, JSON.stringify(m));

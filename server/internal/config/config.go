@@ -48,6 +48,15 @@ type Config struct {
 	MediaReconcile time.Duration // how often SFU rooms are compared with the world's membership
 	JoinRate       int           // dev /api/join requests per second per IP (raise for load tests only)
 
+	// SMTP delivery for invitation emails. Without TILEWORK_SMTP_HOST the server runs in
+	// dev mode: invitation links are returned to the inviter and logged, nothing is sent.
+	SMTPHost     string
+	SMTPPort     string
+	SMTPUser     string
+	SMTPPassword string
+	SMTPFrom     string
+	SMTPFromName string
+
 	// Demo turns a production deployment into a public sandbox: anyone may join WITHOUT an invite (always
 	// as a member, never as admin), joins are rate limited per IP, and the office content (map, office chat,
 	// whiteboards) is reset to the starter office every DemoReset.
@@ -140,6 +149,12 @@ func Load() (*Config, error) {
 		MaxPlayers:              envInt("TILEWORK_MAX_PLAYERS", 2000),
 		MaxGroup:                envInt("TILEWORK_MAX_GROUP", 8),
 		JoinRate:                envInt("TILEWORK_JOIN_RATE", 20),
+		SMTPHost:                env("TILEWORK_SMTP_HOST", ""),
+		SMTPPort:                env("TILEWORK_SMTP_PORT", "587"),
+		SMTPUser:                env("TILEWORK_SMTP_USER", ""),
+		SMTPPassword:            env("TILEWORK_SMTP_PASSWORD", ""),
+		SMTPFrom:                env("TILEWORK_SMTP_FROM", ""),
+		SMTPFromName:            env("TILEWORK_SMTP_FROM_NAME", "Tilework"),
 		MediaTTL:                time.Duration(envInt("TILEWORK_MEDIA_TOKEN_TTL_SECONDS", 30)) * time.Second,
 		MediaReconcile:          time.Duration(envInt("TILEWORK_MEDIA_RECONCILE_SECONDS", 10)) * time.Second,
 		Demo:                    env("TILEWORK_DEMO", "") == "1" || env("TILEWORK_DEMO", "") == "true",

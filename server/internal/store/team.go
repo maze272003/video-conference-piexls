@@ -110,6 +110,16 @@ func scanTeam(row interface{ Scan(...any) error }) (*Team, error) {
 	return t, nil
 }
 
+// TeamName returns one team display name (org-scoped).
+func (s *Store) TeamName(ctx context.Context, orgID, teamID int64) (string, error) {
+	var name string
+	err := s.DB.QueryRowContext(ctx, `SELECT name FROM teams WHERE org_id=? AND id=?`, orgID, teamID).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return name, err
+}
+
 // TeamBySlug resolves one team within the organization (slug-or-id helpers live in httpapi).
 func (s *Store) TeamBySlug(ctx context.Context, orgID int64, slug string) (*Team, error) {
 	tm, err := scanTeam(s.DB.QueryRowContext(ctx, `SELECT `+teamColumns+` FROM teams WHERE org_id=? AND slug=?`, orgID, slug))

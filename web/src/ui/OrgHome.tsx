@@ -20,6 +20,15 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
   const [wss, setWss] = useState<WS[] | null>(null);
   const [creatingTeam, setCreatingTeam] = useState(false);
   const [creatingWs, setCreatingWs] = useState(false);
+  const [invites, setInvites] = useState<{ id: number; invitedEmail?: string; type: string; role: string; status: string; uses: number; maxUses: number }[] | null>(null);
+  const [creatingInv, setCreatingInv] = useState(false);
+  const [invEmail, setInvEmail] = useState("");
+  const [invRole, setInvRole] = useState("member");
+  const [invUses, setInvUses] = useState(1);
+  const [invLink, setInvLink] = useState("");
+  const [invCopied, setInvCopied] = useState(false);
+  const [invBusy, setInvBusy] = useState(false);
+  const [invErr, setInvErr] = useState("");
   const canManage = activeOrg?.myRole === "owner" || activeOrg?.myRole === "admin";
 
   useEffect(() => {
@@ -28,7 +37,28 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
     fetch("/api/orgs/" + orgSlug + "/workspaces").then((r) => r.json()).then((j: { workspaces?: WS[] }) => { if (live) setWss(j.workspaces ?? []); }).catch(() => setWss([]));
     return () => { live = false; };
   }, [orgSlug, creatingTeam, creatingWs]);
+  useEffect(() => {
+    let live = true;
+    if (!canManage) return;
+    fetch("/api/orgs/" + orgSlug + "/invitations").then((r) => r.json()).then((j: { invitations?: typeof invites }) => { if (live) setInvites(j.invitations ?? []); }).catch(() => {});
+    return () => { live = false; };
+  }, [orgSlug, canManage, creatingInv, invites?.length]);
 
+  const createInv = async () => {
+    if (invBusy) return;
+    setInvBusy(true); setInvErr(""); setInvCopied(false);
+    const r = await fetch("/api/orgs/" + orgSlug + "/invitations", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "org", email: invEmail || undefined, role: invRole, maxUses: invUses }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setInvErr((j as { error?: string }).error ?? t("on.error")); setInvBusy(false); return; }
+    setInvLink((j as { url?: string }).url ?? "");
+    setInvEmail(""); setInvBusy(false);
+    fetch("/api/orgs/" + orgSlug + "/invitations").then((r2) => r2.json()).then((j2: { invitations?: typeof invites }) => setInvites(j2.invitations ?? [])).catch(() => {});
+  };
+  const revokeInv = async (id: number) => {
+    await fetch("/api/orgs/" + orgSlug + "/invitations/" + id, { method: "DELETE" }).catch(() => {});
+    fetch("/api/orgs/" + orgSlug + "/invitations").then((r) => r.json()).then((j: { invitations?: typeof invites }) => setInvites(j.invitations ?? [])).catch(() => {});
+  };
   const enter = async (ws: WS) => {
     const r = await fetch(`/api/orgs/${orgSlug}/workspaces/${ws.slug}/enter`, { method: "POST" }).catch(() => null);
     if (r && r.ok) location.reload(); // full reset: no stale world state across workspaces
@@ -84,6 +114,35 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
             <button className="btn" onClick={() => void enter(w)}>{t("ws.enter")}</button>
           </li>
         ))}</ul>
+      </section>
+
+      <section className="dept-section" aria-label={t("invite.create")}>
+        <div className="dept-head"><h2>{t("invite.create")}</h2>
+          {canManage && <button className="primary" onClick={() => setCreatingInv(!creatingInv)}>{t("invite.create")}</button>}</div>
+        {creatingInv && (
+          <form className="dept-form" onSubmit={(e) => { e.preventDefault(); void createInv(); }}>
+            <label className="field"><span>{t("invite.email")}</span><input type="email" value={invEmail} onChange={(e) => setInvEmail(e.target.value)} /></label>
+            <label className="field"><span>{t("invite.role")}</span>
+              <select value={invRole} onChange={(e) => setInvRole(e.target.value)}>
+                <option value="member">{t("on.memberRole")}</option>
+                <option value="admin">{t("on.adminRole")}</option>
+                <option value="guest">{t("on.guestRole")}</option>
+              </select></label>
+            <label className="field"><span>{t("invite.uses")}</span><input type="number" min={1} value={invUses} onChange={(e) => setInvUses(Number(e.target.value))} /></label>
+            {invErr && <p className="error" role="alert">{invErr}</p>}
+            {invLink && <p className="slug-preview" role="status">{invLink} <button type="button" className="btn" onClick={() => { navigator.clipboard?.writeText(invLink); setInvCopied(true); }}>{t("invite.copyLink")}</button>{invCopied ? <span className="muted">{t("invite.copied")}</span> : null}</p>}
+            <button className="primary" disabled={invBusy}>{t("note.save")}</button>
+            <button type="button" className="btn" onClick={() => setCreatingInv(false)}>{t("keys.close")}</button>
+          </form>
+        )}
+        <ul className="dept-list">{(invites ?? []).map((iv) => (
+          <li key={iv.id} className="dept-row">
+            <span>{iv.invitedEmail || iv.type + ' invitation'} <small className="muted">{iv.role} · {iv.uses}/{iv.maxUses}</small></span>
+            <span className="pill">{iv.status === "pending" ? t("invite.status.pending") : iv.status === "accepted" ? t("invite.status.accepted") : iv.status === "revoked" ? t("invite.status.revoked") : iv.status === "expired" ? t("invite.status.expired") : t("invite.status.exhausted")}</span>
+            {iv.status === "pending" && canManage && <button className="btn" onClick={() => void revokeInv(iv.id)}>{t("invite.revoke")}</button>}
+          </li>
+        ))}</ul>
+        {invites !== null && invites.length === 0 && <p className="muted">{t("dept.empty")}</p>}
       </section>
 
       <Departments />

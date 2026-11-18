@@ -1,11 +1,40 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AvatarEditor } from "./AvatarEditor";
 import { saveAvatar, setState, useStore } from "../store";
 import { t } from "../i18n";
+import { refreshMe } from "./App";
 
 export function JoinScreen() {
   const av = useStore((s) => s.myAvatar);
   const [name, setName] = useState(() => localStorage.getItem("tilework.name") ?? "");
+  const inviteToken = new URLSearchParams(location.search).get("invite") ?? "";
+  const [inv, setInv] = useState<{ organization: string; team?: string; role: string; inviter?: string } | null>(null);
+  const [accepting, setAccepting] = useState(false);
+  const [inviteErr, setInviteErr] = useState("");
+  useEffect(() => {
+    if (!inviteToken) return;
+    fetch("/api/invitations/" + inviteToken).then((r) => r.json()).then((j) => setInv(j.error ? null : j)).catch(() => setInv(null));
+  }, [inviteToken]);
+  const accept = async () => {
+    if (accepting) return;
+    setAccepting(true);
+    const r = await fetch("/api/invitations/" + inviteToken + "/accept", { method: "POST" }).catch(() => null);
+    if (!r || !r.ok) {
+      const j = r ? await r.json().catch(() => ({})) : {};
+      if (r && r.status === 401) {
+        // not signed in: the account screen keeps the token in the URL
+        location.href = "/?invite=" + inviteToken + "&auth=1";
+        return;
+      }
+      setInviteErr((j as { error?: string }).error ?? t("on.error"));
+      setAccepting(false);
+      return;
+    }
+    history.replaceState(null, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await refreshMe();
+  };
+
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const notice = useStore((s) => s.notice);
@@ -38,6 +67,19 @@ export function JoinScreen() {
 
   return (
     <main className="join">
+      {inv && (
+        <div className="invite-banner" role="status">
+          <strong>{inv.organization}</strong>
+          {inv.team ? <span className="muted"> · {inv.team}</span> : null}
+          <span className="pill">{inv.role}</span>
+          {inv.inviter ? <span className="muted"> · {t("invite.by", { who: inv.inviter })}</span> : null}
+          <button className="primary" disabled={accepting}
+            onClick={() => void accept()}>
+            {accepting ? t("invite.accepting") : t("invite.accept")}
+          </button>
+          {inviteErr && <p className="error" role="alert">{inviteErr}</p>}
+        </div>
+      )}
       <form className="join-card" onSubmit={submit}>
         <h1>{t("join.title")}</h1>
         {notice && <p className="error" role="alert">{notice}</p>}

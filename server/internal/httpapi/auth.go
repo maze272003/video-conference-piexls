@@ -67,6 +67,7 @@ type authReq struct {
 	Code        string          `json:"code"`
 	Name        string          `json:"name"`
 	Avatar      json.RawMessage `json:"avatar"`
+	Invite      string          `json:"invite"` // invitation token: consumed atomically after registration
 }
 
 // register creates a password account and returns the five one-time recovery codes once.
@@ -108,7 +109,22 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setCookie(w, tok)
 	s.log.Info("account registered", "user", uid)
-	writeJSON(w, http.StatusOK, map[string]any{"id": uid, "name": name, "recoveryCodes": codes})
+	out := map[string]any{"id": uid, "name": name, "recoveryCodes": codes}
+	if req.Invite != "" {
+		// consume the invitation atomically and make the organization active: a failure
+		// here must not fail the registration itself (the invite stays usable)
+		if orgID, teamID, role, aerr := s.st.AcceptInvitationToken(r.Context(), req.Invite, uid); aerr == nil {
+			_ = s.st.SwitchSessionOrg(r.Context(), tok, orgID, uid)
+			out["orgId"] = orgID
+			out["teamId"] = teamID
+			out["role"] = role
+			s.auditOrg(r, orgID, uid, "invitation.accept", 0, "", "role="+role+" via registration")
+		} else {
+			s.log.Info("invite not consumed", "err", aerr)
+			out["inviteError"] = aerr.Error()
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // login verifies credentials and binds the session to the user's office when they have one.
