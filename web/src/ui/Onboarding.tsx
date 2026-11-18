@@ -91,6 +91,7 @@ function Step1() {
       </label>
       {err && <p className="error" role="alert">{err}</p>}
       <button className="primary" disabled={busy || done || !name.trim()}>{t("on.create")}</button>
+      <button type="button" className="btn" onClick={() => { location.href = "/?join=1"; }}>{t("join.instead")}</button>
     </form>
   );
 }

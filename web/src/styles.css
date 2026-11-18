@@ -247,3 +247,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .error { color: var(--red); font-weight: 700; margin: 0; }
 .field.row { display: flex; align-items: center; gap: 8px; }
 .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+
+/* ---- phase 5: notifications + join requests ---- */
+.nt-bell { position: relative; }
+.nt-badge { position: absolute; top: -6px; right: -6px; background: var(--red); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 6px; }
+.nt-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: min(360px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 0 20px 60px #000a; color: #f2eefc; }
+.nt-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
+.nt-row { border: 1px solid var(--line); border-radius: 8px; background: #241f42; }
+.nt-row.unread { border-left: 3px solid var(--amber); }
+.nt-open { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; color: #f2eefc; padding: 8px 10px; cursor: pointer; }
+.invite-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #241f42; color: #f2eefc; }

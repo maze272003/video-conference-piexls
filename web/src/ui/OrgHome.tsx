@@ -4,6 +4,7 @@ import { refreshMe } from "./App"; // re-synced after org mutations
 void refreshMe;
 import { Departments } from "./Departments";
 import { OrgSwitcher } from "./OrgSwitcher";
+import { JoinPanel, JoinRequestsAdmin, NotificationBell } from "./Notifications";
 import { t } from "../i18n";
 
 const slugOf = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
@@ -33,6 +34,7 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
 
   useEffect(() => {
     let live = true;
+    if (!orgSlug) return; // the ?join=1 escape has no active organization yet
     fetch("/api/orgs/" + orgSlug + "/teams").then((r) => r.json()).then((j: { teams?: Team[] }) => { if (live) setTeams(j.teams ?? []); }).catch(() => setTeams([]));
     fetch("/api/orgs/" + orgSlug + "/workspaces").then((r) => r.json()).then((j: { workspaces?: WS[] }) => { if (live) setWss(j.workspaces ?? []); }).catch(() => setWss([]));
     return () => { live = false; };
@@ -76,6 +78,7 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
         <OrgSwitcher />
         <strong className="brand">{activeOrg?.name}</strong>
         <span className="muted">/organizations/{orgSlug}</span>
+        <NotificationBell />
         <span className="spacer" />
         {guestJoin && (wss?.length ?? 0) > 0 && <button className="primary" onClick={() => void enter(wss![0])}>{t("org.enter")}</button>}
       </header>
@@ -145,6 +148,8 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
         {invites !== null && invites.length === 0 && <p className="muted">{t("dept.empty")}</p>}
       </section>
 
+      <JoinRequestsAdmin orgSlug={orgSlug} canManage={canManage} />
+      <JoinPanel />
       <Departments />
       {creatingTeam && <TeamForm orgSlug={orgSlug} onClose={() => setCreatingTeam(false)} onSaved={() => { setCreatingTeam(false); }} />}
       {creatingWs && <WorkspaceForm orgSlug={orgSlug} teams={teams ?? []} onClose={() => setCreatingWs(false)} onSaved={() => setCreatingWs(false)} />}

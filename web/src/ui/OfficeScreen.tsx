@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { session } from "../session";
 import { setState, useStore } from "../store";
 import { OrgSwitcher } from "./OrgSwitcher";
+import { NotificationBell } from "./Notifications";
 import { t } from "../i18n";
 import { SidePanel } from "./SidePanel";
 import { MediaBar } from "./MediaBar";
@@ -61,6 +62,7 @@ export function OfficeScreen() {
       <div className="stage" ref={host} role="application" aria-label={t("map.label")} />
       <header className="topbar">
         <OrgSwitcher />
+        <NotificationBell />
         <strong className="brand">{office || t("app.name")}</strong>
         {area && <span className="pill">{area}</span>}
         {demo && <span className="pill" title={t("demo.reset", { time: new Date(demo.nextReset * 1000).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) })}>{t("demo.pill")}</span>}

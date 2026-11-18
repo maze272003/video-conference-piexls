@@ -38,6 +38,7 @@ export function routeMe(j: Me) {
     // link always wins: joining the invited office must not be hijacked by the wizard.
     let phase: "onboarding" | "play" | "org" | "join" = "org";
     if (invite) phase = "join";
+    else if (new URLSearchParams(location.search).get("join")) phase = "org"; // the join-an-organization escape
     else if (!orgs.length && !j.inOffice) phase = "onboarding";
     else if (activeOrg && activeOrg.onboardingDone === false && !j.inOffice) phase = "onboarding";
     else if (j.inOffice) phase = "play";
