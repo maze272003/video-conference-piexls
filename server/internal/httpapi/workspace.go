@@ -418,6 +418,24 @@ func (s *Server) listRooms(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
+	// live occupancy + the caller's permissions per room (the room directory view):
+	// occupancy is revealed ONLY for rooms the caller may view
+	occ := map[string]int{}
+	if wd := s.worldIfLoaded(ws.ID); wd != nil {
+		if live, err := wd.AreaOccupancy(r.Context()); err == nil {
+			occ = live
+		}
+	}
+	for i := range rooms {
+		perms, ok := s.roomPerms(r.Context(), ws, az, rooms[i].ID, az.UserID)
+		if !ok {
+			continue
+		}
+		rooms[i].MyPerms = perms
+		if perms.View {
+			rooms[i].Occupancy = occ[rooms[i].ID]
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"rooms": rooms})
 }
 

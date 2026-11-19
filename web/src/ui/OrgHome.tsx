@@ -32,6 +32,7 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
   const [invErr, setInvErr] = useState("");
   const canManage = activeOrg?.myRole === "owner" || activeOrg?.myRole === "admin";
   const [allowJoin, setAllowJoin] = useState<boolean | null>(null);
+  const [online, setOnline] = useState<{ userId: number; name: string; status: string; workspace: string }[] | null>(null);
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinErr, setJoinErr] = useState("");
 
@@ -39,6 +40,18 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
     let live = true;
     if (orgSlug) fetch("/api/orgs/" + orgSlug).then((r) => r.json()).then((j: { allowJoinRequests?: boolean }) => { if (live && typeof j.allowJoinRequests === "boolean") setAllowJoin(j.allowJoinRequests); }).catch(() => {});
     return () => { live = false; };
+  }, [orgSlug]);
+  // organization presence: online members at workspace granularity, polled + on focus
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      if (!orgSlug) return;
+      fetch("/api/orgs/" + orgSlug + "/presence").then((r) => r.json()).then((j: { online?: { userId: number; name: string; status: string; workspace: string }[] }) => { if (live) setOnline(j.online ?? []); }).catch(() => {});
+    };
+    load();
+    const iv = setInterval(load, 30000);
+    window.addEventListener("focus", load);
+    return () => { live = false; clearInterval(iv); window.removeEventListener("focus", load); };
   }, [orgSlug]);
   useEffect(() => {
     let live = true;
@@ -172,6 +185,17 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
         {invites !== null && invites.length === 0 && <p className="muted">{t("dept.empty")}</p>}
       </section>
 
+      <section className="dept-section" aria-label={t("org.onlineNow")}>
+        <div className="dept-head"><h2>{t("org.onlineNow")}</h2>{online !== null && <span className="pill">{online.length}</span>}</div>
+        {online === null && <p className="muted">{t("admin.loading")}</p>}
+        {online !== null && online.length === 0 && <p className="muted">{t("org.onlineEmpty")}</p>}
+        <ul className="dept-list">{(online ?? []).map((o) => (
+          <li key={o.userId} className="dept-row">
+            <span><i className="rec" aria-hidden="true" /> {o.name}</span>
+            <small className="muted">{o.workspace}</small>
+          </li>
+        ))}</ul>
+      </section>
       {canManage && (
         <section className="dept-section" aria-label={t("org.settings")}>
           <div className="dept-head"><h2>{t("org.settings")}</h2></div>

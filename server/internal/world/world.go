@@ -60,7 +60,16 @@ const (
 	evNote
 	evWave
 	evAnnounce
+	evPresence
+	evOccupancy
 )
+
+// PresenceEntry is the public, org-scoped presence view of one connected player.
+type PresenceEntry struct {
+	ID     uint32
+	Name   string
+	Status string
+}
 
 type ev struct {
 	kind   evKind
@@ -76,6 +85,8 @@ type ev struct {
 	reply  chan joinResult
 	cm     *gamemap.Compiled
 	snap   chan map[string]map[string]bool
+	pres   chan []PresenceEntry
+	occ    chan map[string]int
 	errc   chan error
 	x, y   int
 	wb     *BoardMsg
@@ -310,6 +321,35 @@ func (w *World) ReloadMap(ctx context.Context, cm *gamemap.Compiled) error {
 }
 
 // MediaMembers returns, per SFU room, the identities the world currently allows in it.
+// Presence returns the connected players of this world (server-side truth, no positions).
+func (w *World) Presence(ctx context.Context) ([]PresenceEntry, error) {
+	ch := make(chan []PresenceEntry, 1)
+	if !w.post(ctx, ev{kind: evPresence, pres: ch}) {
+		return nil, ctx.Err()
+	}
+	select {
+	case e := <-ch:
+		return e, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// AreaOccupancy returns live per-area occupancy keyed by AREA ID. The table is owned by
+// the world goroutine; this is the only sanctioned read.
+func (w *World) AreaOccupancy(ctx context.Context) (map[string]int, error) {
+	ch := make(chan map[string]int, 1)
+	if !w.post(ctx, ev{kind: evOccupancy, occ: ch}) {
+		return nil, ctx.Err()
+	}
+	select {
+	case m := <-ch:
+		return m, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func (w *World) MediaMembers(ctx context.Context) (map[string]map[string]bool, error) {
 	ch := make(chan map[string]map[string]bool, 1)
 	if !w.post(ctx, ev{kind: evSnapshot, snap: ch}) {
@@ -403,6 +443,22 @@ func (w *World) handle(e ev, now time.Time) {
 		return
 	case evAnnounce:
 		w.doAnnounce(e.info.Name, e.s)
+		return
+	case evPresence:
+		out := make([]PresenceEntry, 0, len(w.list))
+		for _, p := range w.list {
+			out = append(out, PresenceEntry{ID: p.ID, Name: p.Name, Status: string(p.Status)})
+		}
+		e.pres <- out
+		return
+	case evOccupancy:
+		out := make(map[string]int, len(w.areaOcc))
+		for ai, n := range w.areaOcc {
+			if n > 0 && ai >= 0 && ai < len(w.m.Map.Areas) {
+				out[w.m.Map.Areas[ai].ID] = n // keyed by area id: compiled indices are private
+			}
+		}
+		e.occ <- out
 		return
 	case evSnapshot:
 		out := make(map[string]map[string]bool, len(w.groups)+1)

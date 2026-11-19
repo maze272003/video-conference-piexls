@@ -129,12 +129,12 @@ export function TeamPage({ orgSlug, teamSlug }: { orgSlug: string; teamSlug: str
 /** Workspace page: overview, rooms manager, enter. */
 export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; teamSlug: string; wsSlug: string }) {
   const [ws, setWs] = useState<{ id: number; name: string; slug: string; access?: string; myRole?: string } | null>(null);
-  const [rooms, setRooms] = useState<{ id: string; name: string; access?: string; capacity?: number; archived?: boolean }[] | null>(null);
+  const [rooms, setRooms] = useState<{ id: string; name: string; access?: string; capacity?: number; archived?: boolean; occupancy?: number; myPerms?: { enter: boolean; view: boolean; moderate: boolean; manage: boolean; role: string } }[] | null>(null);
   const [roomName, setRoomName] = useState("");
   const [err, setErr] = useState("");
   const [membersRoom, setMembersRoom] = useState<string | null>(null);
   const [members, setMembers] = useState<{ userId: number; userName: string; role: string }[] | null>(null);
-  const [myPerms, setMyPerms] = useState<{ Enter: boolean; View: boolean; Moderate: boolean; Manage: boolean; Role: string } | null>(null);
+  const [myPerms, setMyPerms] = useState<{ enter: boolean; view: boolean; moderate: boolean; manage: boolean; role: string } | null>(null);
   const [addRole, setAddRole] = useState("member");
 
   const base = `/api/orgs/${orgSlug}/workspaces/${wsSlug}`;
@@ -213,7 +213,10 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
         {rooms === null && <p className="muted">{t("admin.loading")}</p>}
         <ul className="dept-list">{(rooms ?? []).map((rm) => (
           <li key={rm.id} className="dept-row">
-            <span>{rm.name} <small className="muted">/{rm.id}{rm.capacity ? ` · ${rm.capacity}` : ""}</small></span>
+            <span>{rm.name} <small className="muted">/{rm.id}{rm.capacity ? ` · ${rm.capacity}` : ""}</small>
+              {typeof rm.occupancy === "number" && rm.occupancy > 0 && <span className="pill">{t("room.occupancy", { n: rm.occupancy })}</span>}
+              {rm.myPerms && !rm.myPerms.view && <span className="pill" role="img" aria-label={t("room.locked")}>🔒</span>}
+              {rm.myPerms?.moderate && !canManage && <span className="pill">{t("room.moderatorBadge")}</span>}</span>
             {rm.archived && <span className="pill">{t("room.archived")}</span>}
             {!rm.archived && <button className="btn" onClick={() => { setMembersRoom(rm.id); setMembers(null); }}>{t("room.members")}</button>}
             {canManage && !rm.archived && <button className="btn" onClick={() => void archiveRoom(rm.id)}>{t("team.archive")}</button>}
@@ -232,12 +235,12 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
         <section className="dept-section" aria-label={t("room.members") + " " + membersRoom}>
           <div className="dept-head"><h2>{t("room.members")} · {membersRoom}</h2>
             <button className="btn" onClick={() => setMembersRoom(null)}>{t("keys.close")}</button></div>
-          {myPerms && !myPerms.Moderate && <p className="muted">{t("room.readOnly")}</p>}
+          {myPerms && !myPerms.moderate && <p className="muted">{t("room.readOnly")}</p>}
           {members === null && <p className="muted">{t("admin.loading")}</p>}
           <ul className="dept-list">{(members ?? []).map((m) => (
             <li key={m.userId} className="dept-row">
               <span>{m.userName || m.userId} <span className="pill">{m.role}</span></span>
-              {myPerms?.Manage && (
+              {myPerms?.manage && (
                 <select aria-label={t("room.roleFor", { name: m.userName })} value={m.role} onChange={(e) => void setRole(membersRoom, m.userId, e.target.value)}>
                   <option value="member">member</option>
                   <option value="moderator">moderator</option>
@@ -245,12 +248,12 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
                   <option value="guest">guest</option>
                 </select>
               )}
-              {myPerms?.Moderate && !(m.role === "owner" && (members ?? []).filter((x) => x.role === "owner").length <= 1) && (
+              {myPerms?.moderate && !(m.role === "owner" && (members ?? []).filter((x) => x.role === "owner").length <= 1) && (
                 <button className="btn" onClick={() => void removeMember(membersRoom, m.userId)}>{t("admin.remove")}</button>
               )}
             </li>
           ))}</ul>
-          {myPerms?.Moderate && (
+          {myPerms?.moderate && (
             <div className="field row">
               <select className="room-member-picker" aria-label={t("team.pickMember")}>
                 {(orgMembers ?? []).filter((m) => !(members ?? []).some((x) => x.userId === m.id)).map((m) => (
@@ -259,8 +262,8 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
               </select>
               <select value={addRole} onChange={(e) => setAddRole(e.target.value)} aria-label={t("invite.role")}>
                 <option value="member">member</option>
-                {myPerms.Manage && <option value="moderator">moderator</option>}
-                {myPerms.Manage && <option value="owner">owner</option>}
+                {myPerms.manage && <option value="moderator">moderator</option>}
+                {myPerms.manage && <option value="owner">owner</option>}
                 <option value="guest">guest</option>
               </select>
               <button className="primary" onClick={() => void addMember(membersRoom)}>{t("room.addMember")}</button>

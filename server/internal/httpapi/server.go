@@ -315,6 +315,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}", s.deleteWorkspace)
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/enter", s.enterWorkspace)
 	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms", s.listRooms)
+	mux.HandleFunc("GET /api/orgs/{org}/presence", s.orgPresence)
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms", s.createRoom)
 	mux.HandleFunc("PATCH /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.patchRoom)
 	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.deleteRoom)

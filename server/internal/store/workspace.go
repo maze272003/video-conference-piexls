@@ -332,6 +332,10 @@ type RoomRef struct {
 	Access   string `json:"access"`
 	Capacity int    `json:"capacity"`
 	Archived bool   `json:"archived"`
+
+	// Phase 8 directory fields: the caller's resolved permissions and live occupancy.
+	MyPerms   any `json:"myPerms,omitempty"`
+	Occupancy int `json:"occupancy,omitempty"`
 }
 
 // WorkspaceRooms parses the office map and returns every room-kind area.
@@ -520,4 +524,23 @@ func (w *Workspace) MapAreas() []gamemap.Area {
 		return nil
 	}
 	return m.Areas
+}
+
+// OrgWorkspaceIndex maps the organization's active workspace office ids to names.
+func (s *Store) OrgWorkspaceIndex(ctx context.Context, orgID int64) (map[int64]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name FROM offices WHERE org_id=? AND COALESCE(archived,0)=0`, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
 }

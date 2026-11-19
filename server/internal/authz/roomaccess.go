@@ -15,11 +15,11 @@ import (
 
 // RoomPerms is the resolved capability set for one user in one room.
 type RoomPerms struct {
-	Enter    bool
-	View     bool
-	Moderate bool
-	Manage   bool
-	Role     string // owner | moderator | member | guest | "" (workspace admins: "admin")
+	Enter    bool   `json:"enter"`
+	View     bool   `json:"view"`
+	Moderate bool   `json:"moderate"`
+	Manage   bool   `json:"manage"`
+	Role     string `json:"role"` // owner | moderator | member | guest | "" (workspace admins: "admin")
 }
 
 // grantRank orders room roles for actor-authority checks.
