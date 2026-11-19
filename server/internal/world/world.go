@@ -126,6 +126,10 @@ type World struct {
 
 	players map[uint32]*Player
 	list    []*Player
+
+	// areaOcc[i] = connected players currently standing in map area i. Maintained on every
+	// area transition by moveToArea; capacity admission reads it O(1) on the movement path.
+	areaOcc []int
 	cols    int
 	rows    int
 	cells   []cell
@@ -153,7 +157,7 @@ func New(cfg Config, officeID int64, name string, m *gamemap.Compiled, md Media,
 		onSpotSet: map[*Player]struct{}{}, boards: map[string]*board{},
 		groups: map[uint32]*group{}, roomGrp: map[int]*group{},
 		rAdd: map[uint32]struct{}{}, rUpd: map[uint32]struct{}{},
-		inbox: make(chan ev, 8192)}
+		inbox: make(chan ev, 8192), areaOcc: make([]int, len(m.Map.Areas))}
 	px := m.W * gamemap.TilePx
 	py := m.H * gamemap.TilePx
 	w.cols = (px + cfg.CellPx - 1) / cfg.CellPx
@@ -498,7 +502,7 @@ func (w *World) doJoin(e ev, now time.Time) {
 		p.X, p.Y = w.spawnFor(p, info)
 		p.lastAdv = now
 		p.cx, p.cy = w.cellOf(p.X, p.Y)
-		p.area = w.m.AreaIndexAt(int(p.X)/gamemap.TilePx, int(p.Y)/gamemap.TilePx)
+		w.moveToArea(p, w.m.AreaIndexAt(int(p.X)/gamemap.TilePx, int(p.Y)/gamemap.TilePx))
 		p.dir = 0
 		p.last = p.rec()
 		p.ix, p.iy, p.sentAt, p.shadowAt = float64(p.last.x), float64(p.last.y), now, now
@@ -569,18 +573,23 @@ func (w *World) doReloadMap(cm *gamemap.Compiled, now time.Time) error {
 			}
 		}
 	}
+	w.areaOcc = make([]int, len(w.m.Map.Areas)) // zeroed: players are (re)placed below, never double-counted
 	for _, p := range w.list {
-		p.area = w.m.AreaIndexAt(int(p.X)/gamemap.TilePx, int(p.Y)/gamemap.TilePx)
+		np := w.m.AreaIndexAt(int(p.X)/gamemap.TilePx, int(p.Y)/gamemap.TilePx)
+		p.area = -1
+		w.moveToArea(p, np)
 		moved := false
 		// a permission change may have revoked this player's area: re-check admission to
 		// the area they stand in. allowedIn covers modes + grants but NOT door locks, so a
 		// player let into a locked room keeps their transient admission across reloads.
 		if a := areaAt(w, p.area); a != nil && !w.allowedIn(a, p.ID, p.Role) {
+			w.occLeave(p) // release the revoked area before relocation
 			p.X, p.Y = w.spawnFor(p, UserInfo{})
 			p.Dx, p.Dy = 0, 0
 			delete(w.movers, p)
 			moved = true
 		} else if !w.canStand(p, p.X, p.Y) {
+			w.occLeave(p) // release the (now solid) area before relocation
 			p.X, p.Y = w.spawnFor(p, UserInfo{})
 			p.Dx, p.Dy = 0, 0
 			delete(w.movers, p)
@@ -608,6 +617,7 @@ func (w *World) doDetach(p *Player, now time.Time) {
 }
 
 func (w *World) removePlayer(p *Player) {
+	w.occLeave(p)
 	w.dropSocial(p)
 	w.leaveGroup(p)
 	w.hide(p)
@@ -829,12 +839,17 @@ func (w *World) speedOf(p *Player) float64 {
 }
 
 func (w *World) canEnterArea(p *Player, ai int) bool {
-	if ai < 0 {
+	if ai < 0 || ai >= len(w.m.Map.Areas) {
 		return true
 	}
 	a := &w.m.Map.Areas[ai]
 	if a.Kind != gamemap.KindRoom {
 		return true
+	}
+	// capacity admission: connected players standing in the area count toward it; a player
+	// already inside (limit lowered under them) keeps moving within the area
+	if a.Capacity > 0 && p.area != ai && ai < len(w.areaOcc) && w.areaOcc[ai] >= a.Capacity {
+		return false
 	}
 	if isOwnedOffice(a) {
 		// owners and admins always; everybody else only once an owner inside has let them in
@@ -1002,7 +1017,7 @@ func (w *World) move(p *Player, x, y *float64, dist float64, static bool) {
 			}
 		}
 		if !static {
-			p.area = w.m.AreaIndexAt(int(*x)/gamemap.TilePx, int(*y)/gamemap.TilePx)
+			w.moveToArea(p, w.m.AreaIndexAt(int(*x)/gamemap.TilePx, int(*y)/gamemap.TilePx))
 		}
 	}
 }
@@ -1024,27 +1039,67 @@ func contact(c, v, half float64) float64 {
 	return (math.Floor((c-half)/T)+1)*T + half
 }
 
+// resetOcc rebuilds the occupancy table after a map swap.
+func (w *World) resetOcc(n int) []int {
+	occ := make([]int, n)
+	for _, p := range w.list {
+		if p.area >= 0 && p.area < n {
+			occ[p.area]++
+		}
+	}
+	return occ
+}
+
+// occLeave removes a departing player from the occupancy table.
+func (w *World) occLeave(p *Player) {
+	if p.area >= 0 && p.area < len(w.areaOcc) {
+		w.areaOcc[p.area]--
+	}
+	p.area = -1
+}
+
+// moveToArea records one player's area transition in the occupancy table.
+func (w *World) moveToArea(p *Player, ai int) {
+	if p.area == ai {
+		return
+	}
+	if p.area >= 0 && p.area < len(w.areaOcc) {
+		w.areaOcc[p.area]--
+	}
+	p.area = ai
+	if ai >= 0 && ai < len(w.areaOcc) {
+		w.areaOcc[ai]++
+	}
+}
+
 func (w *World) spawnFor(p *Player, info UserInfo) (float64, float64) {
 	const T = gamemap.TilePx
 	p.area = -1
 	if info.LastX != nil && info.LastY != nil {
 		x, y := *info.LastX, *info.LastY
-		p.area = w.m.AreaIndexAt(int(x)/T, int(y)/T)
-		if w.canStand(p, x, y) && w.canEnterArea(p, p.area) {
+		ai := w.m.AreaIndexAt(int(x)/T, int(y)/T)
+		p.area = -1 // the spawning player does not count toward the probed area
+		if w.canStand(p, x, y) && w.canEnterArea(p, ai) {
+			w.moveToArea(p, ai)
 			return x, y
 		}
+		p.area = -1
 	}
 	sp := w.m.Map.Spawn
 	cx, cy := float64(sp.X*T+T/2), float64(sp.Y*T+T/2)
 	for i := 0; i < 40; i++ {
 		x := cx + (rand.Float64()-0.5)*float64(T*6)
 		y := cy + (rand.Float64()-0.5)*float64(T*4)
-		p.area = w.m.AreaIndexAt(int(x)/T, int(y)/T)
+		ai := w.m.AreaIndexAt(int(x)/T, int(y)/T)
+		if !w.canEnterArea(p, ai) {
+			continue // the candidate lands in an area this player may not enter
+		}
 		if w.canStand(p, x, y) {
+			w.moveToArea(p, ai)
 			return x, y
 		}
 	}
-	p.area = w.m.AreaIndexAt(sp.X, sp.Y)
+	w.moveToArea(p, w.m.AreaIndexAt(sp.X, sp.Y))
 	return cx, cy
 }
 

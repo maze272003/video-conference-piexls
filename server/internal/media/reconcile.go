@@ -49,6 +49,9 @@ func (c *Client) twirp(ctx context.Context, method, room string, body, out any) 
 // joined legitimately in between is never removed by mistake. This bounds what a leaked or replayed
 // (still unexpired) token can do to one reconcile interval.
 func (c *Client) Reconcile(ctx context.Context, prefix string, allowed func(context.Context) (map[string]map[string]bool, error)) (int, error) {
+	if c.fake {
+		return 0, nil // deterministic no-op: no real rooms exist to reconcile
+	}
 	if !c.Enabled() {
 		return 0, nil
 	}

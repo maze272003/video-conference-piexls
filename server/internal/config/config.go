@@ -57,6 +57,10 @@ type Config struct {
 	SMTPFrom     string
 	SMTPFromName string
 
+	// FakeSFU turns the media client into a deterministic no-op fake for CI smoke tests.
+	// Dev/test environments only: production startup refuses to run with it enabled.
+	FakeSFU bool
+
 	// Demo turns a production deployment into a public sandbox: anyone may join WITHOUT an invite (always
 	// as a member, never as admin), joins are rate limited per IP, and the office content (map, office chat,
 	// whiteboards) is reset to the starter office every DemoReset.
@@ -155,6 +159,7 @@ func Load() (*Config, error) {
 		SMTPPassword:            env("TILEWORK_SMTP_PASSWORD", ""),
 		SMTPFrom:                env("TILEWORK_SMTP_FROM", ""),
 		SMTPFromName:            env("TILEWORK_SMTP_FROM_NAME", "Tilework"),
+		FakeSFU:                 env("TILEWORK_FAKE_SFU", "") == "1",
 		MediaTTL:                time.Duration(envInt("TILEWORK_MEDIA_TOKEN_TTL_SECONDS", 30)) * time.Second,
 		MediaReconcile:          time.Duration(envInt("TILEWORK_MEDIA_RECONCILE_SECONDS", 10)) * time.Second,
 		Demo:                    env("TILEWORK_DEMO", "") == "1" || env("TILEWORK_DEMO", "") == "true",
@@ -164,6 +169,10 @@ func Load() (*Config, error) {
 		OAuthGoogleClientID:     env("TILEWORK_OAUTH_GOOGLE_CLIENT_ID", ""),
 		OAuthGoogleClientSecret: env("TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET", ""),
 		PublicURL:               env("TILEWORK_PUBLIC_URL", ""),
+	}
+	// fail-closed: the fake SFU must never run in production
+	if c.Env == "production" && c.FakeSFU {
+		return nil, errors.New("TILEWORK_FAKE_SFU is a test-only mode and must never run in production")
 	}
 	if c.PublicURL == "" {
 		if c.Env == "production" {

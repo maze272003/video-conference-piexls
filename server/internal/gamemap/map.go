@@ -241,6 +241,9 @@ func Validate(m *Map) error {
 	}
 	seen := map[string]bool{}
 	for i, a := range m.Areas {
+		if a.Capacity < 0 {
+			return fmt.Errorf("area %d: negative capacity", i)
+		}
 		if a.ID == "" || len(a.ID) > 32 || seen[a.ID] {
 			return fmt.Errorf("area %d: invalid or duplicate id", i)
 		}

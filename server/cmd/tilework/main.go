@@ -73,7 +73,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	md := media.New(media.Config{PublicURL: cfg.LiveKitURL, APIURL: cfg.LiveKitAPIURL, Key: cfg.LiveKitKey, Secret: cfg.LiveKitSecret, TokenTTL: cfg.MediaTTL}, log)
+	var md *media.Client
+	if cfg.FakeSFU {
+		md = media.NewFake(log) // dev/test only; production startup refuses this flag
+		log.Info("media running in FAKE SFU mode (test-only, no real tokens)")
+	} else {
+		md = media.New(media.Config{PublicURL: cfg.LiveKitURL, APIURL: cfg.LiveKitAPIURL, Key: cfg.LiveKitKey, Secret: cfg.LiveKitSecret, TokenTTL: cfg.MediaTTL}, log)
+	}
 	go md.Run(ctx)
 	if !md.Enabled() {
 		log.Warn("LiveKit not configured: audio/video disabled (conversations still form, without media)")

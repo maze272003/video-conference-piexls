@@ -430,7 +430,7 @@ func (w *World) teleportTo(p *Player, x, y float64, portalTile int, now time.Tim
 	p.X, p.Y = x, y
 	p.Dx, p.Dy = 0, 0
 	delete(w.movers, p)
-	p.area = w.m.AreaIndexAt(int(x)/gamemap.TilePx, int(y)/gamemap.TilePx)
+	w.moveToArea(p, w.m.AreaIndexAt(int(x)/gamemap.TilePx, int(y)/gamemap.TilePx))
 	p.portalOn = portalTile
 	p.roomIn, p.roomOut = time.Time{}, time.Time{}
 	p.lastAdv = now

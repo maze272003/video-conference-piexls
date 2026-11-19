@@ -182,6 +182,12 @@ func (w *World) proximityPass(now time.Time) {
 			continue
 		}
 		if p.group.isRoom {
+			// admission may have been revoked (permission change, lock change): room-group
+			// membership never outlives area admission
+			if !w.canEnterArea(p, p.group.area) {
+				w.leaveGroup(p)
+				continue
+			}
 			if p.area == p.group.area {
 				p.roomOut = time.Time{}
 			} else {

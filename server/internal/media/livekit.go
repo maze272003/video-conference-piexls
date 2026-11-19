@@ -43,6 +43,7 @@ type revokeJob struct {
 }
 
 type Client struct {
+	fake         bool // dev/test only (TILEWORK_FAKE_SFU): deterministic no-op media
 	cfg          Config
 	http         *http.Client
 	queue        chan revokeJob
@@ -60,9 +61,17 @@ func New(cfg Config, log *slog.Logger) *Client {
 }
 
 func (c *Client) Enabled() bool {
+	if c != nil && c.fake {
+		return true // test-only mode: no key material exists by construction
+	}
 	return c != nil && c.cfg.Key != "" && c.cfg.Secret != "" && c.cfg.PublicURL != ""
 }
-func (c *Client) PublicURL() string { return c.cfg.PublicURL }
+func (c *Client) PublicURL() string {
+	if c.fake {
+		return "fakesfu://test"
+	}
+	return c.cfg.PublicURL
+}
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
@@ -83,6 +92,10 @@ func (c *Client) sign(claims map[string]any) (string, error) {
 func (c *Client) Token(g Grants) (string, error) {
 	if !c.Enabled() {
 		return "", errors.New("media disabled")
+	}
+	if c.fake {
+		c.Issued.Add(1)
+		return fakeToken(g.Room, g.Identity), nil
 	}
 	now := time.Now()
 	video := map[string]any{
@@ -110,6 +123,9 @@ func (c *Client) Token(g Grants) (string, error) {
 }
 
 func (c *Client) adminToken(room string) (string, error) {
+	if c.fake {
+		return "", errFakeAdmin // the fake never signs anything
+	}
 	now := time.Now()
 	return c.sign(map[string]any{
 		"iss":   c.cfg.Key,
@@ -123,6 +139,10 @@ func (c *Client) adminToken(room string) (string, error) {
 // asynchronous, bounded and retried; it never blocks the world loop.
 func (c *Client) Revoke(room, identity string) {
 	if !c.Enabled() {
+		return
+	}
+	if c.fake {
+		fakeRevoke() // deterministic no-op: nothing to revoke anywhere
 		return
 	}
 	select {
