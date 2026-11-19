@@ -60,7 +60,15 @@ export async function run(ctx) {
     // open join requests in the settings (default is off)
     const H = { "Content-Type": "application/json", Cookie: "tilework_session=" + owner.cookie };
     const org = (await me(owner.page)).activeOrg;
-    await fetch(API + "/api/orgs/" + org.slug, { method: "PATCH", headers: H, body: JSON.stringify({ allowJoinRequests: true }) });
+    // owner opens the org via the new settings toggle (UI path; the raw PATCH stays as fallback)
+    const okUi = await owner.page.evaluate(async (slug) => {
+      let box = document.querySelector(".dept-section[aria-label='Organization settings'] input[type=checkbox]");
+      if (!box) return false;
+      if (!box.checked) box.click();
+      await new Promise((r) => setTimeout(r, 800));
+      return document.querySelector(".dept-section[aria-label='Organization settings'] input[type=checkbox]")?.checked === true;
+    }, org.slug);
+    if (!okUi) await fetch(API + "/api/orgs/" + org.slug, { method: "PATCH", headers: H, body: JSON.stringify({ allowJoinRequests: true }) });
 
     // ---- A: Mia (org-less account) looks the org up and requests to join
     const mia = await register(browser, stamp, "mia" + stamp + "@example.com");

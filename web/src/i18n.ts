@@ -201,6 +201,7 @@ const en = {
   "share.systemDenied": "Your computer blocked screen sharing. Allow screen recording for this browser in the system settings (on a Mac: Privacy & Security, Screen Recording), then quit and reopen the browser.",
   "share.blocked": "This page is not allowed to share the screen here. Open the office directly in Chrome, Edge, Firefox or Safari.",
   "share.couldNotStart": "Screen sharing could not start. Close other apps that are recording the screen and try again.",
+  "share.endedHint": "Your screen share stopped. Start it again from the screen button when you want to resume.",
   "share.needCall": "Walk up to someone or into a room to share your screen",
   "share.shrink": "Back to the small view",
   "share.fullscreen": "Full screen",

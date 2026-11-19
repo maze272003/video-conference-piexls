@@ -31,7 +31,15 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
   const [invBusy, setInvBusy] = useState(false);
   const [invErr, setInvErr] = useState("");
   const canManage = activeOrg?.myRole === "owner" || activeOrg?.myRole === "admin";
+  const [allowJoin, setAllowJoin] = useState<boolean | null>(null);
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinErr, setJoinErr] = useState("");
 
+  useEffect(() => {
+    let live = true;
+    if (orgSlug) fetch("/api/orgs/" + orgSlug).then((r) => r.json()).then((j: { allowJoinRequests?: boolean }) => { if (live && typeof j.allowJoinRequests === "boolean") setAllowJoin(j.allowJoinRequests); }).catch(() => {});
+    return () => { live = false; };
+  }, [orgSlug]);
   useEffect(() => {
     let live = true;
     if (!orgSlug) return; // the ?join=1 escape has no active organization yet
@@ -60,6 +68,22 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
   const revokeInv = async (id: number) => {
     await fetch("/api/orgs/" + orgSlug + "/invitations/" + id, { method: "DELETE" }).catch(() => {});
     fetch("/api/orgs/" + orgSlug + "/invitations").then((r) => r.json()).then((j: { invitations?: typeof invites }) => setInvites(j.invitations ?? [])).catch(() => {});
+  };
+  const toggleJoin = async (on: boolean) => {
+    const before = allowJoin;
+    setAllowJoin(on); // optimistic; reverted on failure
+    setJoinErr("");
+    setJoinBusy(true);
+    const r = await fetch("/api/orgs/" + orgSlug, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allowJoinRequests: on }) }).catch(() => null);
+    if (!r || !r.ok) {
+      const j = r ? await r.json().catch(() => ({})) : {};
+      setAllowJoin(before ?? false);
+      setJoinErr((j as { error?: string }).error ?? t("on.error"));
+    } else {
+      const j = await r.json().catch(() => ({}));
+      if (typeof (j as { allowJoinRequests?: boolean }).allowJoinRequests === "boolean") setAllowJoin((j as { allowJoinRequests: boolean }).allowJoinRequests);
+    }
+    setJoinBusy(false);
   };
   const enter = async (ws: WS) => {
     const r = await fetch(`/api/orgs/${orgSlug}/workspaces/${ws.slug}/enter`, { method: "POST" }).catch(() => null);
@@ -148,6 +172,16 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
         {invites !== null && invites.length === 0 && <p className="muted">{t("dept.empty")}</p>}
       </section>
 
+      {canManage && (
+        <section className="dept-section" aria-label={t("org.settings")}>
+          <div className="dept-head"><h2>{t("org.settings")}</h2></div>
+          <label className="check">
+            <input type="checkbox" checked={allowJoin === true} disabled={joinBusy || allowJoin === null} onChange={(e) => void toggleJoin(e.target.checked)} aria-label={t("org.joinRequests")} />
+            <span>{t("org.joinRequests")}</span>
+          </label>
+          {joinErr && <p className="error" role="alert">{joinErr}</p>}
+        </section>
+      )}
       <JoinRequestsAdmin orgSlug={orgSlug} canManage={canManage} />
       <JoinPanel />
       <Departments />
