@@ -98,13 +98,16 @@ type World struct {
 	RoomPrefix string
 	m          *gamemap.Compiled
 	mapW, mapH int // fixed for the life of the world (reloads keep the size); safe to read anywhere
-	media      Media
-	log        *slog.Logger
-	St         Stats
-	OnLeave    func(officeID int64, userID uint32, x, y float64)
-	OnChat     func(officeID int64, from uint32, text string, tsMillis int64) // persistence hook, must not block
-	hist       []ChatEntry
-	OnAction   func(officeID int64, actor uint32, action, target string) // metadata only, must not block
+
+	// RoomGrant is the injected room-permission resolver (nil = legacy behavior only).
+	RoomGrant RoomGrantFunc
+	media     Media
+	log       *slog.Logger
+	St        Stats
+	OnLeave   func(officeID int64, userID uint32, x, y float64)
+	OnChat    func(officeID int64, from uint32, text string, tsMillis int64) // persistence hook, must not block
+	hist      []ChatEntry
+	OnAction  func(officeID int64, actor uint32, action, target string) // metadata only, must not block
 
 	// social features (world goroutine only)
 	followers map[*Player]struct{}
@@ -569,7 +572,15 @@ func (w *World) doReloadMap(cm *gamemap.Compiled, now time.Time) error {
 	for _, p := range w.list {
 		p.area = w.m.AreaIndexAt(int(p.X)/gamemap.TilePx, int(p.Y)/gamemap.TilePx)
 		moved := false
-		if !w.canStand(p, p.X, p.Y) {
+		// a permission change may have revoked this player's area: re-check admission to
+		// the area they stand in. allowedIn covers modes + grants but NOT door locks, so a
+		// player let into a locked room keeps their transient admission across reloads.
+		if a := areaAt(w, p.area); a != nil && !w.allowedIn(a, p.ID, p.Role) {
+			p.X, p.Y = w.spawnFor(p, UserInfo{})
+			p.Dx, p.Dy = 0, 0
+			delete(w.movers, p)
+			moved = true
+		} else if !w.canStand(p, p.X, p.Y) {
 			p.X, p.Y = w.spawnFor(p, UserInfo{})
 			p.Dx, p.Dy = 0, 0
 			delete(w.movers, p)
@@ -836,7 +847,7 @@ func (w *World) canEnterArea(p *Player, ai int) bool {
 		}
 		return false
 	}
-	if !AllowedIn(a, p.ID, p.Role) {
+	if !w.allowedIn(a, p.ID, p.Role) {
 		return false
 	}
 	// A door locked from the inside stays closed for everybody who was not let in (admins bypass it).
@@ -845,6 +856,30 @@ func (w *World) canEnterArea(p *Player, ai int) bool {
 		return ok
 	}
 	return true
+}
+
+// RoomGrant resolves a user's room-level role for one area id (owner|moderator|member|
+// guest, "" when none). The server injects it; nil keeps Phase-5 behavior untouched. It is
+// read on the movement path: implementations must be allocation-free.
+type RoomGrantFunc func(areaID string, uid int64) string
+
+// allowedIn folds the centralized room grants into the legacy access rules: a grant admits
+// even when the legacy mode would not (workspace admission already happened at connect).
+func (w *World) allowedIn(a *gamemap.Area, uid uint32, role string) bool {
+	if AllowedIn(a, uid, role) {
+		return true
+	}
+	if w.RoomGrant == nil || a.Kind != gamemap.KindRoom {
+		return false
+	}
+	switch g := w.RoomGrant(a.ID, int64(uid)); g {
+	case "owner", "moderator":
+		return role == "member" || role == "admin"
+	case "member", "guest":
+		// organization guests may enter only with an explicit member/guest grant
+		return role == "member" || role == "guest" || role == "admin"
+	}
+	return false
 }
 
 // AllowedIn evaluates a room's access rule. Roles: admin, member, guest.
@@ -1252,4 +1287,12 @@ func (w *World) unsubAll(p *Player) {
 		}
 	}
 	p.sx0, p.sy0, p.sx1, p.sy1 = 0, 0, -1, -1
+}
+
+// areaAt returns the area record for a compiled-map area index (nil when none).
+func areaAt(w *World, idx int) *gamemap.Area {
+	if idx < 0 || w.m.Map == nil || idx >= len(w.m.Map.Areas) {
+		return nil
+	}
+	return &w.m.Map.Areas[idx]
 }

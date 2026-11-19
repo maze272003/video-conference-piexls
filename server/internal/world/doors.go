@@ -177,7 +177,7 @@ func (w *World) doKnock(p *Player, areaIdx int, now time.Time) {
 		return
 	}
 	p.knockAt = now
-	if !office && !AllowedIn(a, p.ID, p.Role) { // the room is not for them even when unlocked
+	if !office && !w.allowedIn(a, p.ID, p.Role) { // the room is not for them even when unlocked
 		w.sendJSON(p, map[string]any{"t": "knr", "st": "no", "a": a.Name})
 		return
 	}

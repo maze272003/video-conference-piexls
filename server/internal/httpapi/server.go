@@ -35,11 +35,14 @@ type Server struct {
 	worlds map[int64]*world.World
 	wstop  map[int64]context.CancelFunc
 
-	posQ    chan posSave
-	chatQ   chan chatSave
-	boardQ  chan boardSave
-	auditQ  chan actionSave
-	workers sync.WaitGroup
+	posQ chan posSave
+
+	grantMu    sync.RWMutex
+	roomGrants map[int64]*roomGrantSnapshot
+	chatQ      chan chatSave
+	boardQ     chan boardSave
+	auditQ     chan actionSave
+	workers    sync.WaitGroup
 
 	inst     string // installation id, namespaces SFU rooms
 	authLim  *limiter
@@ -77,7 +80,7 @@ type posSave struct {
 
 func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.Store, md *media.Client) *Server {
 	s := &Server{cfg: cfg, log: log, st: st, media: md, ctx: ctx, worlds: map[int64]*world.World{}, wstop: map[int64]context.CancelFunc{},
-		posQ: make(chan posSave, 1024), chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
+		posQ: make(chan posSave, 1024), roomGrants: map[int64]*roomGrantSnapshot{}, chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
 	if id, err := st.InstanceID(ctx); err == nil {
 		s.inst = id
 	} else {
@@ -142,6 +145,28 @@ func (s *Server) forgetWorld(officeID int64) {
 }
 
 // worldFor lazily starts the simulation goroutine for an office.
+// roomGrants caches one snapshot per office; refreshed by reloadWorkspaceMap after every
+// map or permission mutation. The movement path only reads the snapshot.
+func (s *Server) roomGrantSnapshotFor(o *store.Office) *roomGrantSnapshot {
+	s.grantMu.RLock()
+	snap, ok := s.roomGrants[o.ID]
+	s.grantMu.RUnlock()
+	if ok {
+		return snap
+	}
+	fresh := s.roomGrantsFor(s.ctx, o.ID)
+	s.grantMu.Lock()
+	s.roomGrants[o.ID] = fresh
+	s.grantMu.Unlock()
+	return fresh
+}
+
+func (s *Server) invalidateRoomGrants(officeID int64) {
+	s.grantMu.Lock()
+	delete(s.roomGrants, officeID)
+	s.grantMu.Unlock()
+}
+
 func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -163,6 +188,9 @@ func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 	wc.TickHz, wc.AOICells, wc.MaxPlayers = s.cfg.TickHz, s.cfg.AOICells, s.cfg.MaxPlayers
 	wc.Prox.MaxGroup = s.cfg.MaxGroup
 	w := world.New(wc, o.ID, o.Name, cm, s.media, s.log.With("office", o.ID))
+	// centralized room permissions: the resolver reads the cached snapshot only (the
+	// movement path must stay allocation-free); grant mutations invalidate + reload.
+	w.RoomGrant = func(areaID string, uid int64) string { return s.roomGrantSnapshotFor(o).areas[areaID][uid] }
 	if s.inst != "" {
 		w.RoomPrefix = s.inst + ".o" + strconv.FormatInt(o.ID, 10)
 	}
@@ -271,6 +299,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/notifications/unread", s.unreadCount)
 	mux.HandleFunc("POST /api/notifications/{id}/read", s.markNotificationRead)
 	mux.HandleFunc("POST /api/notifications/read-all", s.markAllNotificationsRead)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.roomInfo)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members", s.listRoomMembers)
+	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members", s.addRoomMember)
+	mux.HandleFunc("PATCH /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members/{user}", s.changeRoomMemberRole)
+	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members/{user}", s.removeRoomMember)
 	mux.HandleFunc("POST /api/invitations/{token}/accept", s.acceptInvitation)
 	mux.HandleFunc("POST /api/orgs/{org}/teams/{team}/members", s.addTeamMember)
 	mux.HandleFunc("PATCH /api/orgs/{org}/teams/{team}/members/{user}", s.changeTeamMemberRole)

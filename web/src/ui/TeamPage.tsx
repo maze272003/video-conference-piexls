@@ -132,6 +132,10 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
   const [rooms, setRooms] = useState<{ id: string; name: string; access?: string; capacity?: number; archived?: boolean }[] | null>(null);
   const [roomName, setRoomName] = useState("");
   const [err, setErr] = useState("");
+  const [membersRoom, setMembersRoom] = useState<string | null>(null);
+  const [members, setMembers] = useState<{ userId: number; userName: string; role: string }[] | null>(null);
+  const [myPerms, setMyPerms] = useState<{ Enter: boolean; View: boolean; Moderate: boolean; Manage: boolean; Role: string } | null>(null);
+  const [addRole, setAddRole] = useState("member");
 
   const base = `/api/orgs/${orgSlug}/workspaces/${wsSlug}`;
   const load = async () => {
@@ -142,8 +146,38 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
     if (rr.ok) setRooms((await rr.json()).rooms ?? []);
   };
   useEffect(() => { void load(); }, [orgSlug, wsSlug]);
+  const [orgMembers, setOrgMembers] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => {
+    fetch(`/api/orgs/${orgSlug}/members`).then((r) => r.json()).then((j: { members?: { id: number; name: string }[] }) => setOrgMembers(j.members ?? [])).catch(() => {});
+  }, [orgSlug]);
 
   const canManage = ws?.myRole === "admin";
+  const loadMembers = async (roomId: string) => {
+    const r = await fetch(`${base}/rooms/${roomId}/members`).catch(() => null);
+    if (!r || !r.ok) { setMembers([]); return; }
+    const j = await r.json();
+    setMembers(j.members ?? []);
+    setMyPerms(j.myPerms ?? null);
+  };
+  useEffect(() => { if (membersRoom) void loadMembers(membersRoom); }, [membersRoom]); // eslint-disable-line
+  const addMember = async (roomId: string) => {
+    const sel = document.querySelector<HTMLSelectElement>(".room-member-picker");
+    const uid = Number(sel?.value ?? 0);
+    if (!uid) return;
+    const r = await fetch(`${base}/rooms/${roomId}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: uid, role: addRole }) }).catch(() => null);
+    if (!r || !r.ok) { const j = r ? await r.json().catch(() => ({})) : {}; setErr((j as { error?: string }).error ?? t("on.error")); return; }
+    await loadMembers(roomId);
+  };
+  const setRole = async (roomId: string, userId: number, role: string) => {
+    const r = await fetch(`${base}/rooms/${roomId}/members/${userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) }).catch(() => null);
+    if (!r || !r.ok) { const j = r ? await r.json().catch(() => ({})) : {}; setErr((j as { error?: string }).error ?? t("on.error")); return; }
+    await loadMembers(roomId);
+  };
+  const removeMember = async (roomId: string, userId: number) => {
+    const r = await fetch(`${base}/rooms/${roomId}/members/${userId}`, { method: "DELETE" }).catch(() => null);
+    if (!r || !r.ok) { const j = r ? await r.json().catch(() => ({})) : {}; setErr((j as { error?: string }).error ?? t("on.error")); return; }
+    await loadMembers(roomId);
+  };
   const enter = async () => {
     const r = await fetch(base + "/enter", { method: "POST" }).catch(() => null);
     if (r && r.ok) location.reload();
@@ -181,6 +215,7 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
           <li key={rm.id} className="dept-row">
             <span>{rm.name} <small className="muted">/{rm.id}{rm.capacity ? ` · ${rm.capacity}` : ""}</small></span>
             {rm.archived && <span className="pill">{t("room.archived")}</span>}
+            {!rm.archived && <button className="btn" onClick={() => { setMembersRoom(rm.id); setMembers(null); }}>{t("room.members")}</button>}
             {canManage && !rm.archived && <button className="btn" onClick={() => void archiveRoom(rm.id)}>{t("team.archive")}</button>}
           </li>
         ))}</ul>
@@ -192,6 +227,47 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
           </form>
         )}
       </section>
+
+      {membersRoom && (
+        <section className="dept-section" aria-label={t("room.members") + " " + membersRoom}>
+          <div className="dept-head"><h2>{t("room.members")} · {membersRoom}</h2>
+            <button className="btn" onClick={() => setMembersRoom(null)}>{t("keys.close")}</button></div>
+          {myPerms && !myPerms.Moderate && <p className="muted">{t("room.readOnly")}</p>}
+          {members === null && <p className="muted">{t("admin.loading")}</p>}
+          <ul className="dept-list">{(members ?? []).map((m) => (
+            <li key={m.userId} className="dept-row">
+              <span>{m.userName || m.userId} <span className="pill">{m.role}</span></span>
+              {myPerms?.Manage && (
+                <select aria-label={t("room.roleFor", { name: m.userName })} value={m.role} onChange={(e) => void setRole(membersRoom, m.userId, e.target.value)}>
+                  <option value="member">member</option>
+                  <option value="moderator">moderator</option>
+                  <option value="owner">owner</option>
+                  <option value="guest">guest</option>
+                </select>
+              )}
+              {myPerms?.Moderate && !(m.role === "owner" && (members ?? []).filter((x) => x.role === "owner").length <= 1) && (
+                <button className="btn" onClick={() => void removeMember(membersRoom, m.userId)}>{t("admin.remove")}</button>
+              )}
+            </li>
+          ))}</ul>
+          {myPerms?.Moderate && (
+            <div className="field row">
+              <select className="room-member-picker" aria-label={t("team.pickMember")}>
+                {(orgMembers ?? []).filter((m) => !(members ?? []).some((x) => x.userId === m.id)).map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+              <select value={addRole} onChange={(e) => setAddRole(e.target.value)} aria-label={t("invite.role")}>
+                <option value="member">member</option>
+                {myPerms.Manage && <option value="moderator">moderator</option>}
+                {myPerms.Manage && <option value="owner">owner</option>}
+                <option value="guest">guest</option>
+              </select>
+              <button className="primary" onClick={() => void addMember(membersRoom)}>{t("room.addMember")}</button>
+            </div>
+          )}
+        </section>
+      )}
     </main>
   );
 }

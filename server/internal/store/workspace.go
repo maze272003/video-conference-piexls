@@ -512,3 +512,12 @@ func (s *Store) DeleteRoom(ctx context.Context, orgID, wsID int64, roomID string
 	}
 	return nil
 }
+
+// MapAreas decodes the workspace map's areas (nil on parse failure).
+func (w *Workspace) MapAreas() []gamemap.Area {
+	var m gamemap.Map
+	if err := json.Unmarshal([]byte(w.MapJSON), &m); err != nil {
+		return nil
+	}
+	return m.Areas
+}

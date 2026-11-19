@@ -425,6 +425,9 @@ func (s *Server) listRooms(w http.ResponseWriter, r *http.Request) {
 
 // reloadWorkspaceMap hot-reloads the live world after a room mutation (a no-op when idle).
 func (s *Server) reloadWorkspaceMap(r *http.Request, orgID, wsID int64) {
+	// grant snapshots refresh even when no world is live yet: a later world start must not
+	// read a cached pre-mutation snapshot
+	s.invalidateRoomGrants(wsID)
 	wd := s.worldIfLoaded(wsID)
 	if wd == nil {
 		return
