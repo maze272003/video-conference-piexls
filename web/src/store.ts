@@ -119,6 +119,7 @@ export interface State {
   cam: boolean;
   sharing: boolean;
   deviceError: string;
+  shareEnded?: boolean;
   currentArea: string;
   toast: string;
   myAvatar: AvatarSpec;

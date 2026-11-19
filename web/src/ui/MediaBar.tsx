@@ -12,6 +12,7 @@ export function MediaBar({ onEnable, onSettings }: { onEnable: () => void; onSet
   const mic = useStore((s) => s.mic);
   const cam = useStore((s) => s.cam);
   const sharing = useStore((s) => s.sharing);
+  const shareEnded = useStore((s) => s.shareEnded);
   const prefs = useStore((s) => s.prefs);
   const audioOnly = useStore((s) => s.settings.audioOnly);
   const err = useStore((s) => s.deviceError);
@@ -32,6 +33,9 @@ export function MediaBar({ onEnable, onSettings }: { onEnable: () => void; onSet
   return (
     <footer className="bar">
       {err && <div className="bar-error" role="alert">{err}</div>}
+      {shareEnded && conv && (
+        <div className="bar-error" role="status">{t("share.endedHint")}</div>
+      )}
       {conv && (
         <div className="convline" role="status">
           {conv.state === "connecting" && t("media.connecting")}
@@ -54,7 +58,7 @@ export function MediaBar({ onEnable, onSettings }: { onEnable: () => void; onSet
               onClick={() => {
                 if (!canShareScreen()) setState({ deviceError: t("share.unsupported") });
                 else if (!live) setState({ deviceError: t("share.needCall") });
-                else void activeMedia().setShare(!sharing);
+                else { setState({ shareEnded: false }); void activeMedia().setShare(!sharing); }
               }}
               aria-label={t("media.share")} aria-pressed={sharing}
               title={!canShareScreen() ? t("share.unsupported") : !live ? t("share.needCall") : sharing ? t("media.stopShare") : t("media.share")}><ScreenIcon /></button>

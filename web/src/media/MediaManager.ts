@@ -4,6 +4,7 @@ import {
   RoomEvent,
   ScreenSharePresets,
   Track,
+  LocalTrack,
   VideoPresets,
   type Participant,
   type RemoteParticipant,
@@ -160,6 +161,9 @@ export class MediaManager {
 
   async leave(intentional = true) {
     this.gen++;
+    this.screenEndBound?.unlisten();
+    this.screenEndBound = null;
+    setState({ shareEnded: false }); // the hint must never leak into the next conversation
     const room = this.room;
     this.room = null;
     this.roomName = "";
@@ -196,6 +200,7 @@ export class MediaManager {
     ])
       on(ev, guard(() => this.refresh()));
     on(RoomEvent.TrackPublished, guard(() => { this.applySubscriptions(); this.refresh(); }));
+    on(RoomEvent.LocalTrackPublished, guard(((pub: unknown) => { this.watchScreenTrack(pub as { trackSid: string; track?: unknown }); }) as never));
     on(RoomEvent.TrackSubscribed, guard((() => {
       this.refresh();
     })));
@@ -351,9 +356,22 @@ export class MediaManager {
   async setShare(on: boolean) {
     if (!this.room || !this.publishing) return;
     clearShareMessage();
+    if (on) setState({ shareEnded: false });
+    if (on) {
+      // duplicate prevention: never start a second share while one is running or starting
+      const already = [...this.room.localParticipant.trackPublications.values()].some(
+        (pub) => pub.source === Track.Source.ScreenShare && pub.track && !pub.isMuted,
+      );
+      if (already || this.startingShare) return;
+    }
     if (on && !canShareScreen()) {
       setState({ deviceError: t("share.unsupported") });
       return;
+    }
+    if (!on) {
+      // manual stop: unbind the ended watcher before the track fires it
+      this.screenEndBound?.unlisten();
+      this.screenEndBound = null;
     }
     this.startingShare = true;
     try {
@@ -371,6 +389,29 @@ export class MediaManager {
     if (!this.room) return;
     await this.room.switchActiveDevice(kind, id).catch((e) => setState({ deviceError: describeMediaError(e) }));
   }
+  /** Watches the local screen track for external termination (browser bar stop, closed
+   * window, reconnect drop): a browser capture can never restart without the user, so we
+   * clear the stale state and tell them how to resume. */
+  private watchScreenTrack = (publication: { trackSid: string; track?: unknown }) => {
+    const tr = publication.track as LocalTrack | undefined;
+    if (!tr || tr.source !== Track.Source.ScreenShare) return;
+    if (this.screenEndBound?.trackSid === publication.trackSid) return; // one listener per track
+    this.screenEndBound?.unlisten?.();
+    const ended = () => {
+      this.screenEndBound = null;
+      // the share is gone: clear the badge state and explain the manual restart
+      setState({ shareEnded: true, deviceError: "" });
+      this.refresh();
+    };
+    tr.addListener("ended", ended);
+    this.screenEndBound = {
+      trackSid: publication.trackSid,
+      unlisten: () => tr.removeListener("ended", ended),
+    };
+  };
+
+  private screenEndBound: { trackSid: string; unlisten: () => void } | null = null;
+
   private setPlaybackState(state: "connecting" | "live" | "reconnecting" | "failed") {
     if (this.target === "spotlight") {
       const s = getState().spotlight;
