@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useStore, type OrgSummary } from "../store";
-import { refreshMe } from "./App";
+import { refreshMe, signOut } from "./App";
 import { t, type Key } from "../i18n";
 
 const previewSlug = (name: string, slug: string) => {
@@ -52,6 +52,9 @@ export function OrgSwitcher() {
           ))}
           <button role="menuitem" className="org-row create" onClick={() => { setOpen(false); setCreating(true); }}>
             + {t("org.create")}
+          </button>
+          <button role="menuitem" className="org-row" onClick={() => { setOpen(false); void signOut(); }}>
+            {t("auth.signout")}
           </button>
         </div>
       )}

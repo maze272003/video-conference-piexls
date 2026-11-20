@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { activeMedia, media, spotlightMedia } from "../media/MediaManager";
 import { session } from "../session";
+import { signOut } from "./App";
 import { saveAvatar, saveSettings, toast, useStore } from "../store";
 import type { AvatarSpec } from "../net/protocol";
 import { AvatarEditor } from "./AvatarEditor";
@@ -30,6 +31,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           <input maxLength={24} value={name} onChange={(e) => setName(e.target.value)} aria-label={t("join.name")} />
           <AvatarEditor value={avatar} onChange={setAvatar} />
           <button className="btn" onClick={saveProfile} disabled={!name.trim()}>{t("settings.saveProfile")}</button>
+          <button className="btn" onClick={() => { void signOut(); }}>{t("auth.signout")}</button>
         </div>
       )}
       <label className="check">

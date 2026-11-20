@@ -50,9 +50,10 @@ export function JoinScreen() {
   const myName = useStore((s) => s.myName);
   const invite = new URLSearchParams(location.search).get("invite") ?? "";
 
-  const signOut = async () => {
+  const signOutAndNotice = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    setState({ authed: false, myName: "", notice: t("auth.signedOut"), phase: "auth" });
+    history.replaceState(null, "", "/");
+    setState({ authed: false, myName: "", activeOrg: null, orgs: [], notice: t("auth.signedOut"), phase: "auth" });
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -94,7 +95,7 @@ export function JoinScreen() {
         {authed ? (
           <p className="auth-links">
             {t("auth.joinHint", { name: myName })}{" "}
-            <button type="button" className="link" onClick={() => void signOut()}>{t("auth.signout")}</button>
+            <button type="button" className="link" onClick={() => void signOutAndNotice()}>{t("auth.signout")}</button>
           </p>
         ) : (
           <p className="auth-links">

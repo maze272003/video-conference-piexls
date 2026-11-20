@@ -22,6 +22,14 @@ interface Me {
 }
 
 /** Re-fetches /api/me and re-routes (after create/switch/onboarding actions). */
+/** Ends the session server-side and resets the client to the signed-out state.
+ * Shared by the org switcher, settings dialog, onboarding wizard and the join screen. */
+export async function signOut() {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+  history.replaceState(null, "", "/");
+  setState({ authed: false, myName: "", activeOrg: null, orgs: [], phase: "auth" });
+}
+
 export async function refreshMe() {
   // A failed or error-status refresh must never mutate the current phase: an offline
   // refocus in the office or mid-onboarding keeps its state; only an authoritative

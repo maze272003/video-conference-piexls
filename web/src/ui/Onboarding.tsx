@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../store";
-import { refreshMe } from "./App";
+import { signOut, refreshMe } from "./App";
 import { t, type Key } from "../i18n";
 
 const previewSlug = (name: string, slug: string) => {
@@ -21,6 +21,7 @@ export function Onboarding() {
   return (
     <main className="join">
       <div className="join-card onboarding">
+        <button type="button" className="link onboarding-signout" onClick={() => { void signOut(); }}>{t("auth.signout")}</button>
         <div className="onboarding-steps" aria-label={t("on.progress")}>
           {[1, 2, 3, 4].map((n) => (
             <span key={n} className={"step" + (step >= n ? " on" : "")}>{n}</span>
