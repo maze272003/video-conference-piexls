@@ -8,7 +8,7 @@ export const PET_W = 16;
 export const PET_H = 16;
 export const PET_FEET_Y = 14;
 
-export const PET_KINDS = ["none", "cat", "dog", "bunny", "fox", "chick", "slime", "owl", "axolotl"] as const;
+export const PET_KINDS = ["none", "cat", "dog", "bunny", "fox", "chick", "slime", "owl", "axolotl", "penguin", "hamster", "corgi", "dragon", "raccoon", "monkey", "shark", "hedgehog", "redpanda", "frog", "bat", "bear", "tiger", "squirrel", "sheep", "pig", "wolf", "deer", "cow", "turtle", "bee", "ghost", "crab", "robot"] as const;
 export type PetKind = (typeof PET_KINDS)[number];
 
 const EYE = "#241c34";
@@ -32,6 +32,21 @@ const QUADS: Record<string, Quad> = {
   dog: { body: "#c99560", belly: "#f2dfc2", accent: "#7a4f30", inner: "#7a4f30", nose: "#2e2238", ear: "flop", tail: "short", muzzle: true },
   bunny: { body: "#f1eef8", belly: "#ffffff", accent: "#d8d2e8", inner: "#f6a8b8", nose: "#f0889c", ear: "long", tail: "puff", muzzle: false },
   fox: { body: "#e66a2a", belly: "#fff4e4", accent: "#4a2c2a", inner: "#4a2c2a", nose: "#2e2238", ear: "point", tail: "bushy", muzzle: true },
+  // New quad-based pets
+  corgi: { body: "#d4a574", belly: "#fff4e8", accent: "#8b5a2b", inner: "#8b5a2b", nose: "#2e2238", ear: "point", tail: "short", muzzle: true },
+  raccoon: { body: "#8a8a9a", belly: "#e8e8f0", accent: "#2e2238", inner: "#e8a8b8", nose: "#2e2238", ear: "point", tail: "bushy", muzzle: true },
+  redpanda: { body: "#c86a3a", belly: "#f8e8d8", accent: "#8a4a2a", inner: "#ffffff", nose: "#2e2238", ear: "point", tail: "bushy", muzzle: false },
+  hedgehog: { body: "#b89060", belly: "#f0e0c8", accent: "#5a4030", inner: "#5a4030", nose: "#2e2238", ear: "point", tail: "short", muzzle: true },
+  monkey: { body: "#a88868", belly: "#f0e0c8", accent: "#7a5a3a", inner: "#f4a0a8", nose: "#2e2238", ear: "point", tail: "long", muzzle: true },
+  // More quad-based pets
+  bear: { body: "#8a5a3a", belly: "#d4a878", accent: "#5a3a20", inner: "#5a3a20", nose: "#2e2238", ear: "point", tail: "short", muzzle: true },
+  tiger: { body: "#e8883a", belly: "#f8e8c8", accent: "#2e2238", inner: "#f4a0a8", nose: "#e86878", ear: "point", tail: "long", muzzle: true },
+  squirrel: { body: "#c8763a", belly: "#f8e8d0", accent: "#8a4a1a", inner: "#f4a0a8", nose: "#2e2238", ear: "point", tail: "bushy", muzzle: false },
+  sheep: { body: "#f0eee8", belly: "#ffffff", accent: "#d8d4c8", inner: "#f4a0a8", nose: "#e86878", ear: "flop", tail: "puff", muzzle: false },
+  pig: { body: "#f4a8b8", belly: "#ffd0d8", accent: "#e88898", inner: "#e88898", nose: "#e86878", ear: "flop", tail: "short", muzzle: true },
+  wolf: { body: "#7a8a9a", belly: "#d8e0e8", accent: "#4a5a6a", inner: "#4a5a6a", nose: "#2e2238", ear: "point", tail: "bushy", muzzle: true },
+  deer: { body: "#c89660", belly: "#f8e8d0", accent: "#8a5a30", inner: "#8a5a30", nose: "#2e2238", ear: "point", tail: "short", muzzle: true },
+  cow: { body: "#f0eee8", belly: "#ffffff", accent: "#3a3a4a", inner: "#f4a0a8", nose: "#e88898", ear: "flop", tail: "short", muzzle: true },
 };
 
 function legs(r: R, q: Quad, xs: number[], frame: number) {
@@ -206,6 +221,320 @@ function axolotl(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: num
   r(6, 7, 2, 1, dark(body, 0.4));
 }
 
+function penguin(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#2e2238", belly = "#ffffff", beak = "#f0a030", feet = "#f0a030";
+  const bob = frame === 1 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  r(5, 11 + bob, 1, 2, feet); r(8, 11 + bob, 1, 2, feet);
+  // body
+  blob(ctx, ox + 1 + 7, oy + 1 + 8 + bob, 5, 5, body, null);
+  // belly patch
+  if (dir !== 3) r(5, 7 + bob, 4, 4, belly);
+  if (dir === 3) { r(4, 7 + bob, 6, 1, dark(body, 0.2)); r(5, 9 + bob, 4, 1, dark(body, 0.2)); return; }
+  if (dir === 1) {
+    r(7, 7 + bob, 3, 3, "#3a2a5a"); // wing
+    r(4, 6 + bob, 1, 2, EYE);
+    r(1, 7 + bob, 2, 1, beak);
+    return;
+  }
+  r(2, 8 + bob, 2, 2, "#3a2a5a"); r(10, 8 + bob, 2, 2, "#3a2a5a"); // wings
+  r(5, 6 + bob, 1, 2, EYE); r(8, 6 + bob, 1, 2, EYE);
+  r(6, 8 + bob, 2, 1, beak);
+}
+
+function hamster(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#d4b890", belly = "#f8e8d8", cheek = "#f4a0a8";
+  const stuff = frame === 2; // cheek stuffing on frame 2
+  r(3, 13, 8, 1, SHADOW);
+  r(5, 11, 1, 2, "#8a7a60"); r(8, 11, 1, 2, "#8a7a60");
+  blob(ctx, ox + 1 + 7, oy + 1 + 8.5, 5, 4.5, body, null);
+  if (dir !== 3) r(5, 8, 4, 3, belly);
+  if (dir === 3) { r(4, 8, 6, 1, dark(body, 0.2)); return; }
+  if (dir === 1) {
+    r(7, 7, 3, 3, dark(body, 0.15));
+    r(4, 6, 1, 2, EYE);
+    r(1, 7, 2, 1, "#8a7a60");
+    return;
+  }
+  r(2, 8, 2, 2, dark(body, 0.15)); r(10, 8, 2, 2, dark(body, 0.15));
+  r(5, 6, 1, 2, EYE); r(8, 6, 1, 2, EYE);
+  r(6, 8, 2, 1, "#8a7a60");
+  if (stuff) { r(3, 7, 3, 2, cheek); r(8, 7, 3, 2, cheek); }
+}
+
+function dragon(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#4a8c4a", belly = "#8ce88c", wing = "#3a6a3a", horn = "#f0a030";
+  const flap = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  r(5, 11, 1, 2, "#3a5a3a"); r(8, 11, 1, 2, "#3a5a3a");
+  // body
+  blob(ctx, ox + 1 + 7, oy + 1 + 8.5, 5, 4, body, null);
+  if (dir !== 3) r(5, 8, 4, 3, belly);
+  // wings
+  if (dir === 3) {
+    r(2, 6 + flap, 3, 3, wing); r(11, 6 + flap, 3, 3, wing);
+    return;
+  }
+  if (dir === 1) {
+    r(7, 7, 4, 3, wing);
+    r(4, 6, 1, 2, EYE);
+    r(1, 7, 2, 1, "#3a5a3a");
+    r(0, 3, 2, 2, horn);
+    return;
+  }
+  r(2, 8, 2, 2, wing); r(10, 8, 2, 2, wing);
+  r(5, 6, 1, 2, EYE); r(8, 6, 1, 2, EYE);
+  r(6, 8, 2, 1, "#3a5a3a");
+  // horns
+  r(3, 1, 2, 2, horn); r(11, 1, 2, 2, horn);
+}
+
+function shark(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#6a8aa8", belly = "#a8c8e8", fin = "#4a6a8a";
+  const swim = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  // body (horizontal swimmer)
+  blob(ctx, ox + 1 + 7, oy + 1 + 8.5, 6, 3.5, body, null);
+  if (dir !== 3) r(4, 8, 6, 2, belly);
+  // dorsal fin
+  r(7, 5 + swim, 2, 3, fin);
+  // pectoral fins
+  if (dir === 3) {
+    r(3, 8, 2, 2, fin); r(11, 8, 2, 2, fin);
+    return;
+  }
+  if (dir === 1) {
+    r(9, 7, 3, 2, fin);
+    r(3, 7, 1, 2, EYE);
+    r(0, 7, 2, 1, fin);
+    // tail
+    r(10, 6, 3, 3, fin);
+    return;
+  }
+  r(2, 7, 2, 2, fin); r(10, 7, 2, 2, fin);
+  r(5, 6, 1, 2, EYE); r(8, 6, 1, 2, EYE);
+  // gills
+  r(4, 8, 1, 1, dark(body, 0.3)); r(4, 9, 1, 1, dark(body, 0.3));
+  // tail
+  r(10, 6, 3, 3, fin);
+}
+
+function frog(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#5aa84a", belly = "#a8e88a", spot = "#3a7a3a";
+  const hop = frame === 1 ? -2 : frame === 2 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  r(5, 11 + hop, 1, 2, "#3a7a3a"); r(8, 11 + hop, 1, 2, "#3a7a3a");
+  blob(ctx, ox + 1 + 7, oy + 1 + 7.5 + hop, 5.5, 4, body, null);
+  if (dir !== 3) r(5, 7 + hop, 4, 3, belly);
+  // spots
+  r(4, 6 + hop, 1, 1, spot); r(11, 6 + hop, 1, 1, spot); r(7, 5 + hop, 1, 1, spot);
+  if (dir === 3) { r(4, 7 + hop, 6, 1, dark(body, 0.2)); return; }
+  if (dir === 1) {
+    r(7, 7 + hop, 3, 2, dark(body, 0.15));
+    r(4, 6 + hop, 1, 2, EYE);
+    r(1, 7 + hop, 2, 1, "#3a7a3a");
+    return;
+  }
+  r(2, 8 + hop, 2, 2, dark(body, 0.15)); r(10, 8 + hop, 2, 2, dark(body, 0.15));
+  r(5, 6 + hop, 1, 2, EYE); r(8, 6 + hop, 1, 2, EYE);
+  r(6, 8 + hop, 2, 1, "#3a7a3a");
+}
+
+function bat(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#3a2a4a", wing = "#2a1a3a", ear = "#2a1a3a";
+  const flap = frame === 1 ? -2 : frame === 2 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  // hanging/upside-down body
+  blob(ctx, ox + 1 + 7, oy + 1 + 5.5, 4, 3.5, body, null);
+  if (dir === 3) {
+    // wings folded
+    r(3, 3, 2, 4, wing); r(11, 3, 2, 4, wing);
+    return;
+  }
+  if (dir === 1) {
+    r(8, 4, 4 + flap, 3, wing);
+    r(3, 4, 1, 2, EYE);
+    r(0, 5, 1, 1, ear);
+    r(0, 2, 2, 2, ear);
+    return;
+  }
+  r(2, 5, 2, 2, wing); r(10, 5, 2, 2, wing);
+  r(5, 4, 1, 2, EYE); r(8, 4, 1, 2, EYE);
+  // ears
+  r(3, 1, 2, 2, ear); r(11, 1, 2, 2, ear);
+}
+
+function turtle(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const shell = "#5a9a4a", shellDark = "#2e5a2e", skin = "#a8c878";
+  const bob = frame === 1 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  r(4, 11 + bob, 2, 2, skin); r(8, 11 + bob, 2, 2, skin);
+  if (dir === 3) {
+    blob(ctx, ox + 1 + 7, oy + 1 + 7 + bob, 5.5, 4.5, shell, null);
+    r(3, 6 + bob, 8, 1, shellDark);
+    r(4, 8 + bob, 6, 1, shellDark);
+    r(5, 10 + bob, 4, 1, shellDark);
+    return;
+  }
+  if (dir === 1) {
+    blob(ctx, ox + 1 + 8, oy + 1 + 7 + bob, 5, 4.5, shell, null);
+    r(5, 5 + bob, 6, 1, shellDark);
+    r(6, 7 + bob, 4, 1, shellDark);
+    r(5, 9 + bob, 5, 1, shellDark);
+    r(0, 6 + bob, 4, 3, skin);
+    r(1, 7 + bob, 1, 1, EYE);
+    return;
+  }
+  blob(ctx, ox + 1 + 7, oy + 1 + 8 + bob, 5.5, 4, shell, null);
+  r(3, 7 + bob, 8, 1, shellDark);
+  r(4, 9 + bob, 6, 1, shellDark);
+  blob(ctx, ox + 1 + 7, oy + 1 + 5 + bob, 3, 2.5, skin, null);
+  r(5, 4 + bob, 1, 1, EYE); r(8, 4 + bob, 1, 1, EYE);
+  r(6, 6 + bob, 2, 1, shellDark);
+}
+
+function bee(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#f0c040", stripe = "#2e2238", wing = "#e8e8f8";
+  const flap = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+  r(3, 13, 8, 1, SHADOW);
+  r(1, 5 + flap, 2, 3, wing); r(11, 5 - flap, 2, 3, wing);
+  blob(ctx, ox + 1 + 7, oy + 1 + 8, 4.5, 4, body, null);
+  r(3, 7, 8, 1, stripe);
+  r(3, 9, 8, 1, stripe);
+  if (dir === 3) return;
+  if (dir === 1) {
+    r(4, 6, 1, 2, EYE);
+    r(0, 8, 1, 1, stripe);
+    r(4, 2, 1, 2, stripe);
+    return;
+  }
+  r(4, 6, 1, 2, EYE); r(9, 6, 1, 2, EYE);
+  r(4, 2, 1, 2, stripe); r(9, 2, 1, 2, stripe);
+}
+
+function ghost(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#f0f0f8", shade = "#c0c0d0";
+  const bob = frame === 1 ? -1 : frame === 2 ? 1 : 0;
+  r(2, 13, 10, 1, SHADOW);
+  blob(ctx, ox + 1 + 7, oy + 1 + 7 + bob, 5, 5.5, body, null);
+  r(3, 12 + bob, 1, 1, shade);
+  r(7, 12 + bob, 1, 1, shade);
+  r(10, 12 + bob, 1, 1, shade);
+  if (dir === 3) return;
+  if (dir === 1) {
+    r(3, 5 + bob, 1, 2, EYE); r(6, 5 + bob, 1, 2, EYE);
+    return;
+  }
+  r(4, 5 + bob, 1, 2, EYE); r(9, 5 + bob, 1, 2, EYE);
+  r(6, 7 + bob, 2, 1, shade);
+}
+
+function crab(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
+  const body = "#e85040", claw = "#c83030", leg = "#a82828";
+  const bob = frame === 1 ? 1 : 0;
+  r(2, 13, 10, 1, SHADOW);
+  r(2, 11 + bob, 2, 1, leg); r(10, 11 + bob, 2, 1, leg);
+  r(3, 10 + bob, 1, 1, leg); r(10, 10 + bob, 1, 1, leg);
+  blob(ctx, ox + 1 + 7, oy + 1 + 9 + bob, 4.5, 3, body, null);
+  r(1, 7 + bob, 3, 3, claw); r(10, 7 + bob, 3, 3, claw);
+  if (dir === 3) return;
+  if (dir === 1) {
+    r(4, 8 + bob, 1, 2, EYE);
+    return;
+  }
+  r(4, 8 + bob, 1, 2, EYE); r(9, 8 + bob, 1, 2, EYE);
+  r(6, 11 + bob, 2, 1, dark(body, 0.3));
+}
+
+function robot(r: R, _ctx: Ctx, _ox: number, _oy: number, dir: number, frame: number) {
+  const metal = "#a8b0c0", metalDark = "#6a7080", metalLight = "#d0d8e8", glow = "#4ad0f0";
+  const glowC = frame === 1 ? dark(glow, 0.35) : frame === 2 ? light(glow, 0.45) : glow;
+  r(3, 13, 8, 1, SHADOW);
+
+  if (dir === 3) {
+    // back view: no face, back panel, antenna visible
+    r(4, 11, 2, 2, metalDark);
+    r(8, 11, 2, 2, metalDark);
+    // body
+    r(3, 7, 8, 4, metal);
+    r(3, 7, 8, 1, metalLight);
+    r(3, 10, 8, 1, metalDark);
+    // back panel / vents
+    r(5, 8, 4, 2, dark(metal, 0.35));
+    r(5, 8, 4, 1, dark(metal, 0.5));
+    r(6, 10, 2, 1, metalDark);
+    // head
+    r(4, 3, 6, 4, metal);
+    r(4, 3, 6, 1, metalLight);
+    r(4, 6, 6, 1, metalDark);
+    // antenna (seen from behind)
+    r(7, 1, 1, 2, metalDark);
+    r(6, 0, 3, 1, glowC);
+    // arms
+    r(1, 8, 2, 3, metal);
+    r(11, 8, 2, 3, metal);
+    r(1, 8, 2, 1, metalLight);
+    r(11, 8, 2, 1, metalLight);
+    return;
+  }
+
+  if (dir === 1) {
+    // side view (facing left)
+    r(4, 11, 2, 2, metalDark);
+    r(9, 11, 2, 2, metalDark);
+    // body
+    r(4, 7, 8, 4, metal);
+    r(4, 7, 8, 1, metalLight);
+    r(4, 10, 8, 1, metalDark);
+    // chest panel
+    r(7, 8, 4, 2, dark(metal, 0.35));
+    r(8, 9, 2, 1, glowC);
+    // head (juts forward-left)
+    r(2, 3, 6, 4, metal);
+    r(2, 3, 6, 1, metalLight);
+    r(2, 6, 6, 1, metalDark);
+    // eye
+    r(3, 5, 1, 1, glowC);
+    // snout/vent
+    r(0, 5, 2, 1, metalDark);
+    // antenna
+    r(4, 1, 1, 2, metalDark);
+    r(3, 0, 3, 1, glowC);
+    // near-side arm
+    r(5, 8, 2, 3, metal);
+    r(5, 8, 2, 1, metalLight);
+    return;
+  }
+
+  // front view (dir 0)
+  r(4, 11, 2, 2, metalDark);
+  r(8, 11, 2, 2, metalDark);
+  // body
+  r(3, 7, 8, 4, metal);
+  r(3, 7, 8, 1, metalLight);
+  r(3, 10, 8, 1, metalDark);
+  // chest panel + core light
+  r(5, 8, 4, 2, dark(metal, 0.35));
+  r(6, 9, 2, 1, glowC);
+  // head
+  r(4, 3, 6, 4, metal);
+  r(4, 3, 6, 1, metalLight);
+  r(4, 6, 6, 1, metalDark);
+  // eyes
+  r(5, 4, 1, 2, glowC);
+  r(8, 4, 1, 2, glowC);
+  // mouth grille
+  r(5, 6, 4, 1, dark(metal, 0.5));
+  // antenna
+  r(7, 1, 1, 2, metalDark);
+  r(6, 0, 3, 1, glowC);
+  // arms
+  r(1, 8, 2, 3, metal);
+  r(11, 8, 2, 3, metal);
+  r(1, 8, 2, 1, metalLight);
+  r(11, 8, 2, 1, metalLight);
+}
+
 export function drawPet(ctx: Ctx, ox: number, oy: number, dir: number, frame: number, kind: number) {
   const name = PET_KINDS[kind];
   const r: R = (x, y, w, h, c) => px(ctx, ox + 1 + x, oy + 1 + y, w, h, c);
@@ -219,6 +548,17 @@ export function drawPet(ctx: Ctx, ox: number, oy: number, dir: number, frame: nu
   else if (name === "slime") slime(r, ctx, ox, oy, dir, frame);
   else if (name === "owl") owl(r, ctx, ox, oy, dir, frame);
   else if (name === "axolotl") axolotl(r, ctx, ox, oy, dir, frame);
+  else if (name === "penguin") penguin(r, ctx, ox, oy, dir, frame);
+  else if (name === "hamster") hamster(r, ctx, ox, oy, dir, frame);
+  else if (name === "dragon") dragon(r, ctx, ox, oy, dir, frame);
+  else if (name === "shark") shark(r, ctx, ox, oy, dir, frame);
+  else if (name === "frog") frog(r, ctx, ox, oy, dir, frame);
+  else if (name === "bat") bat(r, ctx, ox, oy, dir, frame);
+  else if (name === "turtle") turtle(r, ctx, ox, oy, dir, frame);
+  else if (name === "bee") bee(r, ctx, ox, oy, dir, frame);
+  else if (name === "ghost") ghost(r, ctx, ox, oy, dir, frame);
+  else if (name === "crab") crab(r, ctx, ox, oy, dir, frame);
+  else if (name === "robot") robot(r, ctx, ox, oy, dir, frame);
 }
 
 /** 1 px outline around opaque pixels of one cell, tinted by the neighbouring colour. */

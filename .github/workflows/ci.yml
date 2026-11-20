@@ -95,6 +95,9 @@ jobs:
         working-directory: web
       - run: pnpm install
         working-directory: e2e
+      - name: Playwright Chromium (mobile responsiveness audit)
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: e2e
       - name: Suite
         working-directory: e2e
         env:

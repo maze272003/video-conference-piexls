@@ -22,7 +22,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .boot { height: 100%; background: var(--bg); }
 
 /* join */
-.join { height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow-y: auto; }
+/* minmax(0,1fr) keeps the card's `width: 100%` from resolving against the auto track's
+   max-content (the card then overflowed the phone viewport instead of matching it) */
+.join { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow-y: auto; }
 .join-card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: grid; gap: 14px; box-shadow: 0 20px 60px #0008; }
 .join-card h1 { margin: 0; font-size: 26px; letter-spacing: 0.2px; }
 .field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -34,7 +36,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .btn:hover { background: #2d2752; }
 
 /* avatar editor */
-.avatar-editor { display: grid; grid-template-columns: 110px 1fr; gap: 16px; align-items: start; }
+/* minmax(0,1fr): the swatch rows wrap (flex-wrap) instead of widening the track past the modal */
+.avatar-editor { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: start; }
+/* phones: two columns cannot fit — preview 110 + gap 16 leaves under 90px for controls while
+   the widest single style/pet chip needs ~150px, so the rows overflow the card. Stack instead:
+   preview on top, the wrapping rows get the full card width */
+@media (max-width: 480px) { .avatar-editor { grid-template-columns: minmax(0, 1fr); } }
 .ae-preview { background: #120f24; border: 1px solid var(--line); border-radius: 12px; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 12px 0; }
 .chips.pets { gap: 4px; }
 .pet-chip { display: inline-flex; align-items: center; gap: 4px; }
@@ -60,12 +67,20 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .touchpad .tp-up { grid-area: 1 / 2; } .touchpad .tp-left { grid-area: 2 / 1; } .touchpad .tp-right { grid-area: 2 / 3; } .touchpad .tp-down { grid-area: 3 / 2; } .touchpad .tp-run { grid-area: 2 / 2; }
 .touchpad .tp-run.on { background: var(--amber); }
 @media (pointer: coarse) { .minimap { bottom: auto; top: 64px; } }
+/* phones: with the roster/chat panel open, the touch pad would sit on top of the panel's
+   composer and roster rows (panel 250px + touch pad 152px do not both fit) — hide the pad
+   while the panel is up; closing the panel brings it back. The minimap hides at <=700px. */
+@media (max-width: 440px) {
+  .side.open ~ .touchpad { display: none; }
+}
 .ae-controls { display: grid; gap: 8px; }
 .ae-row { display: grid; gap: 4px; }
 .ae-label { font-size: 12px; color: var(--muted); }
 .swatches { display: flex; gap: 5px; flex-wrap: wrap; }
-.sw { width: 22px; height: 22px; border-radius: 6px; border: 2px solid transparent; padding: 0; }
+.sw { width: 24px; height: 24px; border-radius: 6px; border: 2px solid transparent; padding: 0; }
 .sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--amber); }
+/* native checkboxes/radios are ~13px: far under the 24x24 touch floor (WCAG 2.5.8) */
+@media (pointer: coarse) { input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; } }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { background: #241f42; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
 .chip.on { background: var(--amber); color: #2a1d05; border-color: var(--amber); font-weight: 600; }
@@ -160,6 +175,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .preview .ph { position: absolute; color: var(--muted); }
 .meter { height: 6px; background: #120f24; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--green); transition: width 0.1s; }
 .check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; }
+/* a long label must never shrink its checkbox under the 24x24 touch floor */
+.check input { flex: none; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
 .toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
 .debug { position: absolute; left: 12px; bottom: 12px; margin: 0; background: #000b; color: #9fffa8; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 8px; pointer-events: none; }
@@ -189,7 +206,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 @media (max-width: 700px) {
   .social-controls { width: min(340px, calc(100vw - 24px)); }
   .reaction-row { flex-wrap: wrap; justify-content: center; max-width: 100%; }
-  .office:has(.social-controls.open) .side { top: 210px; }
+  .office:has(.social-controls.open) .side:not(.open) { top: 210px; }
+  /* an open roster/chat panel owns the right column; the centered social controls (contextual
+     lock/knock/interaction buttons, reactions) would render underneath it — hide them until
+     the panel closes, like the touch pad. A wave-card is a 20-second incoming alert, though:
+     it stays up and above the panel so it can still be answered */
+  .side.open ~ .social-controls:not(:has(.wave-card)) { display: none; }
+  .social-controls:has(.wave-card) { z-index: 9; }
+  /* the minimap (200px, top-left on coarse pointers) collides with the open panel until
+     250 + 200 < width + 24, i.e. below ~474px — hide it while the panel is up */
+  .side.open ~ .minimap { display: none; }
 }
 .follow-hint { background: #fff; padding: 4px 8px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
 .object-note { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -218,12 +244,29 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .recovery-codes code { display: block; padding: 8px 10px; background: #120f24; color: #f2eefc; border-radius: 8px; font-size: 16px; }
 
 /* ---- organization tenancy UI (phase 2): switcher, dashboard, departments, onboarding ---- */
-.org-page { height: 100%; display: grid; gap: 18px; align-content: start; max-width: 860px; margin: 0 auto; padding: 24px 24px 48px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow-y: auto; overscroll-behavior: contain; }
-.org-nav { display: flex; align-items: center; gap: 12px; position: relative; }
+/* minmax(0,1fr): a long unbreakable child (org path, emails) must not widen the track past
+   the phone viewport — without it every section inherits a ~510px track and hangs off-screen */
+.org-page { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; max-width: 860px; margin: 0 auto; padding: 24px 24px 48px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow-y: auto; overscroll-behavior: contain; }
+.org-nav { display: flex; align-items: center; gap: 12px; position: relative; min-width: 0; }
+.org-nav .brand, .org-nav > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the org path ("/organizations/<60-char-slug>") is one unbreakable token: it must break
+   rather than widen the page past the phone viewport */
+.org-page .muted { overflow-wrap: anywhere; }
+/* phones: the path is duplicated on the org card and the org name is already in the switcher
+   (avatar + ellipsized name); switcher + brand + bell cannot all fit a 320px row
+   (203 + 12 + 44 + 6 badge > 272), so the redundant brand and path drop out */
+@media (max-width: 700px) { .org-nav > .muted, .org-nav .brand { display: none; } }
+/* standalone text links (auth links, sign-out, org names, breadcrumb) sit under the 24x24 touch floor */
+@media (pointer: coarse) { .link, .org-nav a, nav a { display: inline-block; min-height: 24px; padding: 4px 2px; } }
 .org-switcher { position: relative; }
 .org-switcher-btn { display: flex; align-items: center; gap: 10px; background: #241f42; border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px 6px 6px; color: #f2eefc; cursor: pointer; }
 .org-switcher-name { display: grid; text-align: left; line-height: 1.15; font-size: 13px; font-weight: 700; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .org-switcher-name small { font-weight: 400; }
+/* phones: the name caps at 120px so a legal 60-character org name cannot push the nav past
+   the viewport (34px avatar + 120px name + chevron + bell + gaps fits 320px). This override
+   must stay AFTER the base rule above: same specificity, so an earlier copy silently loses
+   to the 220px base — exactly the bug that pushed the brand off-screen at 320px. */
+@media (max-width: 700px) { .org-switcher-name { max-width: 120px; } }
 .org-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 280px; background: var(--panel); color: #f2eefc; border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: grid; box-shadow: 0 20px 60px #000a; }
 .org-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; color: #f2eefc; cursor: pointer; }
 .org-row:hover, .org-row.active { background: #241f42; }
@@ -240,6 +283,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .dept-head h2 { margin: 0; font-size: 15px; }
 .dept-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .dept-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: #241f42; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; color: #f2eefc; cursor: pointer; }
+/* flex children shrink and long emails break instead of widening the row past the phone */
+.dept-row > * { min-width: 0; }
+.dept-row small, .dept-row .muted { overflow-wrap: anywhere; }
 .dept-detail { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .dept-detail h3, .dept-detail h4 { margin: 0; }
 .dept-form { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -279,11 +325,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
     position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 8px; z-index: 40;
     width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 84px); overflow: auto;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 10px; display: grid; gap: 6px; box-shadow: 0 6px 0 #1a1526;
+    padding: 10px; display: none; gap: 6px; box-shadow: 0 6px 0 #1a1526;
   }
   .tb-drawer.open { display: grid; }
   .tb-drawer .drawer-row { min-height: 44px; font-size: 15px; }
 }
+
+/* phones: the bar's primary ("Enable audio & video") wraps into a 102px-tall block at 320px
+   that collides with the touch pad — keep it on one line. No max-width cap on the row:
+   the real row (314px with the English labels) is within 6px of the 320px viewport, so any
+   cap wraps it into the touch pad; both phone widths are audited instead */
+@media (max-width: 480px) { .bar .primary { white-space: nowrap; } }
 
 /* phones: the brand + area pills collapse; the drawer holds every action */
 @media (max-width: 700px) {

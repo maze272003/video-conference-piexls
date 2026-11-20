@@ -99,7 +99,8 @@ function Step1() {
 
 function Step2(props: { onContinue: () => void }) {
   const activeOrg = useStore((s) => s.activeOrg);
-  const org = activeOrg ?? useStore((s) => s.orgs)[0];
+  const orgs = useStore((s) => s.orgs);
+  const org = activeOrg ?? orgs[0];
   const [busy, setBusy] = useState(false);
   if (!org) return null;
   const initials = org.name.slice(0, 2).toUpperCase();

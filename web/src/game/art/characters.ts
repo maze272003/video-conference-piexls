@@ -9,9 +9,11 @@ export const FEET_Y = 24; // y of the feet line inside a cell
 export interface Look {
   skin: string;
   hair: string;
-  hairStyle: number; // 0 short, 1 long, 2 bald, 3 spiky, 4 bun, 5 cap
+  hairStyle: number; // 0 short, 1 long, 2 bald, 3 spiky, 4 bun, 5 cap, 6 ponytail, 7 afro, 8 bob, 9 dreadlocks, 10 mohawk, 11 side-swept
   shirt: string;
   pants: string;
+  facialHair?: number; // 0 none, 1 stubble, 2 beard, 3 mustache, 4 goatee
+  accessory?: number; // 0 none, 1 glasses, 2 headphones, 3 headband, 4 flower
 }
 
 const SHOE = "#f2f0f6"; // white sneakers
@@ -73,6 +75,41 @@ function hairFront(R: P, k: Look) {
       R(2, 6, 12, 1, hd);
       R(3, 7, 10, 1, dark(h, 0.45));
       R(7, 3, 2, 2, "#f6f4ee");
+      return;
+    case 6: // ponytail
+      hairTop(R, k);
+      R(2, 5, 3, 2, h);
+      R(11, 5, 3, 2, h);
+      R(10, 4, 4, 10, h);
+      R(11, 13, 3, 2, hd);
+      return;
+    case 7: // afro
+      R(1, 0, 14, 14, h);
+      R(2, 1, 12, 1, hl);
+      R(3, 2, 10, 1, hl);
+      return;
+    case 8: // bob
+      hairTop(R, k);
+      R(1, 5, 3, 6, h);
+      R(12, 5, 3, 6, h);
+      R(2, 10, 12, 1, hd);
+      return;
+    case 9: // dreadlocks
+      hairTop(R, k);
+      for (let i = 0; i < 6; i++) {
+        R(2 + i * 2, 5, 2, 9, h);
+      }
+      for (let i = 0; i < 3; i++) R(3 + i * 4, 13, 2, 1, hd);
+      return;
+    case 10: // mohawk
+      R(5, -1, 6, 12, h);
+      R(6, -1, 4, 1, hl);
+      R(5, 1, 6, 1, hd);
+      return;
+    case 11: // side-swept
+      hairTop(R, k);
+      R(1, 4, 10, 7, h);
+      R(1, 10, 10, 1, hd);
       return;
   }
   hairTop(R, k);
@@ -139,6 +176,44 @@ export function drawChar(ctx: Ctx, ox: number, oy: number, dir: number, frame: n
     headFront(R, k);
     faceFront(R, k);
     hairFront(R, k);
+
+    // Facial hair (front view)
+    if (k.facialHair) {
+      const fh = k.hair;
+      const fhd = dark(fh, 0.4);
+      if (k.facialHair === 1) { // stubble
+        R(4, 10, 8, 2, fhd);
+      } else if (k.facialHair === 2) { // beard
+        R(4, 10, 8, 7, fh);
+        R(4, 16, 8, 1, fhd);
+      } else if (k.facialHair === 3) { // mustache
+        R(5, 9, 6, 1, fh);
+        R(6, 8, 4, 1, fhd);
+      } else if (k.facialHair === 4) { // goatee
+        R(6, 10, 4, 7, fh);
+        R(6, 16, 4, 1, fhd);
+      }
+    }
+
+    // Accessories (front view)
+    if (k.accessory) {
+      if (k.accessory === 1) { // glasses
+        R(4, 7, 8, 2, "#2e2238");
+        R(4, 7, 2, 1, "#1a1526"); R(10, 7, 2, 1, "#1a1526");
+        R(7, 7, 2, 1, "#1a1526"); // bridge
+      } else if (k.accessory === 2) { // headphones
+        R(1, 4, 3, 8, k.hair);
+        R(14, 4, 3, 8, k.hair);
+        R(2, 4, 1, 2, dark(k.hair, 0.3)); R(13, 4, 1, 2, dark(k.hair, 0.3));
+      } else if (k.accessory === 3) { // headband
+        R(3, 2, 10, 1, "#e86878");
+        R(3, 3, 10, 1, dark("#e86878", 0.3));
+      } else if (k.accessory === 4) { // flower
+        R(12, 2, 3, 2, "#ff7c86");
+        R(11, 3, 1, 1, "#ffb8c8");
+        R(14, 3, 1, 1, "#ffb8c8");
+      }
+    }
   } else if (dir === 3) {
     legsFront(R, k, frame);
     torso(R, k, 4, 8, false);
@@ -156,18 +231,82 @@ export function drawChar(ctx: Ctx, ox: number, oy: number, dir: number, frame: n
       R(5, 1, 4, 1, hl);
       R(4, 2, 3, 1, hl);
       R(6, 7, 4, 1, hd); // strap
-    } else {
+    } else if (k.hairStyle === 6) { // ponytail
       R(4, 1, 8, 1, h);
       R(3, 2, 10, 1, h);
       R(2, 3, 12, 9, h);
-      R(3, 12, 10, 1, hd);
-      R(2, 11, 12, 1, hd);
-      R(5, 1, 4, 1, hl);
-      R(4, 2, 3, 1, hl);
-      R(6, 5, 4, 1, hl);
-      if (k.hairStyle === 1) R(1, 5, 14, 9, h), R(2, 13, 12, 1, hd);
+      R(11, 4, 3, 10, h);
+      R(11, 13, 3, 2, hd);
+    } else if (k.hairStyle === 7) { // afro
+      R(1, 0, 14, 14, h);
+      R(2, 1, 12, 1, hl);
+      R(3, 2, 10, 1, hl);
+    } else if (k.hairStyle === 8) { // bob
+      R(4, 1, 8, 1, h);
+      R(3, 2, 10, 1, h);
+      R(2, 3, 12, 7, h);
+      R(2, 10, 12, 1, hd);
+    } else if (k.hairStyle === 9) { // dreadlocks
+      R(4, 1, 8, 1, h);
+      R(3, 2, 10, 1, h);
+      R(2, 3, 12, 9, h);
+      for (let i = 0; i < 3; i++) R(3 + i * 4, 11, 2, 2, hd);
+    } else if (k.hairStyle === 10) { // mohawk
+      R(5, -1, 6, 12, h);
+      R(6, -1, 4, 1, hl);
+      R(5, 1, 6, 1, hd);
+    } else if (k.hairStyle === 11) { // side-swept
+      R(4, 1, 8, 1, h);
+      R(3, 2, 10, 1, h);
+      R(1, 3, 12, 9, h);
+      R(1, 11, 12, 1, hd);
+    } else if (k.hairStyle === 6) { // ponytail
+      hairTop(R, k);
+      R(8, 5, 6, 10, h);
+      R(11, 14, 3, 2, hd);
+    } else if (k.hairStyle === 7) { // afro
+      R(1, 0, 14, 14, h);
+      R(2, 1, 12, 1, hl);
+      R(3, 2, 10, 1, hl);
+    } else if (k.hairStyle === 8) { // bob
+      hairTop(R, k);
+      R(8, 5, 6, 6, h);
+      R(2, 5, 3, 1, h);
+      R(2, 10, 12, 1, hd);
+    } else if (k.hairStyle === 9) { // dreadlocks
+      hairTop(R, k);
+      for (let i = 0; i < 4; i++) {
+        R(8 + i * 2, 5, 2, 9, h);
+      }
+    } else if (k.hairStyle === 10) { // mohawk
+      R(5, -1, 6, 12, h);
+      R(6, -1, 4, 1, hl);
+      R(5, 1, 6, 1, hd);
+    } else {
+      hairTop(R, k);
+      R(8, 5, 6, 6, h); // hair falls behind the ear
+      R(2, 5, 3, 1, h);
+      R(12, 10, 2, 1, hd);
+      if (k.hairStyle === 1) R(8, 11, 6, 4, h), R(8, 14, 6, 1, hd);
       if (k.hairStyle === 3) R(3, 0, 2, 1, h), R(7, -1, 2, 2, h), R(11, 0, 2, 1, h);
-      if (k.hairStyle === 4) R(5, -1, 6, 3, h), R(6, -1, 3, 1, hl);
+      if (k.hairStyle === 4) R(10, -1, 4, 4, h), R(10, -1, 2, 1, hl), R(10, 2, 4, 1, hd);
+    }
+
+    // Facial hair (back view - minimal, just hint at sides)
+    if (k.facialHair && (k.facialHair === 2 || k.facialHair === 4)) {
+      const fh = k.hair;
+      R(1, 12, 2, 4, fh);
+      R(13, 12, 2, 4, fh);
+    }
+
+    // Accessories (back view)
+    if (k.accessory) {
+      if (k.accessory === 2) { // headphones visible from back
+        R(1, 4, 3, 8, k.hair);
+        R(14, 4, 3, 8, k.hair);
+      } else if (k.accessory === 3) { // headband
+        R(3, 2, 10, 1, "#e86878");
+      }
     }
   } else {
     // dir 1 = facing left; dir 2 is the mirror image, produced by the caller
@@ -213,6 +352,32 @@ export function drawChar(ctx: Ctx, ox: number, oy: number, dir: number, frame: n
       R(0, 6, 8, 1, hd); // brim points the way we face
       R(0, 7, 6, 1, dark(h, 0.45));
       R(9, 6, 5, 3, h);
+    } else if (k.hairStyle === 6) { // ponytail
+      hairTop(R, k);
+      R(8, 5, 6, 10, h);
+      R(11, 14, 3, 2, hd);
+    } else if (k.hairStyle === 7) { // afro
+      R(1, 0, 14, 14, h);
+      R(2, 1, 12, 1, hl);
+      R(3, 2, 10, 1, hl);
+    } else if (k.hairStyle === 8) { // bob
+      hairTop(R, k);
+      R(8, 5, 6, 6, h);
+      R(2, 5, 3, 1, h);
+      R(2, 10, 12, 1, hd);
+    } else if (k.hairStyle === 9) { // dreadlocks
+      hairTop(R, k);
+      for (let i = 0; i < 4; i++) {
+        R(8 + i * 2, 5, 2, 9, h);
+      }
+    } else if (k.hairStyle === 10) { // mohawk
+      R(5, -1, 6, 12, h);
+      R(6, -1, 4, 1, hl);
+      R(5, 1, 6, 1, hd);
+    } else if (k.hairStyle === 11) { // side-swept
+      hairTop(R, k);
+      R(2, 5, 10, 7, h);
+      R(2, 11, 10, 1, hd);
     } else {
       hairTop(R, k);
       R(8, 5, 6, 6, h); // hair falls behind the ear
@@ -221,6 +386,44 @@ export function drawChar(ctx: Ctx, ox: number, oy: number, dir: number, frame: n
       if (k.hairStyle === 1) R(8, 11, 6, 4, h), R(8, 14, 6, 1, hd);
       if (k.hairStyle === 3) R(3, 0, 2, 1, h), R(7, -1, 2, 2, h), R(11, 0, 2, 1, h);
       if (k.hairStyle === 4) R(10, -1, 4, 4, h), R(10, -1, 2, 1, hl), R(10, 2, 4, 1, hd);
+    }
+
+    // Facial hair
+    if (k.facialHair) {
+      const fh = k.hair;
+      const fhd = dark(fh, 0.4);
+      if (k.facialHair === 1) { // stubble
+        R(3, 10, 10, 2, fhd);
+      } else if (k.facialHair === 2) { // beard
+        R(3, 10, 10, 7, fh);
+        R(3, 16, 10, 1, fhd);
+      } else if (k.facialHair === 3) { // mustache
+        R(4, 9, 8, 1, fh);
+        R(5, 8, 6, 1, fhd);
+      } else if (k.facialHair === 4) { // goatee
+        R(6, 10, 4, 7, fh);
+        R(6, 16, 4, 1, fhd);
+      }
+    }
+
+    // Accessories
+    if (k.accessory) {
+      if (k.accessory === 1) { // glasses
+        R(3, 7, 10, 2, "#2e2238");
+        R(3, 7, 3, 1, "#1a1526"); R(10, 7, 3, 1, "#1a1526");
+        R(6, 7, 4, 1, "#1a1526"); // bridge
+      } else if (k.accessory === 2) { // headphones
+        R(0, 4, 4, 8, k.hair);
+        R(12, 4, 4, 8, k.hair);
+        R(1, 4, 2, 2, dark(k.hair, 0.3)); R(13, 4, 2, 2, dark(k.hair, 0.3));
+      } else if (k.accessory === 3) { // headband
+        R(2, 2, 12, 1, "#e86878");
+        R(2, 3, 12, 1, dark("#e86878", 0.3));
+      } else if (k.accessory === 4) { // flower
+        R(12, 2, 3, 2, "#ff7c86");
+        R(11, 3, 1, 1, "#ffb8c8");
+        R(14, 3, 1, 1, "#ffb8c8");
+      }
     }
   }
 }

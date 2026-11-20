@@ -24,6 +24,12 @@ const rules = [
     re: /(?:aria-label|title|placeholder)="[A-Za-z][^"]*\s[^"]*"/g,
     fix: "move the string to web/src/i18n.ts and use t()",
   },
+  {
+    // Hooks must never be called conditionally behind logical or ternary operators.
+    id: "conditional-hook",
+    re: /(?:[?&]{2}|\?\s*)\s*use[A-Z]\w*\(/g,
+    fix: "call hooks unconditionally at the top level of the component",
+  },
 ];
 
 let bad = 0;

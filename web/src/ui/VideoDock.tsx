@@ -123,11 +123,11 @@ export function VideoDock() {
   const eco = useStore((s) => s.settings.eco);
   const [camPos, setCamPos] = useState<Map<string, Norm>>(new Map());
   const dockRef = useRef<HTMLDivElement>(null);
+  const drag = useDrag(dockRef, "me", camPos, setCamPos);
   if (!conv || tiles.length === 0) return null;
   const shares = tiles.filter((x) => x.screen);
   const myShare = shares.find((x) => x.local);
   const myCam = tiles.find((x) => x.local && x.cam);
-  const drag = useDrag(dockRef, "me", camPos, setCamPos);
   // my camera rides the shared screen when I share; otherwise it lives in the grid
   const others = tiles.filter((x) => !(myShare && myCam && x.local && x.cam));
   const posStyle = (() => {
