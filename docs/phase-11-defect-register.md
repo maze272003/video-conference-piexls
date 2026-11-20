@@ -1,0 +1,18 @@
+# Phase 11 Defect Register
+
+Lifecycle: Open → Fixed (regression added) → Verified (suites green) / Won't-Fix (with reason). No entry is closed without its regression passing.
+
+| ID | Sev | Module | Phase | Scenario | Expected | Actual | Evidence | Root cause | Fix | Regression | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| D2 | P1 | account refresh (UI) | 11 | refreshMe failure path | a failed/5xx /api/me during a focus refresh must keep the current phase (office stays "play") | the else-branch set phase "org", tearing down the office session on any offline refocus | Gemini R1 BLOCKER-1 trace of App.tsx | refreshMe mutated state unconditionally on failure | require r.ok + try/catch with no setState on failure; 5 s focus throttle | manual + membership-sync/auth/onboarding suites | **Fixed + Verified** |
+| D3 | P2 | invitation links (UI) | 4/11 | exhausted/revoked/expired/invalid link opened | an explicit state banner tells the recipient why the link was rejected | silent fallback to the anonymous join card; revoked-link e2e was hollow (wrong endpoint + tautology) | Gemini R1 MAJOR-1/MINOR-2; API returned {"error":"revoked"} with no UI | JoinScreen renders p.error[role=alert] (i18n invite.state.*) outside the invite block; scenario now DELETEs and asserts the banner | invitation-navigation 10/10 (exhausted + revoked banners asserted) | **Fixed + Verified** |
+| D1 | P2 | membership sync (UI) | 5/11 | M2/M4 (approval while online; multi-tab) | the org switcher gains the new organization without a re-login once the backend granted it | both dashboard tabs kept showing the pre-approval membership list until a full reload/re-login | membership-sync.mjs run 1: `switcher before/after=[+No organization▾]` while `GET /api/me` already listed the org | account state (`/api/me`) was fetched only at boot, on switch and on wizard transitions — no refresh trigger existed for background-granted memberships | `web/src/ui/App.tsx`: a window `focus` listener calls `refreshMe()` (the same primitive the org switcher and notification bell already use; bounded to a single GET, no new infrastructure) | `e2e/scenarios/membership-sync.mjs` M2 (online convergence), M4 (second tab) | **Fixed + Verified** (11/11 green; full regression green) |
+
+## Observations (not defects)
+- OBS-1 (Stage 1): no organization-level member-removal endpoint exists (team-level removal and platform suspension do, both eviction-enforcing). Treated as by-design for this phase per the approved plan; M5 coverage is delivered through the enforced alternatives (platform suspension cycle in `platform-ops`, team removal in `admin`).
+- OBS-2: the on-screen touch pad renders only for `pointer: coarse` (correct design). This CDP harness cannot flip the pointer type, so pad rendering on a real phone stays **NOT EXECUTED** (documented in the device matrix) — the office itself is verified on phone viewports (connect, no overflow, orientation change).
+- OBS-3: requester-side `GET /api/orgs/{org}/join-requests` intentionally does not serve non-members ("no such organization") — the requester-visible surface is notifications; the failure-recovery scenario asserts backend truth from the owner side instead.
+
+## Test-side issues found and fixed while building the scenarios (no product defect)
+- Invitation URLs embed the configured origin (dev Vite 5173); scenarios must re-anchor links onto the stack origin — `invitation-navigation.mjs` extracts the token rather than reconstructing routes.
+- `POST` join-requests/approve require a JSON body (`{}`) — missing body yields 400 "invalid body" (expected API contract, not a defect).

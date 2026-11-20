@@ -13,8 +13,15 @@ export function JoinScreen() {
   const [inviteErr, setInviteErr] = useState("");
   useEffect(() => {
     if (!inviteToken) return;
-    fetch("/api/invitations/" + inviteToken).then((r) => r.json()).then((j) => setInv(j.error ? null : j)).catch(() => setInv(null));
-  }, [inviteToken]);
+    fetch("/api/invitations/" + inviteToken).then((r) => r.json()).then((j) => {
+      if (j.error) {
+        setInv(null);
+        setInviteErr(j.error === "revoked" ? t("invite.state.revoked") : j.error === "exhausted" ? t("invite.state.exhausted") : j.error === "expired" ? t("invite.state.expired") : t("invite.state.invalid"));
+      } else {
+        setInv(j);
+      }
+    }).catch(() => setInv(null));
+  }, [inviteToken]); // eslint-disable-line
   const accept = async () => {
     if (accepting) return;
     setAccepting(true);
@@ -66,6 +73,7 @@ export function JoinScreen() {
   };
 
   return (
+    <>
     <main className="join">
       {inv && (
         <div className="invite-banner" role="status">
@@ -77,9 +85,9 @@ export function JoinScreen() {
             onClick={() => void accept()}>
             {accepting ? t("invite.accepting") : t("invite.accept")}
           </button>
-          {inviteErr && <p className="error" role="alert">{inviteErr}</p>}
         </div>
       )}
+      {inviteErr && <p className="error" role="alert">{inviteErr}</p>}
       <form className="join-card" onSubmit={submit}>
         <h1>{t("join.title")}</h1>
         {notice && <p className="error" role="alert">{notice}</p>}
@@ -110,5 +118,6 @@ export function JoinScreen() {
         <button className="primary" disabled={busy || !name.trim()}>{t("join.enter")}</button>
       </form>
     </main>
+    </>
   );
 }

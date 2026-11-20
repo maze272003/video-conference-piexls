@@ -23,9 +23,30 @@ interface Me {
 
 /** Re-fetches /api/me and re-routes (after create/switch/onboarding actions). */
 export async function refreshMe() {
-  const j = await fetch("/api/me").then((r) => r.json()).catch(() => null);
-  if (j) routeMe(j as Me);
-  else setState({ phase: "org" });
+  // A failed or error-status refresh must never mutate the current phase: an offline
+  // refocus in the office or mid-onboarding keeps its state; only an authoritative
+  // (2xx) response may re-route.
+  try {
+    const r = await fetch("/api/me");
+    if (!r.ok) return;
+    const j = await r.json();
+    if (j) routeMe(j as Me);
+  } catch {
+    // transient network failure: keep the current UI state
+  }
+}
+
+// A membership granted while the user is online (join approval, invitation accepted in
+// another tab, platform suspension) must surface without a re-login: re-derive account
+// state whenever the window regains focus, like the notification bell already does.
+if (typeof window !== "undefined") {
+  let lastFocusSync = 0;
+  window.addEventListener("focus", () => {
+    const now = Date.now();
+    if (now - lastFocusSync < 5000) return; // rapid tab switches must not spam /api/me
+    lastFocusSync = now;
+    void refreshMe();
+  });
 }
 
 /** Applies /api/me to the store and picks the first screen. Server state decides onboarding. */
