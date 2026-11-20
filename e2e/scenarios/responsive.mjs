@@ -84,6 +84,21 @@ export async function run(ctx) {
       return { found: !!el, cls: el?.className ?? "", ov: el ? getComputedStyle(el).overflowY + "/" + getComputedStyle(el).overflow : "", bodyOv: getComputedStyle(document.body).overflowY };
     });
     check("modern-phone: the office owns its scrolling (no body fight)", scrollOk, JSON.stringify(scrollInfo));
+    // the office topbar collapses into a ☰ drawer on phones
+    await new Promise((r) => setTimeout(r, 400));
+    const tb = await page.evaluate(() => {
+      const inline = document.querySelector(".topbar .tb-actions");
+      const menu = document.querySelector(".tb-menu");
+      return { inlineHidden: !inline || getComputedStyle(inline).display === "none", menuVisible: !!menu && getComputedStyle(menu).display !== "none" };
+    });
+    check("modern-phone: the topbar actions collapse into the drawer menu", tb.inlineHidden && tb.menuVisible, JSON.stringify(tb));
+    await page.evaluate(() => document.querySelector(".tb-menu")?.click());
+    const rows = await page.evaluate(() => [...document.querySelectorAll("#tb-drawer .drawer-row")].map((x) => x.textContent.trim()));
+    // shortcuts + settings always; admin/editor rows appear only for their roles (the
+    // admin suite covers that surface) — a guest here correctly sees two
+    check("modern-phone: the drawer lists the user's actions (shortcuts + settings)", rows.length >= 2 && rows.some((x) => x.toLowerCase().includes("keyboard shortcuts")) && rows.some((x) => x.toLowerCase().includes("settings")), JSON.stringify(rows));
+    const noOver = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check("modern-phone: the drawer causes no horizontal overflow", noOver <= 1, String(noOver));
 
     await page.close();
     await ctx.close();

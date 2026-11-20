@@ -449,6 +449,7 @@ const en = {
   "on.descriptionLong": "The description is too long (300 characters max).",
   "on.error": "Something went wrong. Please try again.",
   "org.switch": "Switch organization",
+  "menu.open": "Menu",
   "org.create": "Create organization",
   "org.active": "Active organization",
   "org.none": "No organization",

@@ -189,8 +189,8 @@ function Activity() {
   );
 }
 
-export function AdminButton({ onOpen }: { onOpen: () => void }) {
+export function AdminButton({ onOpen, drawer }: { onOpen: () => void; drawer?: boolean }) {
   const role = useStore((s) => s.role);
   if (role !== "admin") return null;
-  return <button className="btn" onClick={onOpen}>{t("admin.open")}</button>;
+  return <button className={drawer ? "drawer-row" : "btn"} role={drawer ? "menuitem" : undefined} onClick={onOpen}>{drawer ? "🛡 " : ""}{t("admin.open")}</button>;
 }

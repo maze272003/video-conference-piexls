@@ -34,6 +34,7 @@ export function OfficeScreen() {
   const announcement = useStore((s) => s.announcement);
   const [editing, setEditing] = useState(false);
   const [dialog, setDialog] = useState<"" | "media" | "settings" | "admin" | "keys">("");
+  const [drawer, setDrawer] = useState(false);
 
   useEffect(() => {
     if (!host.current) return;
@@ -68,11 +69,21 @@ export function OfficeScreen() {
         {demo && <span className="pill" title={t("demo.reset", { time: new Date(demo.nextReset * 1000).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) })}>{t("demo.pill")}</span>}
         {conn !== "open" && conn !== "connecting" && <span className="pill warn" role="status">{conn === "replaced" ? t("conn.replaced") : t("conn.reconnecting")}</span>}
         <span className="spacer" />
-        <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}>?</button>
-        <AdminButton onOpen={() => setDialog("admin")} />
-        {role === "admin" && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
-        <StatusMenu />
+        <div className="tb-actions">
+          <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}>?</button>
+          <AdminButton onOpen={() => setDialog("admin")} />
+          {role === "admin" && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
+          <StatusMenu />
+        </div>
+        <button className="btn tb-menu" aria-expanded={drawer} aria-controls="tb-drawer" aria-label={t("menu.open")} onClick={() => setDrawer(!drawer)}>☰</button>
       </header>
+      <div id="tb-drawer" className={"tb-drawer" + (drawer ? " open" : "")} role="menu" aria-label={t("menu.open")}>
+        <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("keys"); }}>❓ {t("keys.open")}</button>
+        <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("settings"); }}>⚙ {t("settings.title")}</button>
+        <AdminButton drawer onOpen={() => { setDrawer(false); setDialog("admin"); }} />
+        {role === "admin" && !editing && <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setEditing(true); }}>{t("editor.open")}</button>}
+        <div className="drawer-status"><StatusMenu drawer /></div>
+      </div>
       {announcement && (
         <div className="announce" role="alert">
           <span aria-hidden="true">📣</span> <b>{announcement.name}</b> <span>{announcement.text}</span>
