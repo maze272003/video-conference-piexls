@@ -86,7 +86,11 @@ export class MediaManager {
   onNeedToken: () => void = () => {};
 
   private publishing = true;
-  constructor(private target: "conversation" | "spotlight" = "conversation") {
+  private target: "conversation" | "spotlight";
+  // (plain field, not a constructor parameter property: node --test loads this file by
+  // stripping types only, which cannot parse parameter properties)
+  constructor(target: "conversation" | "spotlight" = "conversation") {
+    this.target = target;
     this.publishing = target === "conversation";
     this.audioHost = document.createElement("div");
     this.audioHost.style.display = "none";
@@ -200,8 +204,9 @@ export class MediaManager {
 
   private bind(room: Room, gen: number) {
     const on = (ev: RoomEvent, fn: (...a: never[]) => void) => room.on(ev, fn as never);
-    const guard = (fn: () => void) => () => {
-      if (gen === this.gen) fn();
+    // must forward the event's arguments: the LocalTrackPublished handler reads the publication
+    const guard = (fn: (...a: never[]) => void) => (...args: never[]) => {
+      if (gen === this.gen) fn(...args);
     };
     for (const ev of [
       RoomEvent.ParticipantConnected,
@@ -215,7 +220,7 @@ export class MediaManager {
     ])
       on(ev, guard(() => this.refresh()));
     on(RoomEvent.TrackPublished, guard(() => { this.applySubscriptions(); this.refresh(); }));
-    on(RoomEvent.LocalTrackPublished, guard(((pub: unknown) => { this.watchScreenTrack(pub as { trackSid: string; track?: unknown }); }) as never));
+    on(RoomEvent.LocalTrackPublished, guard((pub: unknown) => { this.watchScreenTrack(pub as { trackSid: string; track?: unknown }); }));
     on(RoomEvent.TrackSubscribed, guard((() => {
       this.refresh();
     })));

@@ -90,7 +90,7 @@ export async function run(ctx) {
     await click(a, "Place text in centre");
     await waitFor(() => b.page.evaluate(() => document.querySelector("canvas.whiteboard").getContext("2d").getImageData(400, 270, 220, 40).data.some((v) => v < 200)), { what: "text appears on collaborator canvas" });
     check("whiteboard text appears on the other person's canvas", true);
-    await a.page.screenshot({ path: "/tmp/tilework-whiteboard-qa.png" });
+    await a.page.screenshot({ path: ctx.dir + "/tilework-whiteboard-qa.png" }); // ctx.dir: a real temp dir on every OS
     await click(a, "Pen", ".board-tools button");
     const rect = await read(a, () => { const r = document.querySelector("canvas.whiteboard").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
     await a.page.mouse.move(rect.x + 50, rect.y + 50); await a.page.mouse.down();
