@@ -73,7 +73,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* office */
 .office { position: relative; height: 100%; }
 .stage { position: absolute; inset: 0; background: var(--bg); }
-.topbar { position: absolute; top: 12px; left: 12px; right: 76px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.topbar { position: absolute; top: 12px; left: 12px; right: 76px; display: flex; gap: 8px; align-items: center; pointer-events: none; z-index: 41; }
 .topbar > * { pointer-events: auto; }
 .brand { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; }
 .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
@@ -267,7 +267,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .invite-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #241f42; color: #f2eefc; }
 
 /* ---- mobile drawer for the office topbar (phase 12 responsiveness) ---- */
-.tb-menu { display: none; }
+.tb-menu { display: none; pointer-events: auto; }
 .tb-drawer { display: none; }
 .drawer-row { width: 100%; text-align: left; }
 .drawer-status .menu { position: static; display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
@@ -276,7 +276,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .topbar .tb-actions { display: none; } /* collapsed into the drawer */
   .tb-menu { display: inline-block; min-width: 44px; min-height: 44px; font-size: 18px; }
   .tb-drawer {
-    position: fixed; top: 64px; right: 8px; z-index: 40;
+    position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 8px; z-index: 40;
     width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 84px); overflow: auto;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
     padding: 10px; display: grid; gap: 6px; box-shadow: 0 6px 0 #1a1526;
