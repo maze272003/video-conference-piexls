@@ -167,7 +167,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .tag svg { width: 13px; height: 13px; color: #ff9a92; }
 
 /* dialogs */
-.scrim { position: fixed; inset: 0; background: #0009; display: grid; place-items: center; padding: 16px; z-index: 20; }
+.scrim { position: fixed; inset: 0; background: #0009; display: grid; place-items: center; padding: 16px; z-index: 70; }
 .modal { width: min(460px, 100%); max-height: 92vh; overflow: auto; background: #1f1b3a; border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; }
 .modal h2 { margin: 0; } .modal p { margin: 0; }
 .preview { position: relative; aspect-ratio: 16/9; background: #120f24; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
@@ -341,3 +341,132 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 @media (max-width: 700px) {
   .topbar .brand, .topbar .pill:not(.warn) { display: none; }
 }
+
+/* ---- office sidebar (docs/virtual-office-sidebar-redesign.md) ---- */
+/* Literal tokens, deliberately NOT var(--...) references: theme-gba.css redefines the app
+   tokens at runtime, and the sidebar is exempt from the GBA skin (dark chrome). */
+:root {
+  --nav-bg: #14121f;
+  --nav-surface: #1b1830;
+  --nav-hover: #252040;
+  --nav-selected: #2d2752;
+  --nav-line: #252040;
+  --nav-ink: #f2eefc;
+  --nav-muted: #a49fc4;
+  --nav-accent: #3cc9b0;
+}
+.office { display: flex; }
+.office-main { flex: 1; min-width: 0; position: relative; }
+.office-sidebar {
+  width: 280px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  background: var(--nav-bg); color: var(--nav-ink); border-right: 1px solid var(--nav-line);
+  font-size: 14px;
+}
+.sb-head { padding: 10px 10px 6px; border-bottom: 1px solid var(--nav-line); }
+.sb-head .org-switcher-btn { width: 100%; background: var(--nav-surface); border: 1px solid var(--nav-line); }
+.sb-head .org-menu { background: var(--nav-surface); border-color: var(--nav-line); }
+.sb-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 6px 10px; }
+.sb-section { margin-top: 10px; }
+.sb-sec-head { display: flex; align-items: center; gap: 4px; position: sticky; top: 0; background: var(--nav-bg); z-index: 2; }
+.sb-sec-btn {
+  flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0;
+  background: none; border: 0; color: var(--nav-muted); text-align: left;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 6px 8px; border-radius: 8px;
+}
+.sb-sec-btn:hover { background: var(--nav-hover); color: var(--nav-ink); }
+.sb-sec-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-chev { width: 14px; flex: none; text-align: center; }
+.sb-list, .sb-rooms .sb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sb-item {
+  width: 100%; display: flex; align-items: center; gap: 8px; min-width: 0;
+  background: none; border: 0; color: var(--nav-ink); text-align: left;
+  padding: 7px 8px; border-radius: 8px; font-size: 13px; min-height: 32px;
+}
+.sb-item:hover { background: var(--nav-hover); }
+.sb-item.on { background: var(--nav-selected); }
+.sb-item.static:hover { background: none; }
+.sb-item.archived { opacity: 0.6; }
+.sb-label { display: grid; min-width: 0; flex: 1; line-height: 1.25; }
+.mb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-name em { font-style: normal; color: var(--nav-muted); }
+.mb-meta { font-size: 11px; color: var(--nav-muted); display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mb-meta .dot.online { background: #48d088; }
+.mb-meta .dot.away { background: #f0b232; }
+.mb-meta .dot.offline { background: #80848e; }
+.mb-ava {
+  width: 28px; height: 28px; border-radius: 8px; flex: none;
+  background: var(--nav-selected); color: var(--nav-ink);
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px;
+}
+.sb-tag { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  background: var(--nav-selected); color: var(--nav-accent); border-radius: 999px; padding: 2px 7px; }
+.sb-note { margin: 4px 8px; font-size: 12px; color: #b7b3d1; }
+/* (0,2,0) beats theme-gba.css .muted (#7a7c8c = 4.47:1 on --nav-bg, an axe failure) */
+.office-sidebar .muted, .office-sidebar .sb-note { color: #b7b3d1; }
+.sb-note.error { color: #e5584f; }
+.sb-retry { background: none; border: 0; color: var(--nav-muted); text-align: left; padding: 4px 8px; cursor: pointer; }
+.sb-retry:hover { color: var(--nav-ink); }
+.sb-sub { margin: 10px 8px 2px; font-size: 11px; color: var(--nav-muted); }
+.sb-search {
+  width: 100%; margin: 2px 0 4px; background: var(--nav-surface); color: var(--nav-ink);
+  border: 1px solid var(--nav-line); border-radius: 8px; padding: 7px 10px; font-size: 13px;
+}
+.sb-search::placeholder { color: var(--nav-muted); }
+.sb-enter { color: var(--nav-accent); font-weight: 600; }
+.sb-act { background: none; border: 0; color: var(--nav-muted); padding: 4px 6px; border-radius: 6px; flex: none; }
+.sb-act:hover { background: var(--nav-hover); color: var(--nav-ink); }
+.sb-teams .sb-team { margin: 2px 0; }
+.sb-ws { margin: 2px 0 2px 10px; }
+.sb-rooms { margin-left: 14px; border-left: 1px solid var(--nav-line); padding-left: 6px; }
+.sb-sec-body { padding: 2px 0; }
+.sb-footer { border-top: 1px solid var(--nav-line); padding: 8px; display: grid; gap: 2px; }
+.rail-toggle { color: var(--nav-muted); }
+/* rail: icons only; the org avatar alone opens the same switcher menu */
+.office-sidebar.rail { width: 56px; }
+.office-sidebar.rail .sb-label, .office-sidebar.rail .org-switcher-name, .office-sidebar.rail .sb-sec-title, .office-sidebar.rail .sb-chev { display: none; }
+.office-sidebar.rail .sb-head { padding: 10px 6px 6px; }
+.office-sidebar.rail .sb-item, .office-sidebar.rail .sb-sec-btn { justify-content: center; padding: 7px 0; }
+.office-sidebar.rail .sb-search { display: none; }
+/* phones: the sidebar becomes an overlay drawer; the world stays usable behind it */
+.tb-nav { display: none; }
+@media (max-width: 699px) {
+  .office-sidebar { display: none; }
+  .office-sidebar.open {
+    display: flex; position: fixed; top: 0; bottom: 0; left: 0; z-index: 60;
+    width: min(85vw, 320px);
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 8px 0 32px #000a;
+  }
+  .tb-nav { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
+  .rail-toggle { display: none; } /* rail is a desktop concept; the drawer is already compact */
+  /* the panel anchors right:0 to the bell, which sits near the left edge on phones —
+     anchor it to the viewport instead (same pattern as the actions drawer above) */
+  .nt-panel { position: fixed; left: 8px; right: 8px; top: calc(64px + env(safe-area-inset-top, 0px)); width: auto; }
+}
+.nav-scrim { position: fixed; inset: 0; background: #0009; z-index: 55; }
+/* The sidebar header is the only org switcher at every width: on phones the nav drawer
+   owns it (a visible topbar switcher also overflowed the 320px topbar next to the nav +
+   action buttons, pushing the actions drawer toggle off-screen). */
+.topbar .org-switcher { display: none; }
+@media (min-width: 700px) {
+  .tb-nav { display: none; }
+  .nav-scrim { display: none; } /* a resized-away drawer must not leave a dead scrim behind */
+}
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* invitation dialog + every modal: the dialog body owns its scroll */
+.scrim { overflow-y: auto; }
+.modal { max-height: calc(100dvh - 64px); overflow-y: auto; overflow-x: hidden; }
+/* video dock: minimize-to-pill (draggable) and restore */
+.dock-toggle { position: absolute; top: 6px; right: 6px; z-index: 3; background: var(--panel); border: 1px solid var(--line); }
+.dock-pill {
+  position: fixed; left: 16px; bottom: 110px; z-index: 45;
+  display: inline-flex; align-items: center; gap: 6px; cursor: grab; touch-action: none;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 999px; padding: 8px 12px; font-size: 13px;
+}
+.dock-pill:active { cursor: grabbing; }
+
+/* app-level dialogs sit above the topbar (41), nav drawer (60) and dock pill (45) */
+.scrim { z-index: 70; }
+.office-sidebar .sb-muted { color: #b7b3d1; }

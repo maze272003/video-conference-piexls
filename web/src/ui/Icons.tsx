@@ -72,3 +72,27 @@ export const SendIcon = () => (
     <path d="M4 12l16-8-6 16-2-7z" />
   </I>
 );
+export const DoorIcon = () => (
+  <I size={16}>
+    <path d="M10 4h7a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-7" />
+    <path d="M4 12h7m0 0L9 10m2 2-2 2" />
+  </I>
+);
+export const BuildingIcon = () => (
+  <I size={16}>
+    <rect x="5" y="4" width="14" height="16" rx="1" />
+    <path d="M9 8h2m2 0h2M9 12h2m2 0h2M9 16h2m2 0h2" />
+  </I>
+);
+export const MailIcon = () => (
+  <I size={16}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </I>
+);
+export const SidebarIcon = () => (
+  <I>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+  </I>
+);

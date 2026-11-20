@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useStore } from "../store";
+import { clearDashNav, useStore } from "../store";
 import { refreshMe } from "./App"; // re-synced after org mutations
 void refreshMe;
 import { Departments } from "./Departments";
 import { OrgSwitcher } from "./OrgSwitcher";
+import { InviteMembersDialog } from "./InviteMembersDialog";
 import { JoinPanel, JoinRequestsAdmin, NotificationBell } from "./Notifications";
 import { t } from "../i18n";
 
@@ -23,19 +24,15 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
   const [creatingWs, setCreatingWs] = useState(false);
   const [invites, setInvites] = useState<{ id: number; invitedEmail?: string; type: string; role: string; status: string; uses: number; maxUses: number }[] | null>(null);
   const [creatingInv, setCreatingInv] = useState(false);
-  const [invEmail, setInvEmail] = useState("");
-  const [invRole, setInvRole] = useState("member");
-  const [invUses, setInvUses] = useState(1);
-  const [invLink, setInvLink] = useState("");
-  const [invCopied, setInvCopied] = useState(false);
-  const [invBusy, setInvBusy] = useState(false);
-  const [invErr, setInvErr] = useState("");
-  const canManage = activeOrg?.myRole === "owner" || activeOrg?.myRole === "admin";
   const [allowJoin, setAllowJoin] = useState<boolean | null>(null);
   const [online, setOnline] = useState<{ userId: number; name: string; status: string; workspace: string }[] | null>(null);
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinErr, setJoinErr] = useState("");
+  const canManage = activeOrg?.myRole === "owner" || activeOrg?.myRole === "admin";
 
+  useEffect(() => {
+    if (location.hash === "#invitations") document.getElementById("invitations")?.scrollIntoView({ block: "start" });
+  }, []);
   useEffect(() => {
     let live = true;
     if (orgSlug) fetch("/api/orgs/" + orgSlug).then((r) => r.json()).then((j: { allowJoinRequests?: boolean }) => { if (live && typeof j.allowJoinRequests === "boolean") setAllowJoin(j.allowJoinRequests); }).catch(() => {});
@@ -67,17 +64,6 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
     return () => { live = false; };
   }, [orgSlug, canManage, creatingInv, invites?.length]);
 
-  const createInv = async () => {
-    if (invBusy) return;
-    setInvBusy(true); setInvErr(""); setInvCopied(false);
-    const r = await fetch("/api/orgs/" + orgSlug + "/invitations", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "org", email: invEmail || undefined, role: invRole, maxUses: invUses }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { setInvErr((j as { error?: string }).error ?? t("on.error")); setInvBusy(false); return; }
-    setInvLink((j as { url?: string }).url ?? "");
-    setInvEmail(""); setInvBusy(false);
-    fetch("/api/orgs/" + orgSlug + "/invitations").then((r2) => r2.json()).then((j2: { invitations?: typeof invites }) => setInvites(j2.invitations ?? [])).catch(() => {});
-  };
   const revokeInv = async (id: number) => {
     await fetch("/api/orgs/" + orgSlug + "/invitations/" + id, { method: "DELETE" }).catch(() => {});
     fetch("/api/orgs/" + orgSlug + "/invitations").then((r) => r.json()).then((j: { invitations?: typeof invites }) => setInvites(j.invitations ?? [])).catch(() => {});
@@ -100,7 +86,10 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
   };
   const enter = async (ws: WS) => {
     const r = await fetch(`/api/orgs/${orgSlug}/workspaces/${ws.slug}/enter`, { method: "POST" }).catch(() => null);
-    if (r && r.ok) location.reload(); // full reset: no stale world state across workspaces
+    if (r && r.ok) {
+      clearDashNav(); // §2.6: the reload lands in the office; the flag must not survive it
+      location.reload();
+    }
   };
 
   const groups = new Map<string, Team[]>();
@@ -156,24 +145,17 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
         ))}</ul>
       </section>
 
-      <section className="dept-section" aria-label={t("invite.create")}>
+      <section id="invitations" className="dept-section" aria-label={t("invite.create")}>
         <div className="dept-head"><h2>{t("invite.create")}</h2>
-          {canManage && <button className="primary" onClick={() => setCreatingInv(!creatingInv)}>{t("invite.create")}</button>}</div>
+          {canManage && <button className="primary" onClick={() => setCreatingInv(true)}>{t("invite.create")}</button>}</div>
         {creatingInv && (
-          <form className="dept-form" onSubmit={(e) => { e.preventDefault(); void createInv(); }}>
-            <label className="field"><span>{t("invite.email")}</span><input type="email" value={invEmail} onChange={(e) => setInvEmail(e.target.value)} /></label>
-            <label className="field"><span>{t("invite.role")}</span>
-              <select value={invRole} onChange={(e) => setInvRole(e.target.value)}>
-                <option value="member">{t("on.memberRole")}</option>
-                <option value="admin">{t("on.adminRole")}</option>
-                <option value="guest">{t("on.guestRole")}</option>
-              </select></label>
-            <label className="field"><span>{t("invite.uses")}</span><input type="number" min={1} value={invUses} onChange={(e) => setInvUses(Number(e.target.value))} /></label>
-            {invErr && <p className="error" role="alert">{invErr}</p>}
-            {invLink && <p className="slug-preview" role="status">{invLink} <button type="button" className="btn" onClick={() => { navigator.clipboard?.writeText(invLink); setInvCopied(true); }}>{t("invite.copyLink")}</button>{invCopied ? <span className="muted">{t("invite.copied")}</span> : null}</p>}
-            <button className="primary" disabled={invBusy}>{t("note.save")}</button>
-            <button type="button" className="btn" onClick={() => setCreatingInv(false)}>{t("keys.close")}</button>
-          </form>
+          <InviteMembersDialog
+            orgSlug={orgSlug}
+            onClose={() => setCreatingInv(false)}
+            onCreated={() => {
+              fetch("/api/orgs/" + orgSlug + "/invitations").then((r2) => r2.json()).then((j2: { invitations?: typeof invites }) => setInvites(j2.invitations ?? [])).catch(() => {});
+            }}
+          />
         )}
         <ul className="dept-list">{(invites ?? []).map((iv) => (
           <li key={iv.id} className="dept-row">

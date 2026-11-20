@@ -3,8 +3,9 @@
  * so layout rules stay in one place. The conventions follow 2000s handheld RPG menus: white
  * message frames with a coloured ring and dark lines on both sides, cream panels with an orange
  * header tab, blue message bars, teal scanline backgrounds and a black triangle cursor.
- * Every pixel here is original CSS. Font: Pixelify Sans, SIL Open Font License 1.1
- * (see assets/fonts/PixelifySans-OFL.txt).
+ * Every pixel here is original CSS. Font: the DOM UI uses the app's sans stack; Pixelify Sans (SIL
+ * Open Font License 1.1, see assets/fonts/PixelifySans-OFL.txt) is reserved for the in-canvas
+ * world text painted by PixiJS (WorldView FONT) and any decorative use.
  */
 @font-face { font-family: "Pixelify Sans"; font-weight: 400; font-display: swap; src: url("./assets/fonts/pixelify-sans-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Pixelify Sans"; font-weight: 700; font-display: swap; src: url("./assets/fonts/pixelify-sans-latin-700-normal.woff2") format("woff2"); }
@@ -18,7 +19,7 @@
   --f-out: 0 0 0 2px var(--dark), 3px 5px 0 2px rgba(20, 16, 40, .35);
   --f-in: inset 0 0 0 2px var(--dark), inset -4px -4px 0 0 var(--shade);
 }
-html, body, button, input, select, textarea { font-family: "Pixelify Sans", ui-monospace, Menlo, monospace; }
+html, body, button, input, select, textarea { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { font-size: 16px; letter-spacing: .2px; color: var(--ink); }
 h1, h2, h3 { font-weight: 700; }
 :focus-visible { outline: 3px solid var(--coral); outline-offset: 1px; }

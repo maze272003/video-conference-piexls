@@ -29,6 +29,8 @@ export interface Settings {
   minimap: boolean;
   /** Screen share mode: true = low-latency motion @30fps; false = sharp text @15fps. */
   shareSmooth?: boolean;
+  /** Office sidebar collapsed to the icon rail (desktop). */
+  sidebarRail?: boolean;
 }
 
 export interface MediaPrefs {
@@ -84,6 +86,7 @@ export interface WorkspaceSummary {
   teamName?: string;
   description?: string;
   myRole?: string;
+  archived?: boolean;
 }
 
 export interface RoomSummary {
@@ -92,6 +95,65 @@ export interface RoomSummary {
   access?: string;
   capacity?: number;
   archived?: boolean;
+}
+
+export interface RoomPerms {
+  enter: boolean;
+  view: boolean;
+  moderate: boolean;
+  manage: boolean;
+  role: string;
+}
+
+/** A room row from GET /api/orgs/{org}/workspaces/{ws}/rooms (point-in-time occupancy). */
+export interface DirRoom {
+  id: string;
+  name: string;
+  access?: string;
+  capacity?: number;
+  archived?: boolean;
+  occupancy?: number;
+  myPerms?: RoomPerms;
+}
+
+export interface PresenceEntry {
+  userId: number;
+  name: string;
+  status: string;
+  workspace: string;
+}
+
+export interface OrgMemberEntry {
+  id: number;
+  name: string;
+  email?: string;
+  role?: string;
+}
+
+export interface TeamMemberEntry {
+  userId: number;
+  name: string;
+  email?: string;
+  role: string;
+}
+
+/** Read-mostly directory the office sidebar renders. Null arrays are loading; empty arrays
+ *  are empty; the *Failed flags mark fetch failures so sections render alert + retry
+ *  instead of a false empty state. */
+export interface Directory {
+  orgSlug: string;
+  teams: TeamSummary[] | null;
+  teamsFailed: boolean;
+  workspaces: WorkspaceSummary[] | null;
+  wsFailed: boolean;
+  rooms: Record<number, DirRoom[] | null>;
+  roomFailed: Record<number, boolean>;
+  teamMembers: Record<string, TeamMemberEntry[] | null>;
+  teamMembersFailed: Record<string, boolean>;
+  members: OrgMemberEntry[] | null;
+  membersFailed: boolean;
+  presence: PresenceEntry[] | null;
+  loadError: boolean;
 }
 
 export interface State {
@@ -146,6 +208,12 @@ export interface State {
   announcement: { name: string; text: string } | null;
   spotlight: { id: number; name: string; me: boolean; state: ConvState } | null;
   platformAdmin?: boolean;
+  /** Sidebar navigation into a dashboard while the session stays office-bound (§2.6). */
+  dashNav: boolean;
+  /** Expanded sidebar section ids, per organization slug. */
+  navExpanded: Record<string, string[]>;
+  /** Org directory cache for the sidebar (teams, workspaces, rooms, members, presence). */
+  dir: Directory | null;
 }
 
 const load = <T,>(k: string, d: T): T => {
@@ -176,7 +244,7 @@ const initial: State = {
   conv: null,
   chat: [],
   unread: 0,
-  settings: load<Settings>("tilework.settings", { eco: false, maxVideos: 6, audioOnly: false, debug: false, sounds: true, notify: false, minimap: true }),
+  settings: load<Settings>("tilework.settings", { eco: false, maxVideos: 6, audioOnly: false, debug: false, sounds: true, notify: false, minimap: true, sidebarRail: false }),
   prefs: load<MediaPrefs>("tilework.prefs", { micOn: true, camOn: false, micId: "", camId: "", spkId: "" }),
   mic: false,
   cam: false,
@@ -199,6 +267,11 @@ const initial: State = {
   areaCounts: [],
   announcement: null,
   spotlight: null,
+  dashNav: (() => {
+    try { return sessionStorage.getItem("tilework.dashNav") === "1"; } catch { return false; }
+  })(),
+  navExpanded: load<Record<string, string[]>>("tilework.nav", {}),
+  dir: null,
 };
 
 let state = initial;
@@ -239,4 +312,27 @@ export function toast(msg: string, ms = 4000) {
   setState({ toast: msg });
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => setState({ toast: "" }), ms);
+}
+
+const DASH_KEY = "tilework.dashNav";
+
+/** Sidebar dashboard navigation (§2.6 of docs/virtual-office-sidebar-redesign.md):
+ *  persists in sessionStorage so F5 on a dashboard stays a dashboard, never crosses
+ *  tabs, and is removed by enter / sign-out / org switch / a popstate off the URL. */
+export function setDashNav(v: boolean) {
+  try {
+    if (v) sessionStorage.setItem(DASH_KEY, "1");
+    else sessionStorage.removeItem(DASH_KEY);
+  } catch { /* private mode */ }
+  setState({ dashNav: v });
+}
+
+export function clearDashNav() {
+  setDashNav(false);
+}
+
+export function setNavExpanded(slug: string, ids: string[]) {
+  const next = { ...state.navExpanded, [slug]: ids };
+  try { localStorage.setItem("tilework.nav", JSON.stringify(next)); } catch { /* private mode */ }
+  setState({ navExpanded: next });
 }

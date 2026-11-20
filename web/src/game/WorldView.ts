@@ -236,6 +236,14 @@ export class WorldView {
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", vis);
     });
+    // The resize plugin only listens to the window; the sidebar collapse changes the host
+    // without one. ResizeObserver callbacks already run per-frame after layout, so resize
+    // directly — coalescing through another rAF races the layout on fast toggles.
+    const ro = new ResizeObserver(() => {
+      if (!this.destroyed) this.app?.resize();
+    });
+    ro.observe(host);
+    this.cleanup.push(() => ro.disconnect());
   }
 
   destroy() {

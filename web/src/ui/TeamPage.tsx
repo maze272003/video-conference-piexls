@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { clearDashNav } from "../store";
 import { refreshMe } from "./App";
 import { t } from "../i18n";
 
@@ -61,7 +62,10 @@ export function TeamPage({ orgSlug, teamSlug }: { orgSlug: string; teamSlug: str
 
   const enter = async (w: WS) => {
     const r = await fetch(`/api/orgs/${orgSlug}/workspaces/${w.slug}/enter`, { method: "POST" }).catch(() => null);
-    if (r && r.ok) location.reload();
+    if (r && r.ok) {
+      clearDashNav(); // §2.6: the reload lands in the office
+      location.reload();
+    }
   };
 
   return (
@@ -180,7 +184,10 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
   };
   const enter = async () => {
     const r = await fetch(base + "/enter", { method: "POST" }).catch(() => null);
-    if (r && r.ok) location.reload();
+    if (r && r.ok) {
+      clearDashNav(); // §2.6: the reload lands in the office
+      location.reload();
+    }
   };
   const createRoom = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useStore, type OrgSummary } from "../store";
+import { setDashNav, useStore, type OrgSummary } from "../store";
 import { refreshMe, signOut } from "./App";
 import { t, type Key } from "../i18n";
 
@@ -24,6 +24,7 @@ export function OrgSwitcher() {
     setOpen(false);
     if (r && r.ok) {
       history.pushState(null, "", "/organizations/" + slug);
+      setDashNav(false); // the server unbound the office; the flag must not survive the switch
       await refreshMe();
     }
   };

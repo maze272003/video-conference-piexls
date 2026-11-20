@@ -7,7 +7,7 @@ import { TeamPage, WorkspacePage } from "./TeamPage";
 import { JoinScreen } from "./JoinScreen";
 import { PlatformConsole } from "./PlatformConsole";
 import { OfficeScreen } from "./OfficeScreen";
-import { setState, useStore } from "../store";
+import { getState, setDashNav, setState, useStore } from "../store";
 
 interface Me {
   platformAdmin?: boolean;
@@ -27,7 +27,15 @@ interface Me {
 export async function signOut() {
   await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
   history.replaceState(null, "", "/");
-  setState({ authed: false, myName: "", activeOrg: null, orgs: [], phase: "auth" });
+  setDashNav(false);
+  lastMe = null; // a stale payload must not resurrect authenticated UI on Back after sign-out
+  try {
+    localStorage.removeItem("tilework.nav");
+    localStorage.removeItem("tilework.note");
+  } catch { /* private mode */ }
+  // the directory belongs to the signed-out account: a same-tab sign-in as another
+  // account must never see it (even for one frame, per the security review)
+  setState({ authed: false, myName: "", activeOrg: null, orgs: [], phase: "auth", navExpanded: {}, dir: null });
 }
 
 export async function refreshMe() {
@@ -58,7 +66,8 @@ if (typeof window !== "undefined") {
 }
 
 /** Applies /api/me to the store and picks the first screen. Server state decides onboarding. */
-export function routeMe(j: Me) {
+let lastMe: Me | null = null; // popstate re-routes from the last payload; no refetch on Back/Forward
+export function routeMe(j: Me) {  lastMe = j;
   const guestJoin = !!(j.dev || j.demo);
   const orgs = j.orgs ?? [];
   const activeOrg = j.activeOrg ?? null;
@@ -73,12 +82,27 @@ export function routeMe(j: Me) {
     else if (!orgs.length && !j.inOffice) phase = "onboarding";
     else if (activeOrg && activeOrg.onboardingDone === false && !j.inOffice) phase = "onboarding";
     else if (j.inOffice) phase = "play";
+    // Sidebar dash navigation (§2.6): a pushed /organizations/… URL shows the dashboard even
+    // though the session is still office-bound; the focus refresher must not yank it back.
+    if (phase === "play" && getState().dashNav && location.pathname.startsWith("/organizations/")) phase = "org";
     setState({ authed: true, myName: j.name ?? "", authMethods: j.auth ?? null, guestJoin,
       orgs, activeOrg, phase, demo: j.demo ?? null, platformAdmin: !!j.platformAdmin });
     return;
   }
   setState({ authed: false, myName: "", authMethods: j.auth ?? null, guestJoin,
     orgs: [], activeOrg: null, phase: guestJoin || invite ? "join" : "auth", demo: j.demo ?? null });
+}
+
+// Popstate: re-derive dashNav from the popped-to URL and re-route from the last /api/me
+// payload. isTrusted ignores JoinScreen's synthetic dispatch (the invite flow re-routes
+// itself right after); genuine Back/Forward get the office ⇄ dashboard round trip.
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", (e: PopStateEvent) => {
+    if (!e.isTrusted || !lastMe) return;
+    const onDash = location.pathname.startsWith("/organizations/") && !!lastMe.authenticated;
+    if (getState().dashNav !== onDash) setDashNav(onDash);
+    routeMe(lastMe);
+  });
 }
 
 export function App() {

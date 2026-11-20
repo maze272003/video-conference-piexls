@@ -244,11 +244,14 @@ async function officeAudit(ctx, browser, vp, { walk }) {
   });
 
   await step("the organization switcher menu", async () => {
+    // phones: the switcher lives in the nav drawer's header (the topbar one is hidden)
+    await click(page, ".tb-nav");
+    await waitFor(() => page.evaluate(() => !!document.querySelector(".office-sidebar.open")), { what: "nav drawer open" });
     await click(page, ".org-switcher-btn");
     await waitFor(() => page.locator(".org-menu").count(), { what: "org switcher menu" });
     await audit(page, vp, "the organization switcher menu", ".org-menu");
-    await page.keyboard.press("Escape");
-    await click(page, ".org-switcher-btn[aria-expanded=true]");
+    await page.keyboard.press("Escape"); // the drawer itself closes on Escape (§2.6 contract)
+    await waitFor(() => page.evaluate(() => !document.querySelector(".office-sidebar.open")), { what: "nav drawer closed" });
   });
 
   await step("the notification panel", async () => {
@@ -398,9 +401,10 @@ async function orgAudit(browser, vp) {
 
   if (await page.locator(".org-page button.primary", { hasText: "invite" }).count()) {
     await click(page, ".org-page button.primary", "invite");
-    await waitFor(() => page.locator(".dept-form").count(), { what: "invite form" });
-    await audit(page, vp, "the dashboard invite form");
+    await waitFor(() => page.locator(".modal .dept-form").count(), { what: "invite form" });
+    await audit(page, vp, "the dashboard invite form", ".scrim");
     await click(page, ".dept-form button.btn", /close/i);
+    await waitFor(() => page.evaluate(() => !document.querySelector(".modal")), { what: "invite dialog closed" });
   }
   if (await page.locator("a.dept-row").count()) {
     await click(page, "a.dept-row >> nth=0");

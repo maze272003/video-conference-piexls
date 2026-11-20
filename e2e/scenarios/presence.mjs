@@ -70,9 +70,11 @@ export async function run(ctx) {
     const counts = await read(a, () => window.__tilework.state.areaCounts);
     check("the minimap shows head counts per area from the server", counts.reduce((x, y) => x + y, 0) >= 2, JSON.stringify(counts));
     const start = await pos(a);
-    const box = await read(a, () => { const r = document.querySelector(".minimap canvas").getBoundingClientRect(); const m = window.__tilework.view.currentMap(); return { x: r.left + (4.5 * 16) * (r.width / (m.w * 16)), y: r.top + (30.5 * 16) * (r.width / (m.w * 16)) }; });
+    // tile (18, 30): same open row as before, but clear of the map-toggle button that sits on
+    // the minimap's bottom-left corner (it owns clicks there by design)
+    const box = await read(a, () => { const r = document.querySelector(".minimap canvas").getBoundingClientRect(); const m = window.__tilework.view.currentMap(); return { x: r.left + (18.5 * 16) * (r.width / (m.w * 16)), y: r.top + (30.5 * 16) * (r.width / (m.w * 16)) }; });
     await a.page.mouse.click(box.x, box.y);
-    await waitFor(async () => { const p = await pos(a); return Math.floor(p.x / 16) === 4 && Math.floor(p.y / 16) === 30; }, { timeout: 20000, what: "minimap walk" });
+    await waitFor(async () => { const p = await pos(a); return Math.floor(p.x / 16) === 18 && Math.floor(p.y / 16) === 30; }, { timeout: 20000, what: "minimap walk" });
     check("clicking the minimap runs there", dist(start, await pos(a)) > 16);
     await a.page.keyboard.press("m");
 
@@ -94,7 +96,9 @@ export async function run(ctx) {
     const log = await read(admin, () => fetch("/api/admin/audit").then((r) => r.text()));
     check("the activity log records the announcement without its text", log.includes('"announce"') && !log.includes("Standup"));
     await admin.page.keyboard.press("Escape");
-    check("M hides the minimap", await read(a, () => !document.querySelector(".minimap")));
+    // "m" hides the minimap canvas (the section stays mounted for the show/hide toggle)
+    await waitFor(() => a.page.evaluate(() => { const c = document.querySelector(".minimap canvas"); return !!c && (c.classList.contains("hidden") || getComputedStyle(c).display === "none"); }), { what: "M hides the minimap" });
+    check("M hides the minimap", true);
     await a.page.keyboard.press("m");
 
     // ---- touch pad on a phone-sized touch screen ----

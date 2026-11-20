@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { media, spotlightMedia, type MediaManager, type Tile } from "../media/MediaManager";
 import { useStore } from "../store";
 import { t } from "../i18n";
-import { MicOffIcon } from "./Icons";
+import { MicOffIcon, UsersIcon } from "./Icons";
 
 function Video({ el, mirror }: { el: HTMLVideoElement | null; mirror?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -122,6 +122,9 @@ export function VideoDock() {
   const conv = useStore((s) => s.conv);
   const eco = useStore((s) => s.settings.eco);
   const [camPos, setCamPos] = useState<Map<string, Norm>>(new Map());
+  const [minimized, setMinimized] = useState(false);
+  const [pill, setPill] = useState<{ x: number; y: number } | null>(null);
+  const pillDrag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const drag = useDrag(dockRef, "me", camPos, setCamPos);
   if (!conv || tiles.length === 0) return null;
@@ -134,6 +137,28 @@ export function VideoDock() {
     const pos = camPos.get("me") ?? { x: 0.5, y: 0.94 };
     return { left: pos.x * 100 + "%", top: pos.y * 100 + "%", transform: "translate(-50%, -50%)" };
   })();
+  const pillPointer = (e: React.PointerEvent) => {
+    if (e.type === "pointerdown") {
+      pillDrag.current = { px: e.clientX, py: e.clientY, x: pill?.x ?? 16, y: pill?.y ?? window.innerHeight - 120, moved: false };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
+    const d = pillDrag.current;
+    if (!d) return;
+    if (e.type === "pointermove") {
+      const dx = e.clientX - d.px;
+      const dy = e.clientY - d.py;
+      if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+      const nx = Math.min(window.innerWidth - 72, Math.max(4, d.x + dx));
+      const ny = Math.min(window.innerHeight - 56, Math.max(4, d.y + dy));
+      setPill({ x: nx, y: ny });
+    } else if (e.type === "pointerup" && !d.moved) {
+      setMinimized(false); // a tap (not a drag) restores the grid
+      pillDrag.current = null;
+    } else if (e.type === "pointercancel" || e.type === "pointerup") {
+      pillDrag.current = null;
+    }
+  };
   return (
     <section ref={dockRef} className={"dock" + (eco ? " eco" : "")} aria-label={t("chat.conversation")}>
       {shares.map((s) => (
@@ -145,11 +170,30 @@ export function VideoDock() {
           )}
         </ShareView>
       ))}
-      <div className="grid">
-        {others.map((x) => (
-          <TileView key={x.identity} tile={x} />
-        ))}
-      </div>
+      {minimized ? (
+        <button
+          className="dock-pill"
+          style={pill ? { left: pill.x, top: pill.y } : undefined}
+          onPointerDown={pillPointer}
+          onPointerMove={pillPointer}
+          onPointerUp={pillPointer}
+          onPointerCancel={pillPointer}
+          aria-label={t("media.restore")}
+          title={t("media.restore")}
+        >
+          <UsersIcon /> {others.length}
+        </button>
+      ) : (
+        <>
+          <button className="chip dock-toggle" aria-label={t("media.minimize")} title={t("media.minimize")}
+            onClick={() => { setPill(null); setMinimized(true); }}>—</button>
+          <div className="grid">
+            {others.map((x) => (
+              <TileView key={x.identity} tile={x} />
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

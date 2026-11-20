@@ -18,7 +18,7 @@ process.env.TILEWORK_LK_HTTP ??= "http://127.0.0.1:7880";
 // media-smoke is not in the default list: it needs TILEWORK_FAKE_SFU=1 (its own server mode,
 // "TILEWORK_FAKE_SFU=1 node run.mjs media-smoke"); in the default suite the server hands out
 // the real LiveKit URL and its "clearly fake" checks would always fail.
-const all = ["auth", "signout", "layout", "media-opt", "onboarding", "membership-sync", "invitation-navigation", "failure-recovery", "responsive", "responsive-mobile", "map-camera", "platform-ops", "presence-directory", "room-permissions", "join-requests-notifications", "proximity", "consent", "rooms", "access", "editor", "social", "admin", "a11y", "security", "resilience", "features", "spotlight", "movement", "presence", "offices", "idle"];
+const all = ["auth", "signout", "layout", "sidebar", "media-opt", "onboarding", "membership-sync", "invitation-navigation", "failure-recovery", "responsive", "responsive-mobile", "map-camera", "platform-ops", "presence-directory", "room-permissions", "join-requests-notifications", "proximity", "consent", "rooms", "access", "editor", "social", "admin", "a11y", "security", "resilience", "features", "spotlight", "movement", "presence", "offices", "idle"];
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : EXTERNAL ? ["proximity", "consent", "rooms"] : all;
 
 const children = [];

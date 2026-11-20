@@ -193,7 +193,7 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
     <>
       <div className="editor-layer" ref={layer} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => session.view?.setHover(null)} />
       <aside className="editor" aria-label={t("editor.title")}>
-        <h3>{t("editor.title")}</h3>
+        <h2>{t("editor.title")}</h2>
         <div className="chips">
           {(["wall", "prop", "erase", "room", "unroom", "desk", "content"] as Tool[]).map((k) => (
             <button key={k} className={"chip" + (tool === k ? " on" : "")} onClick={() => { setTool(k); setPending(null); }}>{t(`editor.tool.${k}` as never)}</button>

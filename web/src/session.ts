@@ -259,6 +259,9 @@ class Session {
   follow(id: number) { this.socket?.send({ t: "fol", id }); }
   /** Run next to another person (server-side path finding). */
   goToPerson(id: number) { this.socket?.send({ t: "go", id }); }
+  /** Sidebar room rows: walk to a tile along a server-computed path (the same message a
+   *  canvas double-click sends; the server rejects unreachable or locked targets). */
+  walkTo(x: number, y: number) { this.socket?.send({ t: "go", x, y }); }
   wave(id: number) { this.socket?.send({ t: "wave", id }); }
   hand(up: boolean) { this.handWanted = up; this.handAskedAt = Date.now(); this.socket?.send({ t: "hand", b: up }); }
   /** H key and the hand button: invert what was last asked for, so quick presses do not repeat a raise. */
