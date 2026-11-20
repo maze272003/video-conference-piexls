@@ -143,6 +143,7 @@ export interface State {
   /** The latest administrator announcement, until dismissed. */
   announcement: { name: string; text: string } | null;
   spotlight: { id: number; name: string; me: boolean; state: ConvState } | null;
+  platformAdmin?: boolean;
 }
 
 const load = <T,>(k: string, d: T): T => {

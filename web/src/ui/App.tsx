@@ -5,10 +5,12 @@ import { Onboarding } from "./Onboarding";
 import { OrgPage } from "./OrgHome";
 import { TeamPage, WorkspacePage } from "./TeamPage";
 import { JoinScreen } from "./JoinScreen";
+import { PlatformConsole } from "./PlatformConsole";
 import { OfficeScreen } from "./OfficeScreen";
 import { setState, useStore } from "../store";
 
 interface Me {
+  platformAdmin?: boolean;
   authenticated?: boolean;
   inOffice?: boolean;
   name?: string;
@@ -43,7 +45,7 @@ export function routeMe(j: Me) {
     else if (activeOrg && activeOrg.onboardingDone === false && !j.inOffice) phase = "onboarding";
     else if (j.inOffice) phase = "play";
     setState({ authed: true, myName: j.name ?? "", authMethods: j.auth ?? null, guestJoin,
-      orgs, activeOrg, phase, demo: j.demo ?? null });
+      orgs, activeOrg, phase, demo: j.demo ?? null, platformAdmin: !!j.platformAdmin });
     return;
   }
   setState({ authed: false, myName: "", authMethods: j.auth ?? null, guestJoin,
@@ -53,6 +55,7 @@ export function routeMe(j: Me) {
 export function App() {
   const phase = useStore((s) => s.phase);
   const activeOrg = useStore((s) => s.activeOrg);
+  const platformAdmin = useStore((s) => s.platformAdmin);
   useEffect(() => {
     fetch("/api/me")
       .then((r) => r.json())
@@ -61,6 +64,7 @@ export function App() {
   }, []);
   if (phase === "boot") return <div className="boot" />;
   if (phase === "auth") return <AuthScreen />;
+		if (location.hash === "#platform" && platformAdmin) return <PlatformConsole />;
   if (phase === "onboarding") return <Onboarding />;
   if (phase === "org") {
     const m = location.pathname.match(/^\/organizations\/([^/]+)(?:\/teams\/([^/]+))?\/workspaces\/([^/]+)/);

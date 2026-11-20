@@ -57,6 +57,10 @@ type Config struct {
 	SMTPFrom     string
 	SMTPFromName string
 
+	// PlatformAdmins is the allowlist of account emails that may use the platform console
+	// (Phase 9). It is deliberately independent of organization roles: no escalation in
+	// either direction. Empty disables the platform surface entirely.
+	PlatformAdmins []string
 	// FakeSFU turns the media client into a deterministic no-op fake for CI smoke tests.
 	// Dev/test environments only: production startup refuses to run with it enabled.
 	FakeSFU bool
@@ -170,6 +174,13 @@ func Load() (*Config, error) {
 		OAuthGoogleClientSecret: env("TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET", ""),
 		PublicURL:               env("TILEWORK_PUBLIC_URL", ""),
 	}
+	platAdmins := []string{}
+	for _, e := range strings.Split(env("TILEWORK_PLATFORM_ADMINS", ""), ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			platAdmins = append(platAdmins, e)
+		}
+	}
+	c.PlatformAdmins = platAdmins
 	// fail-closed: the fake SFU must never run in production
 	if c.Env == "production" && c.FakeSFU {
 		return nil, errors.New("TILEWORK_FAKE_SFU is a test-only mode and must never run in production")

@@ -287,6 +287,17 @@ func (s *Store) CanJoinWorkspace(ctx context.Context, orgID, wsID, userID int64)
 	var access string
 	var teamID sql.NullInt64
 	var archived bool
+	// fail closed: a suspended organization admits nobody (re-checked on every ws connect)
+	var orgStatus string
+	if err := s.DB.QueryRowContext(ctx, `SELECT status FROM organizations WHERE id=?`, orgID).Scan(&orgStatus); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, ErrNotFound
+		}
+		return false, err
+	}
+	if orgStatus != "active" {
+		return false, nil
+	}
 	err := s.DB.QueryRowContext(ctx, `SELECT access, team_id, archived FROM offices WHERE org_id=? AND id=?`, orgID, wsID).Scan(&access, &teamID, &archived)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, ErrNotFound

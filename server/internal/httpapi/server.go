@@ -316,6 +316,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/enter", s.enterWorkspace)
 	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms", s.listRooms)
 	mux.HandleFunc("GET /api/orgs/{org}/presence", s.orgPresence)
+	mux.HandleFunc("GET /api/platform/overview", s.platformOverview)
+	mux.HandleFunc("GET /api/platform/orgs", s.platformOrgs)
+	mux.HandleFunc("GET /api/platform/users", s.platformUsers)
+	mux.HandleFunc("GET /api/platform/audit", s.platformAudit)
+	mux.HandleFunc("GET /api/platform/health", s.platformHealth)
+	mux.HandleFunc("POST /api/platform/orgs/{org}/suspend", s.platformSuspend)
+	mux.HandleFunc("POST /api/platform/orgs/{org}/reactivate", s.platformReactivate)
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms", s.createRoom)
 	mux.HandleFunc("PATCH /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.patchRoom)
 	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}/rooms/{room}", s.deleteRoom)
@@ -513,6 +520,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("orgs for user", "err", oerr)
 		orgs = nil
 	}
+	_, isPlatform := s.platformAdmin(r)
 	var activeOrg map[string]any
 	for i, o := range orgs {
 		if se.OrgID != nil && o.ID == *se.OrgID {
@@ -534,7 +542,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "id": se.UserID, "name": se.Name, "role": se.Role,
 		"inOffice": se.OfficeID != nil, "avatar": se.Avatar, "auth": s.authMethods(), "dev": s.cfg.Dev(), "demo": s.demoInfo(),
-		"orgs": orgs, "activeOrg": activeOrg})
+		"orgs": orgs, "activeOrg": activeOrg, "platformAdmin": isPlatform})
 }
 
 var errBadOrigin = errors.New("origin not allowed")
