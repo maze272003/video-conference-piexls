@@ -27,6 +27,8 @@ export interface Settings {
   sounds: boolean;
   notify: boolean;
   minimap: boolean;
+  /** Screen share mode: true = low-latency motion @30fps; false = sharp text @15fps. */
+  shareSmooth?: boolean;
 }
 
 export interface MediaPrefs {

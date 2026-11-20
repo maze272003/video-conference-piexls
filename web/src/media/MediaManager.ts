@@ -121,13 +121,28 @@ export class MediaManager {
       dynacast: true,
       stopLocalTrackOnUnpublish: true,
       disconnectOnPageLeave: true,
-      audioCaptureDefaults: { deviceId: prefs.micId || undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audioCaptureDefaults: {
+        deviceId: prefs.micId || undefined,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1, // mono voice: no stereo duplication of bandwidth or encode work
+        sampleRate: 48000, // Opus's native rate: the browser never resamples
+        latency: 0, // ask the audio stack (WebAudio/CoreAudio/WASAPI) for its smallest buffer
+      },
       videoCaptureDefaults: { deviceId: prefs.camId || undefined, resolution: VideoPresets.h360.resolution },
       // Screens go out at 1080p for readable text, with two cheap layers: small tiles and slow links
       // receive those (adaptive stream picks the layer from the rendered size).
       publishDefaults: {
         simulcast: true, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360], dtx: true, red: true,
-        screenShareEncoding: ScreenSharePresets.h1080fps15.encoding,
+        // Opus is livekit's audio codec; the speech preset + dtx/red carry the tuning
+        // AudioPresets.speech is 24 kbps; a 32 kbps ceiling keeps headroom for clear
+        // mono speech while staying in Opus's sweet spot
+        audioPreset: { maxBitrate: 32_000 },
+        // Screens: 1080p at up to 3 Mbps so fast scene transitions never stall; the two
+        // cheap simulcast layers keep small tiles and slow links cheap (adaptive stream
+        // picks the layer from the rendered size).
+        screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
         screenShareSimulcastLayers: [ScreenSharePresets.h360fps3, ScreenSharePresets.h720fps5],
       },
     });
@@ -375,7 +390,16 @@ export class MediaManager {
     }
     this.startingShare = true;
     try {
-      await this.room.localParticipant.setScreenShareEnabled(on, on ? { audio: true, contentHint: "detail", resolution: { width: 1920, height: 1080, frameRate: 15 }, surfaceSwitching: "include", selfBrowserSurface: "exclude" } : undefined);
+      // "motion" hands frames to the encoder the moment they arrive (no 50-100 ms
+      // sharpening buffer) and 30 fps halves the frame interval: the low-latency mode.
+      // "detail" keeps maximum text sharpness at 15 fps for document-heavy shares.
+      const smooth = getState().settings.shareSmooth !== false; // default: low latency
+      await this.room.localParticipant.setScreenShareEnabled(on, on ? {
+        audio: true,
+        contentHint: smooth ? "motion" : "detail",
+        resolution: { width: 1920, height: 1080, frameRate: smooth ? 30 : 15 },
+        surfaceSwitching: "include", selfBrowserSurface: "exclude",
+      } : undefined);
     } catch (e) {
       const msg = describeShareError(e);
       if (msg) setState({ deviceError: msg });

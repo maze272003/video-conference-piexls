@@ -42,6 +42,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={s.audioOnly} onChange={(e) => { saveSettings({ audioOnly: e.target.checked }); if (e.target.checked) void activeMedia().setCam(false); media.applySubscriptions(); spotlightMedia.applySubscriptions(); }} />
         <span>{t("media.audioOnly")}</span>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={s.shareSmooth !== false} onChange={(e) => { saveSettings({ shareSmooth: e.target.checked }); }} />
+        <span>{t("settings.shareSmooth")}<small className="muted"> — {t("settings.shareSmoothHint")}</small></span>
+      </label>
       <label className="field">
         <span>{t("settings.videoLimit")}: {s.maxVideos}</span>
         <input type="range" min={1} max={12} value={s.maxVideos} onChange={(e) => { saveSettings({ maxVideos: Number(e.target.value) }); media.applySubscriptions(); }} />

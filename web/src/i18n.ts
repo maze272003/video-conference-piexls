@@ -70,6 +70,8 @@ const en = {
   "notify.dm": "{name} sent you a message",
   "notify.open": "Open Tilework to read it.",
   "settings.sounds": "Sounds for waves, knocks and direct messages",
+  "settings.shareSmooth": "Low-latency screen share",
+  "settings.shareSmoothHint": "30 fps with instant frames (best for cursor lag); turn off for maximum text sharpness at 15 fps",
   "settings.notify": "Desktop notifications while this tab is in the background",
   "settings.notifyDenied": "The browser blocked notifications for this site.",
   "settings.minimap": "Show the minimap (M)",
