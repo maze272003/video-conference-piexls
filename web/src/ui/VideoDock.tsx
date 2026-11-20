@@ -17,7 +17,41 @@ function Video({ el, mirror }: { el: HTMLVideoElement | null; mirror?: boolean }
   return <div ref={ref} className={"vid" + (mirror ? " mirror" : "")} />;
 }
 
-export function TileView({ tile, big, mgr = media }: { tile: Tile; big?: boolean; mgr?: MediaManager }) {
+
+type Norm = { x: number; y: number };
+
+/** Pointer-driven dragging of a video tile inside its parent container. The handle is the
+ * tile's name tag (desktop mouse and touch alike — pointer capture keeps the gesture). */
+function useDrag(parentRef: React.RefObject<HTMLElement | null>, id: string, pos: Map<string, Norm>, setPos: (m: Map<string, Norm>) => void) {
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    const parent = parentRef.current;
+    const el = e.currentTarget as HTMLElement;
+    if (!parent) return;
+    const pr = parent.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    const cur = pos.get(id) ?? { x: (er.left - pr.left) / pr.width, y: (er.top - pr.top) / pr.height };
+    drag.current = { dx: e.clientX / pr.width - cur.x, dy: e.clientY / pr.height - cur.y };
+    el.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const parent = parentRef.current;
+    if (!drag.current || !parent) return;
+    const pr = parent.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, e.clientX / pr.width - drag.current.dx));
+    const y = Math.min(1, Math.max(0, e.clientY / pr.height - drag.current.dy));
+    const next = new Map(pos);
+    next.set(id, { x, y });
+    setPos(next);
+  };
+  const end = () => { drag.current = null; };
+  return {
+    onPointerDown, onPointerMove, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end,
+  };
+}
+
+export function TileView({ tile, big, mgr = media, drag }: { tile: Tile; big?: boolean; mgr?: MediaManager; drag?: React.HTMLAttributes<HTMLElement> }) {
   const roster = useStore((s) => s.roster);
   const p = roster.get(Number(tile.identity));
   const name = p?.n ?? tile.name;
@@ -25,7 +59,7 @@ export function TileView({ tile, big, mgr = media }: { tile: Tile; big?: boolean
   return (
     <div className={"tile" + (tile.speaking ? " speaking" : "") + (big ? " big" : "")}>
       {big ? <Video el={tile.screen} /> : tile.cam ? <Video el={tile.video} mirror={tile.local} /> : <div className="avatar-fallback">{(p?.n ?? tile.name).slice(0, 1).toUpperCase()}</div>}
-      <span className="tag">
+      <span className={"tag" + (drag ? " grab" : "")} onPointerDown={drag?.onPointerDown} onPointerMove={drag?.onPointerMove} onPointerUp={drag?.onPointerUp} onPointerCancel={drag?.onPointerCancel} onLostPointerCapture={drag?.onLostPointerCapture} title={drag ? t("media.dragTile") : undefined}>
         {tile.local ? t("media.you") : p?.n ?? tile.name}
         {!tile.mic && !big && <MicOffIcon />}
       </span>
@@ -54,7 +88,7 @@ export function SpotlightDock() {
 }
 
 /** A shared screen with view controls: expand over the map, full screen, picture-in-picture. */
-function ShareView({ tile }: { tile: Tile }) {
+function ShareView({ tile, children }: { tile: Tile; children?: React.ReactNode }) {
   const [focus, setFocus] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const roster = useStore((s) => s.roster);
@@ -73,6 +107,7 @@ function ShareView({ tile }: { tile: Tile }) {
   return (
     <div ref={box} className={"share" + (focus ? " focus" : "")} role="group" aria-label={t("media.sharing", { name })}>
       <TileView tile={tile} big />
+      {children}
       <div className="share-tools">
         <button className="chip" onClick={() => setFocus(!focus)} aria-pressed={focus} aria-label={focus ? t("share.shrink") : t("share.expand")} title={focus ? t("share.shrink") : t("share.expand")}>{focus ? "⤡" : "⤢"}</button>
         <button className="chip" onClick={fullscreen} aria-label={t("share.fullscreen")} title={t("share.fullscreen")}>⛶</button>
@@ -86,15 +121,32 @@ export function VideoDock() {
   const tiles = useSyncExternalStore(media.subscribe, media.getTiles);
   const conv = useStore((s) => s.conv);
   const eco = useStore((s) => s.settings.eco);
+  const [camPos, setCamPos] = useState<Map<string, Norm>>(new Map());
+  const dockRef = useRef<HTMLDivElement>(null);
   if (!conv || tiles.length === 0) return null;
   const shares = tiles.filter((x) => x.screen);
+  const myShare = shares.find((x) => x.local);
+  const myCam = tiles.find((x) => x.local && x.cam);
+  const drag = useDrag(dockRef, "me", camPos, setCamPos);
+  // my camera rides the shared screen when I share; otherwise it lives in the grid
+  const others = tiles.filter((x) => !(myShare && myCam && x.local && x.cam));
+  const posStyle = (() => {
+    const pos = camPos.get("me") ?? { x: 0.5, y: 0.94 };
+    return { left: pos.x * 100 + "%", top: pos.y * 100 + "%", transform: "translate(-50%, -50%)" };
+  })();
   return (
-    <section className={"dock" + (eco ? " eco" : "")} aria-label={t("chat.conversation")}>
+    <section ref={dockRef} className={"dock" + (eco ? " eco" : "")} aria-label={t("chat.conversation")}>
       {shares.map((s) => (
-        <ShareView key={"s" + s.identity} tile={s} />
+        <ShareView key={"s" + s.identity} tile={s}>
+          {myShare && myCam && (
+            <div className="cam-dock" style={posStyle}>
+              <TileView tile={myCam} drag={drag} />
+            </div>
+          )}
+        </ShareView>
       ))}
       <div className="grid">
-        {tiles.map((x) => (
+        {others.map((x) => (
           <TileView key={x.identity} tile={x} />
         ))}
       </div>

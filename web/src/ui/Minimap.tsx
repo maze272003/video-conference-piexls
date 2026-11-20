@@ -78,7 +78,6 @@ export function Minimap() {
     return () => clearInterval(timer);
   }, [enabled]);
 
-  if (!enabled) return null;
   const click = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const map = session.view?.currentMap();
     if (!map) return;
@@ -88,7 +87,8 @@ export function Minimap() {
   };
   return (
     <section className="minimap" aria-label={t("minimap.title")}>
-      <canvas ref={ref} style={{ width: W }} onClick={click} role="img" aria-label={t("minimap.hint")} title={t("minimap.hint")} />
+      <button className="map-toggle" aria-expanded={enabled} aria-controls="minimap" aria-label={enabled ? t("map.hide") : t("map.show")} title={enabled ? t("map.hide") : t("map.show")} onClick={() => saveSettings({ minimap: !getState().settings.minimap })}>{enabled ? "🗺" : "🚫"}</button>
+      <canvas id="minimap" ref={ref} className={enabled ? "" : "hidden"} style={{ width: W }} onClick={click} role="img" aria-label={t("minimap.hint")} title={t("minimap.hint")} />
     </section>
   );
 }

@@ -22,7 +22,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .boot { height: 100%; background: var(--bg); }
 
 /* join */
-.join { min-height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow: auto; }
+.join { height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow-y: auto; }
 .join-card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: grid; gap: 14px; box-shadow: 0 20px 60px #0008; }
 .join-card h1 { margin: 0; font-size: 26px; letter-spacing: 0.2px; }
 .field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -46,6 +46,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .keys { border-collapse: collapse; width: 100%; }
 .keys th, .keys td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #0002; }
 .keys kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border: 2px solid currentColor; border-radius: 6px; font: inherit; font-size: 13px; text-align: center; }
+#minimap.hidden { display: none; }
+.map-toggle { position: absolute; left: 12px; bottom: 14px; z-index: 4; min-width: 44px; min-height: 44px; }
+.minimap.hidden ~ .map-toggle, .map-toggle { left: 12px; }
 .minimap { position: absolute; left: 12px; bottom: 14px; z-index: 4; border: 3px solid #1a1526; border-radius: 8px; overflow: hidden; line-height: 0; box-shadow: 0 3px 0 #1a1526; background: #1a1526; }
 .minimap canvas { display: block; cursor: crosshair; }
 .wave-card { background: #fff; color: #1a1526; padding: 8px 12px; border-radius: 10px; display: grid; gap: 6px; justify-items: center; box-shadow: 0 3px 0 #1a1526; }
@@ -137,6 +140,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .share-tools .chip { padding: 0 8px; font-size: 16px; line-height: 24px; }
 .share.focus { position: fixed; inset: 64px 12px 96px 12px; z-index: 30; display: grid; place-items: center; background: rgba(10, 8, 20, .92); border-radius: 12px; padding: 8px; }
 .share.focus .tile { width: 100%; height: 100%; aspect-ratio: auto; }
+.cam-dock { position: absolute; width: clamp(120px, 22%, 220px); aspect-ratio: 16/10; z-index: 5; border: 3px solid #1a1526; border-radius: 12px; overflow: hidden; box-shadow: 0 3px 0 #1a1526; touch-action: none; }
+.cam-dock .tile { width: 100%; height: 100%; aspect-ratio: auto; }
+.cam-dock .tag.grab { cursor: grab; touch-action: none; user-select: none; }
+.cam-dock .tag.grab:active { cursor: grabbing; }
+.dock .tag.grab { cursor: grab; touch-action: none; user-select: none; }
 .share:fullscreen { background: #000; display: grid; place-items: center; }
 .share:fullscreen .tile { width: 100vw; height: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; }
 .avatar-fallback { font-size: 34px; font-weight: 700; color: var(--amber); }
@@ -210,7 +218,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .recovery-codes code { display: block; padding: 8px 10px; background: #120f24; color: #f2eefc; border-radius: 8px; font-size: 16px; }
 
 /* ---- organization tenancy UI (phase 2): switcher, dashboard, departments, onboarding ---- */
-.org-page { min-height: 100%; display: grid; gap: 18px; align-content: start; max-width: 860px; margin: 0 auto; padding: 24px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow: auto; }
+.org-page { height: 100%; display: grid; gap: 18px; align-content: start; max-width: 860px; margin: 0 auto; padding: 24px 24px 48px; background: radial-gradient(circle at 20% 10%, #2b2550, var(--bg) 55%); overflow-y: auto; overscroll-behavior: contain; }
 .org-nav { display: flex; align-items: center; gap: 12px; position: relative; }
 .org-switcher { position: relative; }
 .org-switcher-btn { display: flex; align-items: center; gap: 10px; background: #241f42; border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px 6px 6px; color: #f2eefc; cursor: pointer; }
