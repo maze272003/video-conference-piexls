@@ -352,15 +352,27 @@ func (s *Server) Handler() http.Handler {
 	if s.cfg.StaticDir != "" {
 		mux.Handle("/", spa(s.cfg.StaticDir))
 	}
-	return secureHeaders(mux)
+	return s.secureHeaders(mux)
 }
 
-func secureHeaders(h http.Handler) http.Handler {
+func (s *Server) secureHeaders(h http.Handler) http.Handler {
+	// The SPA ships without inline <script>/<style> tags; React's per-element style
+	// attributes still need style 'unsafe-inline'. LiveKit media arrive as blob:.
+	const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; " +
+		"font-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; " +
+		"base-uri 'self'; form-action 'self'; object-src 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hd := w.Header()
 		hd.Set("X-Content-Type-Options", "nosniff")
 		hd.Set("Referrer-Policy", "same-origin")
 		hd.Set("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self), geolocation=()")
+		hd.Set("Content-Security-Policy", csp)
+		hd.Set("X-Frame-Options", "DENY")
+		if s.cfg.Env == "production" {
+			// TLS terminates at the proxy in production; tell browsers to stay on HTTPS
+			hd.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		h.ServeHTTP(w, r)
 	})
 }

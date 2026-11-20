@@ -43,6 +43,9 @@ gate vite-build bash -c 'cd web && pnpm exec vite build'
 gate web-lint node scripts/lint-web.mjs
 gate web-unit bash -c "node --test 'web/test/*.test.ts'"
 gate site-build bash -c 'cd site && node build.mjs && node check.mjs'
+gate dep-govulncheck bash -c 'command -v govulncheck >/dev/null 2>&1 && (cd server && govulncheck ./...) || { command -v govulncheck >/dev/null 2>&1 && exit 1 || echo "govulncheck NOT EXECUTED (tool not installed)"; }'
+gate dep-pnpm-audit bash -c 'if command -v pnpm >/dev/null 2>&1 && [ "${OFFLINE:-}" = "" ]; then (cd web && pnpm audit --audit-level high); else echo "pnpm audit NOT EXECUTED (no pnpm or OFFLINE=1; registry access required)"; fi'
+
 if [ -z "${GAUNTLET_SKIP_E2E:-}" ]; then
   gate e2e bash -c 'cd e2e && CI=1 node run.mjs "$@"' _ "$@"
 else
@@ -59,6 +62,8 @@ if [ "$fails" -gt 0 ]; then
   echo "GATES RED: $fails failed" | tee -a "$record"
 elif [ -n "${GAUNTLET_SKIP_E2E:-}" ]; then
   echo 'STATIC GATES GREEN; browser verification SKIPPED' | tee -a "$record"
+
+echo 'STATIC GATES GREEN; browser verification SKIPPED' | tee -a "$record"
 else
   echo 'GATES GREEN' | tee -a "$record"
 fi

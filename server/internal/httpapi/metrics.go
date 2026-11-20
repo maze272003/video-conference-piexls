@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"net/http"
+	"os"
 	"runtime"
 	"strings"
 
@@ -35,6 +36,14 @@ func (s *Server) metricsAllowed(w http.ResponseWriter, r *http.Request) bool {
 func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	if !s.metricsAllowed(w, r) {
 		return
+	}
+	// database sizes: the early-warning signal for disk exhaustion (WAL growth)
+	var dbFile, dbWal int64
+	if fi, err := os.Stat(s.cfg.DBPath); err == nil {
+		dbFile = fi.Size()
+	}
+	if fi, err := os.Stat(s.cfg.DBPath + "-wal"); err == nil {
+		dbWal = fi.Size()
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	g := func(name, help string, v any) {
@@ -77,6 +86,8 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 			buckets[i] += st.TickBuckets[i].Load()
 		}
 	}
+	g("tilework_db_file_bytes", "size of the SQLite database file in bytes", dbFile)
+	g("tilework_db_wal_bytes", "size of the SQLite write-ahead log in bytes", dbWal)
 	g("tilework_players", "Players known to the world (connected or in reconnect grace)", players)
 	g("tilework_players_connected", "Players with a live WebSocket", connected)
 	g("tilework_players_moving", "Players currently moving", moving)
