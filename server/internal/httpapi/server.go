@@ -359,7 +359,7 @@ func (s *Server) secureHeaders(h http.Handler) http.Handler {
 	// The SPA ships without inline <script>/<style> tags; React's per-element style
 	// attributes still need style 'unsafe-inline'. LiveKit media arrive as blob:.
 	const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; " +
+		"img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss: https://tilepixel-2gepyd9e.livekit.cloud wss://tilepixel-2gepyd9e.livekit.cloud; " +
 		"font-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; " +
 		"base-uri 'self'; form-action 'self'; object-src 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
