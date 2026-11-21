@@ -507,6 +507,27 @@ func TestHelloCarriesOfficeChatHistoryAndProfileChangesReachTheRoster(t *testing
 	if err := json.Unmarshal([]byte(hello), &parsed); err != nil {
 		t.Fatalf("hello must be valid JSON: %v", err)
 	}
+	if _, has := parsed["mapEdit"]; has {
+		t.Fatalf("a member hello must not carry mapEdit: %s", hello[len(hello)-120:])
+	}
+	// F1 regression: the flag was once emitted inside the role string, corrupting
+	// every admin\'s hello frame (the map stayed dark after entering a workspace)
+	b2 := h.add(9, "admin", sx, sy)
+	b2.MapEdit = true
+	h.w.sendHello(b2)
+	hello2 := ""
+	for _, f := range drain(b2) {
+		if strings.HasPrefix(f, `{"t":"hello"`) {
+			hello2 = f
+		}
+	}
+	var parsed2 map[string]any
+	if err := json.Unmarshal([]byte(hello2), &parsed2); err != nil {
+		t.Fatalf("hello with mapEdit must be valid JSON: %v (frame: %s)", err, hello2[len(hello2)-120:])
+	}
+	if parsed2["mapEdit"] != true {
+		t.Fatalf("hello must carry mapEdit for flagged admins: %s", hello2[len(hello2)-160:])
+	}
 	if !strings.Contains(hello, `"chat":[{"f":9,"n":"Zed","x":"welcome","ts":5}]`) {
 		t.Fatalf("hello must carry persisted history: %s", hello[len(hello)-120:])
 	}

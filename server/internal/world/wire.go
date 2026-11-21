@@ -123,10 +123,11 @@ func (w *World) sendHello(p *Player) {
 	b = strconv.AppendUint(b, uint64(p.ID), 10)
 	b = append(b, `,"role":"`...)
 	b = append(b, p.Role...)
+	b = append(b, '"')
 	if p.MapEdit {
 		b = append(b, `,"mapEdit":true`...)
 	}
-	b = append(b, `","status":"`...)
+	b = append(b, `,"status":"`...)
 	b = append(b, p.Status...)
 	b = append(b, `","office":`...)
 	nb, _ := json.Marshal(w.Name)
