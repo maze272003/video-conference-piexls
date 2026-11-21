@@ -24,6 +24,7 @@ const (
 	PermTeamManage  Perm = "team.manage"  // create teams, archive, change team settings
 	PermWsEdit      Perm = "ws.edit"      // create/duplicate/edit workspaces and their maps
 	PermRoomEdit    Perm = "room.edit"    // create/rename/archive rooms in a workspace
+	PermMapEdit     Perm = "map.edit"     // edit the office map (org admins by default; grantable per member)
 )
 
 var ErrNoOrg = errors.New("no active organization")
@@ -33,13 +34,14 @@ type Ctx struct {
 	UserID  int64
 	Org     *store.Organization
 	OrgRole string // owner | admin | member | guest
+	MapEdit bool   // per-member office map-editor grant (organization_members.can_edit_map)
 	st      *store.Store
 }
 
 // New resolves the context for a user inside an organization. Without a membership it fails
 // with store.ErrNotFound; suspended or archived organizations refuse everything.
 func New(ctx context.Context, st *store.Store, userID, orgID int64) (*Ctx, error) {
-	role, err := st.OrgRole(ctx, orgID, userID)
+	role, mapEdit, err := st.OrgMemberInfo(ctx, orgID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +52,7 @@ func New(ctx context.Context, st *store.Store, userID, orgID int64) (*Ctx, error
 	if org.Status != "active" {
 		return nil, store.ErrUnavailable // suspended/archived: nothing is permitted
 	}
-	return &Ctx{UserID: userID, Org: org, OrgRole: role, st: st}, nil
+	return &Ctx{UserID: userID, Org: org, OrgRole: role, MapEdit: mapEdit, st: st}, nil
 }
 
 // Can answers org-scoped permissions. Team-scoped checks go through TeamRole + CanManageTeam.
@@ -65,6 +67,12 @@ func (c *Ctx) Can(p Perm) bool {
 		return c.OrgRole == "owner" || c.OrgRole == "admin"
 	case PermWsEdit, PermRoomEdit:
 		return c.OrgRole == "owner" || c.OrgRole == "admin" || c.OrgRole == "member"
+	case PermMapEdit:
+		// org admins by default; guests never; plain members only with the per-member grant.
+		if c.OrgRole == "guest" {
+			return false
+		}
+		return c.OrgRole == "owner" || c.OrgRole == "admin" || c.MapEdit
 	}
 	return false
 }

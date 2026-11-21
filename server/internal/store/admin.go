@@ -246,3 +246,25 @@ WHERE a.office_id = ? ORDER BY a.id DESC LIMIT ?`, officeID, limit)
 	}
 	return out, rows.Err()
 }
+
+// OrgAuditList returns the latest org-scoped entries, newest first. Same columns as
+// ListAudit: actor, action, target, detail, timestamp — never message content.
+func (s *Store) OrgAuditList(ctx context.Context, orgID int64, limit int) ([]AuditEntry, error) {
+	rows, err := s.DB.QueryContext(ctx, `
+SELECT a.id, COALESCE(u.name,'system'), a.action, a.target_name, a.detail, a.created_at
+FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+WHERE a.org_id = ? ORDER BY a.id DESC LIMIT ?`, orgID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AuditEntry{}
+	for rows.Next() {
+		var e AuditEntry
+		if err := rows.Scan(&e.ID, &e.Actor, &e.Action, &e.TargetName, &e.Detail, &e.At); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

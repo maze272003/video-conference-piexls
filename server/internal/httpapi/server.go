@@ -2,6 +2,8 @@
 package httpapi
 
 import (
+	"tilework/internal/authz"
+
 	"context"
 	"encoding/json"
 	"errors"
@@ -540,6 +542,33 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 			orgs[i].Role = o.Role
 		}
 	}
+	// write-once heal (plan §3.1): sessions created before the org binding existed (SSO
+	// sign-ins of org members without a legacy office membership) get their org bound.
+	// Scoped: only office-unbound sessions or org-less offices, only onto an active org
+	// picked like the login path — an office-bound session of a foreign org must stay on
+	// the legacy admin surface (docs/oauth-admin-authz-plan.md §3.2).
+	var healOrgID int64
+	var healOrgRole string
+	if se.OrgID == nil {
+		if id, ok := s.st.FirstOrgOfUser(r.Context(), se.UserID); ok {
+			for _, o := range orgs {
+				if o.ID != id {
+					continue
+				}
+				if o.Status != "active" {
+					break
+				}
+				healOrgID = o.ID
+				healOrgRole = o.Role
+				if se.OfficeID != nil {
+					if office, oerr := s.st.OfficeByID(r.Context(), *se.OfficeID); oerr == nil && office.OrgID > 0 {
+						healOrgID = 0 // office-bound to an org-backed office: keep the legacy admin surface
+					}
+				}
+				break
+			}
+		}
+	}
 	if se.OrgID != nil {
 		if o, err := s.st.OrganizationByID(r.Context(), *se.OrgID); err == nil {
 			if activeOrg == nil {
@@ -550,6 +579,26 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 				activeOrg["onboardingStep"] = step
 			}
 			activeOrg["status"] = o.Status
+		}
+	} else if healOrgID > 0 {
+		// write-once heal: bind the session's org and answer with the enriched activeOrg
+		if c, cerr := r.Cookie(cookieName); cerr == nil {
+			if err := s.st.BindSessionOrg(r.Context(), c.Value, healOrgID); err == nil {
+				if o, oerr := s.st.OrganizationByID(r.Context(), healOrgID); oerr == nil {
+					activeOrg = map[string]any{"id": o.ID, "slug": o.Slug, "name": o.Name, "myRole": healOrgRole}
+					activeOrg["onboardingDone"] = o.OnboardingDone
+					if step, serr := s.st.OnboardingStep(r.Context(), o.ID); serr == nil {
+						activeOrg["onboardingStep"] = step
+					}
+					activeOrg["status"] = o.Status
+					for oi := range orgs {
+						if orgs[oi].ID == healOrgID {
+							orgs[oi].Role = healOrgRole
+							break
+						}
+					}
+				}
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "id": se.UserID, "name": se.Name, "role": se.Role,
@@ -563,6 +612,7 @@ type inviteReq struct {
 	Role    string `json:"role"`
 	MaxUses int    `json:"maxUses"`
 	Hours   int    `json:"hours"`
+	Email   string `json:"email"`
 }
 
 // createInvite lets an office admin mint an invite link with explicit access controls.
@@ -572,7 +622,16 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
-	if se.Role != "admin" {
+	// invite surface branch (plan §3.2): org-bound admins with the invite permission
+	// create ORG invitations mapped into the same response shape; org-less office
+	// admins create legacy office invites verbatim.
+	orgInvite := false
+	if se.OrgID != nil {
+		if az, aerr := authz.New(r.Context(), s.st, se.UserID, *se.OrgID); aerr == nil && az.Can(authz.PermOrgInvite) {
+			orgInvite = true
+		}
+	}
+	if !orgInvite && se.Role != "admin" {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "admin only"})
 		return
 	}
@@ -590,6 +649,40 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Hours == 0 {
 		req.Hours = 24
+	}
+	if orgInvite {
+		if req.Role == "owner" {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "the organization owner role cannot be invited"})
+			return
+		}
+		if req.Role == "guest" && req.Email == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "guest invitations require an email"})
+			return
+		}
+		if req.MaxUses < 1 {
+			req.MaxUses = 1
+		} else if req.MaxUses > 100 {
+			req.MaxUses = 100
+		}
+		if req.Hours > 24*90 {
+			req.Hours = 24 * 90
+		}
+		// hours map to whole ttl days (review F11: hours-as-duration drifted from the documented days semantics)
+		ttlDays := (req.Hours + 23) / 24
+		if ttlDays < 1 {
+			ttlDays = 1
+		}
+		ttl := time.Duration(ttlDays) * 24 * time.Hour
+		raw, _, ierr := s.st.CreateInvitation(r.Context(), *se.OrgID, nil, "org", req.Email, req.Role, int64(req.MaxUses), ttl, "", se.UserID)
+		if ierr != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": ierr.Error()})
+			return
+		}
+		// office-unbound sessions are the healed SSO population: no *se.OfficeID to deref,
+		// and the row belongs to the org, not to whatever office a later bind would pick
+		s.auditOrg(r, *se.OrgID, se.UserID, "invite.create", 0, "", "role="+req.Role+" uses="+strconv.Itoa(req.MaxUses)+" ttlDays="+strconv.Itoa(ttlDays))
+		writeJSON(w, http.StatusOK, map[string]any{"token": raw, "path": "/?invite=" + raw, "url": s.baseURL(r) + "/?invite=" + raw})
+		return
 	}
 	tok, err := s.st.CreateInvite(r.Context(), *se.OfficeID, req.Role, req.MaxUses, time.Duration(req.Hours)*time.Hour, se.UserID)
 	if err != nil {
@@ -609,8 +702,7 @@ func (s *Server) putMap(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
-	if se.Role != "admin" {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "admin only"})
+	if !s.officeMapEditGate(w, r) {
 		return
 	}
 	if !s.mapLim.Allow(strconv.FormatInt(se.UserID, 10)) {

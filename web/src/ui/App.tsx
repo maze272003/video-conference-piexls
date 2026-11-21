@@ -85,6 +85,14 @@ export function routeMe(j: Me) {  lastMe = j;
     // Sidebar dash navigation (§2.6): a pushed /organizations/… URL shows the dashboard even
     // though the session is still office-bound; the focus refresher must not yank it back.
     if (phase === "play" && getState().dashNav && location.pathname.startsWith("/organizations/")) phase = "org";
+    // empty-slug guard (plan §3.1 1C): a dashboard phase without an active org routes to
+    // the first membership's dashboard URL — replaceState only (no popstate ping-pong),
+    // skipped for the ?join=1 escape whose empty-slug OrgPage is deliberate
+    if (phase === "org" && !activeOrg?.slug && orgs.length > 0 &&
+        !new URLSearchParams(location.search).get("join") &&
+        !location.pathname.startsWith("/organizations/")) {
+      history.replaceState(null, "", "/organizations/" + orgs[0].slug);
+    }
     setState({ authed: true, myName: j.name ?? "", authMethods: j.auth ?? null, guestJoin,
       orgs, activeOrg, phase, demo: j.demo ?? null, platformAdmin: !!j.platformAdmin });
     return;
@@ -108,6 +116,7 @@ if (typeof window !== "undefined") {
 export function App() {
   const phase = useStore((s) => s.phase);
   const activeOrg = useStore((s) => s.activeOrg);
+  const orgs = useStore((s) => s.orgs);
   const platformAdmin = useStore((s) => s.platformAdmin);
   useEffect(() => {
     fetch("/api/me")
@@ -125,7 +134,7 @@ export function App() {
     const t2 = location.pathname.match(/^\/organizations\/([^/]+)\/teams\/([^/]+)/);
     if (t2) return <TeamPage orgSlug={t2[1]} teamSlug={t2[2]} />;
     if (m && m[1]) return <OrgPage orgSlug={m[1]} />;
-    return <OrgPage orgSlug={activeOrg?.slug ?? ""} />;
+    return <OrgPage orgSlug={activeOrg?.slug ?? orgs[0]?.slug ?? ""} />;
   }
   if (phase === "join") return <JoinScreen />;
   return <OfficeScreen />;

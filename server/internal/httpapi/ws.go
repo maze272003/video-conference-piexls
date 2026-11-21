@@ -69,12 +69,13 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	// office belongs to an organization: org admins and team owners/admins administer, guests
 	// stay restricted (the world enforces per-area access from this role).
 	role := se.Role // legacy office membership (join flow, office promotions)
+	orgRole := ""
 	if office.OrgID > 0 {
 		teamRole := ""
 		if office.TeamID > 0 {
 			teamRole, _ = s.st.TeamRole(r.Context(), office.OrgID, office.TeamID, se.UserID)
 		}
-		orgRole := se.OrgRole
+		orgRole = se.OrgRole
 		if office.OrgID != ptrVal(se.OrgID) || se.OrgRole == "" {
 			if or, oerr := s.st.OrgRole(r.Context(), office.OrgID, se.UserID); oerr == nil {
 				orgRole = or
@@ -82,6 +83,14 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		}
 		// both sources grant admin: office promotions and org/team roles stay compatible
 		role = authz.MergeWorkspaceRole(role, authz.EffectiveWorkspaceRole(orgRole, teamRole))
+	}
+	// office map editor: the world's merged admin, or a plain org member holding the
+	// per-member grant (docs/oauth-admin-authz-plan.md §3.3)
+	mapEdit := role == "admin"
+	if office.OrgID > 0 && !mapEdit {
+		if _, flag, ferr := s.st.OrgMemberInfo(r.Context(), office.OrgID, se.UserID); ferr == nil && flag && orgRole == "member" {
+			mapEdit = true
+		}
 	}
 	wd, err := s.worldFor(office)
 	if err != nil {
@@ -112,7 +121,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			lastX, lastY = nil, nil // never leak another workspace's coordinates
 		}
 	}
-	conn, err := wd.Join(ctx, world.UserInfo{ID: uint32(se.UserID), Name: se.Name, Avatar: se.Avatar, Role: role,
+	conn, err := wd.Join(ctx, world.UserInfo{ID: uint32(se.UserID), Name: se.Name, Avatar: se.Avatar, Role: role, MapEdit: mapEdit,
 		LastX: lastX, LastY: lastY}, func(reason world.KickReason) { closeReason.Store(uint32(reason)) })
 	if err != nil {
 		c.Close(websocket.StatusTryAgainLater, "office unavailable")

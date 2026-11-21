@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"database/sql"
 	"path/filepath"
 	"testing"
@@ -342,4 +343,68 @@ func TestEnsureOfficeBootstrapsAnOnboardedOrganization(t *testing.T) {
 		t.Fatalf("bootstrap org must be onboarded: %+v %v", org, err)
 	}
 	_ = first
+}
+
+// TestBindSessionOrgHealsOrglessSessions: the /api/me heal (plan §4.2) binds an org-less
+// account session to the user's first membership and never touches the office binding.
+func TestBindSessionOrgHealsOrglessSessions(t *testing.T) {
+	s := newOrgStore(t)
+	ctx := context.Background()
+	uid := orgUser(t, s, "Healed")
+
+	tok, err := s.CreateAccountSession(ctx, uid, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	org, err := s.CreateOrganization(ctx, "heal", "Heal Org", "", "", uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.BindSessionOrg(ctx, tok, org.ID); err != nil {
+		t.Fatal(err)
+	}
+	se, err := s.LookupSession(ctx, tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if se.OrgID == nil || *se.OrgID != org.ID {
+		t.Fatalf("session org not healed: %v", se.OrgID)
+	}
+	if se.OrgRole != "owner" {
+		t.Fatalf("healed role: %q (want owner)", se.OrgRole)
+	}
+	// write-once: a second heal attempt reports not-found and leaves the binding alone
+	if err := s.BindSessionOrg(ctx, tok, org.ID); err != ErrNotFound {
+		t.Fatalf("second heal: %v (want ErrNotFound)", err)
+	}
+}
+
+// TestRemoveOrgMemberDeletesSessions: removal ends every session bound to the org or to
+// its offices, so /api/me reports the client's removal contract (plan §4.10).
+func TestRemoveOrgMemberDeletesSessions(t *testing.T) {
+	s := newOrgStore(t)
+	ctx := context.Background()
+	owner := orgUser(t, s, "Owner")
+	member := orgUser(t, s, "Gone")
+
+	org, err := s.CreateOrganization(ctx, "rm", "Remove Org", "", "", owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO organization_members(org_id,user_id,role,joined_at) VALUES (?,?, 'member', ?)`, org.ID, member, time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	mtok, err := s.CreateAccountSession(ctx, member, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SwitchSessionOrg(ctx, mtok, org.ID, member); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RemoveOrgMember(ctx, org.ID, member); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.LookupSession(ctx, mtok); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("member session must be deleted on removal: %v", err)
+	}
 }

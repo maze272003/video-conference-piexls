@@ -552,7 +552,7 @@ func (w *World) doJoin(e ev, now time.Time) {
 			e.reply <- joinResult{err: ErrFull}
 			return
 		}
-		p = &Player{ID: info.ID, Name: info.Name, Avatar: info.Avatar, Role: info.Role, Status: StatusAvailable,
+		p = &Player{ID: info.ID, Name: info.Name, Avatar: info.Avatar, Role: info.Role, MapEdit: info.MapEdit, Status: StatusAvailable,
 			area: -1, chatTokens: 5, portalOn: -1, ackSent: ^uint32(0)}
 		p.sx0, p.sy0, p.sx1, p.sy1 = 0, 0, -1, -1
 		p.X, p.Y = w.spawnFor(p, info)
@@ -578,6 +578,7 @@ func (w *World) doJoin(e ev, now time.Time) {
 			close(old)
 		}
 		p.Name, p.Avatar, p.Role = info.Name, info.Avatar, info.Role
+		p.MapEdit = info.MapEdit
 		clearPending(p)
 		w.unsubAll(p) // re-subscribed below so the client gets a fresh full snapshot
 		w.rUpd[p.ID] = struct{}{}

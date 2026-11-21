@@ -33,7 +33,7 @@ Every connection starts with a full `hello`; the same happens on every reconnect
 
 | Message | Fields | Meaning |
 | --- | --- | --- |
-| `hello` | `you`, `role`, `status`, `office`, `cfg`, `map`, `roster`, `chat` | initial state; `cfg` has speed, the run multiplier (`run`), tick, media availability, your position and the areas denied to you; `chat` is the persisted office chat |
+| `hello` | `you`, `role`, `mapEdit` (when true), `status`, `office`, `cfg`, `map`, `roster`, `chat` | initial state; `mapEdit` marks the member who may edit the office map (org admins by default, plus the per-member grant); `cfg` has speed, the run multiplier (`run`), tick, media availability, your position and the areas denied to you; `chat` is the persisted office chat |
 | `w` | `k` tick, `m` [[id, x, y, d]...], `l` [id...] | **state records** in your area of interest and entities that left it |
 | `a` | `s`, `x`, `y` | acknowledgement with the authoritative position at the time of input `s` |
 | `p` | `a` people added/updated, `d` ids removed | presence roster changes; a person is `{id, n, av, s, r}` plus `h: 1` (hand raised) and `m` (status note) when set |
@@ -80,11 +80,11 @@ Avatars are `{sk, hs, hc, sh, pa, pt}` small integers; `pt` is the companion pet
 | `POST /api/join` | invite (production) | create a member; `{name, avatar, invite}`; sets the session cookie |
 | `GET /api/me` | cookie | current session or `{"authenticated": false}` |
 | `PUT /api/profile` | cookie | change your name and avatar |
-| `POST /api/invites` | admin | mint an invite `{role, maxUses, hours}`; the secret is returned once |
+| `POST /api/invites` | admin | mint an invite `{role, maxUses, hours}`; the secret is returned once. Org-bound admins create an **organization** invitation (hours map to ttl days) and get the org invite link; org-less office admins mint a legacy office invite |
 | `GET /api/admin/invites` | admin | list invites (id, role, uses, expiry, creator, status); never the secret |
 | `DELETE /api/admin/invites/{id}` | admin | revoke an invite |
-| `GET /api/admin/members` | admin | list members `{members: [{id, name, role, joinedAt}], you}` |
-| `PATCH /api/admin/members/{id}` | admin | change a role `{role: "admin"|"member"}`; the member is disconnected and reconnects with the new role. The last admin cannot be demoted (409) |
+| `GET /api/admin/members` | admin | list members `{members: [{id, name, role, joinedAt, canEditMap}], you, surface}` — org-bound admins get the organization's members (guests included) |
+| `PATCH /api/admin/members/{id}` | admin | change a role and/or the map-editor grant `{role: "owner"|"admin"|"member"|"guest", canEditMap?}`; guests can never hold the grant (400). The member is disconnected on a role change and reconnects with it. The last admin cannot be demoted (409) |
 | `DELETE /api/admin/members/{id}` | admin | remove a member: sessions deleted, socket closed, call ended. Not yourself, not the last admin (409) |
 | `GET /api/admin/audit` | admin | the latest 100 admin actions, newest first |
 | `POST /api/admin/announce` | admin | `{text}` (1-280 characters): banner to everybody online; one per 15 s per admin (burst 2); audited as `announce` without the text |

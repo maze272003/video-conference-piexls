@@ -169,6 +169,8 @@ export interface State {
   conn: "connecting" | "open" | "reconnecting" | "replaced";
   meId: number;
   role: Role;
+  /** per-member office map-editor grant / org role (server truth from hello) */
+  mapEdit: boolean;
   status: Status;
   office: string;
   mediaAvailable: boolean;
@@ -236,6 +238,7 @@ const initial: State = {
   conn: "connecting",
   meId: 0,
   role: "member",
+  mapEdit: false,
   status: "available",
   office: "",
   mediaAvailable: false,

@@ -4,7 +4,7 @@ import { hasKey, t, type Key } from "../i18n";
 import { Modal } from "./Modal";
 
 type Tab = "members" | "invites" | "activity" | "announce";
-interface Member { id: number; name: string; role: "admin" | "member"; joinedAt: number }
+interface Member { id: number; name: string; role: string; joinedAt: number; canEditMap?: boolean }
 interface InviteRow { id: number; role: string; maxUses: number; uses: number; expiresAt: number; createdAt: number; createdBy: string; status: string }
 interface AuditRow { id: number; actor: string; action: string; target: string; detail: string; at: number }
 
@@ -55,14 +55,24 @@ function Members() {
   const [rows, setRows] = useState<Member[] | null>(null);
   const [you, setYou] = useState(0);
   const [confirm, setConfirm] = useState(0);
+  const [err, setErr] = useState("");
   const load = useCallback(async () => {
-    const r = await api<{ members: Member[]; you: number }>("GET", "/api/admin/members");
-    if (r.ok) { setRows(r.json.members); setYou(r.json.you); } else toast(t("admin.error"));
+    const r = await api<{ members: Member[]; you: number; error?: string }>("GET", "/api/admin/members");
+    if (r.ok) { setRows(r.json.members); setYou(r.json.you); setErr(""); } else {
+      setRows([]); // never leave the tab on an eternal "Loading…"
+      setErr(r.status === 403 ? t("admin.noAccess") : r.json.error ?? t("admin.error"));
+      toast(t("admin.error"));
+    }
   }, []);
   useEffect(() => { void load(); }, [load]);
   const setRole = async (m: Member, role: string) => {
     const r = await api("PATCH", "/api/admin/members/" + m.id, { role });
     toast(r.ok ? t("admin.roleChanged", { name: m.name }) : r.json.error ?? t("admin.error"));
+    void load();
+  };
+  const setMapEdit = async (m: Member, can: boolean) => {
+    const r = await api("PATCH", "/api/admin/members/" + m.id, { canEditMap: can });
+    toast(r.ok ? (can ? t("admin.mapEditorOn", { name: m.name }) : t("admin.mapEditorOff", { name: m.name })) : r.json.error ?? t("admin.error"));
     void load();
   };
   const remove = async (m: Member) => {
@@ -72,6 +82,7 @@ function Members() {
     void load();
   };
   if (!rows) return <p className="muted" role="status">{t("admin.loading")}</p>;
+  if (err) return <p className="error" role="alert">{err}</p>;
   return (
     <table className="admin-table">
       <caption className="sr-only">{t("admin.tab.members")}</caption>
@@ -81,10 +92,18 @@ function Members() {
           <tr key={m.id}>
             <td>{m.name}{m.id === you && <em> ({t("hud.you")})</em>}</td>
             <td>
-              <select value={m.role} aria-label={t("admin.roleOf", { name: m.name })} onChange={(e) => void setRole(m, e.target.value)}>
-                <option value="member">{t("admin.role.member")}</option>
-                <option value="admin">{t("admin.role.admin")}</option>
-              </select>
+              {m.role === "owner" ? <span className="pill">{t("on.ownerRole")}</span> : m.role === "guest" ? <span className="muted">{t("on.guestRole")}</span> : (
+                <select value={m.role} aria-label={t("admin.roleOf", { name: m.name })} onChange={(e) => void setRole(m, e.target.value)}>
+                  <option value="member">{t("admin.role.member")}</option>
+                  <option value="admin">{t("admin.role.admin")}</option>
+                </select>
+              )}
+              {m.canEditMap !== undefined && m.role !== "owner" && m.role !== "guest" && (
+                <label className="check">
+                  <input type="checkbox" checked={m.canEditMap} onChange={(e) => void setMapEdit(m, e.target.checked)} />
+                  <span>{t("admin.mapEditor")}</span>
+                </label>
+              )}
             </td>
             <td>{when(m.joinedAt)}</td>
             <td>
@@ -110,9 +129,12 @@ function Invites() {
   const [uses, setUses] = useState(10);
   const [hours, setHours] = useState(24);
   const [link, setLink] = useState("");
+  const [invErr, setInvErr] = useState("");
   const load = useCallback(async () => {
-    const r = await api<{ invites: InviteRow[] }>("GET", "/api/admin/invites");
-    if (r.ok) setRows(r.json.invites); else toast(t("admin.error"));
+    const r = await api<{ invites: InviteRow[]; error?: string }>("GET", "/api/admin/invites");
+    if (r.ok) { setRows(r.json.invites); setInvErr(""); } else {
+      setRows([]); setInvErr(r.json.error ?? t("admin.error")); toast(t("admin.error"));
+    }
   }, []);
   useEffect(() => { void load(); }, [load]);
   const create = async () => {
@@ -126,6 +148,7 @@ function Invites() {
     toast(r.ok ? t("admin.revoked") : r.json.error ?? t("admin.error"));
     void load();
   };
+  if (invErr && !rows?.length) return <p className="error" role="alert">{invErr}</p>;
   return (
     <>
       <div className="admin-form">
@@ -159,9 +182,9 @@ function Invites() {
               <tr key={i.id}>
                 <td>{t(("admin.role." + i.role) as Key)}</td>
                 <td>{i.uses}/{i.maxUses}</td>
-                <td>{when(i.expiresAt)}</td>
+                <td>{i.expiresAt ? when(i.expiresAt) : "—"}</td>
                 <td>{t(("admin.invite." + i.status) as Key)}</td>
-                <td>{i.status === "active" && <button className="btn" aria-label={t("admin.revokeOf", { date: when(i.createdAt) })} onClick={() => void revoke(i)}>{t("admin.revoke")}</button>}</td>
+                <td>{i.status === "active" && <button className="btn" aria-label={t("admin.revokeOf", { date: when(i.createdAt ?? 0) })} onClick={() => void revoke(i)}>{t("admin.revoke")}</button>}</td>
               </tr>
             ))}
           </tbody>

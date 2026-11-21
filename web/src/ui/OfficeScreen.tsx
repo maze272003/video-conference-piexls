@@ -31,6 +31,7 @@ export function OfficeScreen() {
   const toastMsg = useStore((s) => s.toast);
   const debug = useStore((s) => s.settings.debug);
   const role = useStore((s) => s.role);
+  const mapEdit = useStore((s) => s.mapEdit);
   const object = useStore((s) => s.object);
   const boardKey = useStore((s) => s.boardKey);
   const demo = useStore((s) => s.demo);
@@ -84,7 +85,7 @@ export function OfficeScreen() {
           <div className="tb-actions">
             <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}>?</button>
             <AdminButton onOpen={() => setDialog("admin")} />
-            {role === "admin" && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
+            {(role === "admin" || mapEdit) && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
             <StatusMenu />
           </div>
           <button className="btn tb-menu" aria-expanded={drawer} aria-controls="tb-drawer" aria-label={t("menu.open")} onClick={() => setDrawer(!drawer)}>☰</button>
@@ -93,7 +94,7 @@ export function OfficeScreen() {
           <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("keys"); }}>❓ {t("keys.open")}</button>
           <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("settings"); }}>⚙ {t("settings.title")}</button>
           <AdminButton drawer onOpen={() => { setDrawer(false); setDialog("admin"); }} />
-          {role === "admin" && !editing && <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setEditing(true); }}>{t("editor.open")}</button>}
+          {(role === "admin" || mapEdit) && !editing && <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setEditing(true); }}>{t("editor.open")}</button>}
           <div className="drawer-status"><StatusMenu drawer /></div>
         </div>
         {announcement && (

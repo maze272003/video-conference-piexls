@@ -65,6 +65,8 @@ export interface Hello {
   t: "hello";
   you: number;
   role: Role;
+  /** per-member office map-editor grant (organization_members.can_edit_map) or an org role */
+  mapEdit?: true;
   status: Status;
   office: string;
   cfg: { speed: number; run?: number; tick: number; media: boolean; x: number; y: number; deny: number[]; lk?: number[] };

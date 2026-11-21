@@ -502,6 +502,11 @@ func TestHelloCarriesOfficeChatHistoryAndProfileChangesReachTheRoster(t *testing
 			hello = f
 		}
 	}
+	// the mapEdit flag must not break the hello frame (F1-class: a malformed insert
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(hello), &parsed); err != nil {
+		t.Fatalf("hello must be valid JSON: %v", err)
+	}
 	if !strings.Contains(hello, `"chat":[{"f":9,"n":"Zed","x":"welcome","ts":5}]`) {
 		t.Fatalf("hello must carry persisted history: %s", hello[len(hello)-120:])
 	}

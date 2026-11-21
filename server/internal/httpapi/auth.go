@@ -345,6 +345,12 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("oauth sign-in", "provider", p, "user", uid)
+	// bind the org like the password login does: without this the session's org stays
+	// unset for org members who have never had a legacy office membership, and /api/me
+	// reports no activeOrg (the dead-dashboard report)
+	if firstOrg, ok := s.st.FirstOrgOfUser(r.Context(), uid); ok {
+		_ = s.st.SwitchSessionOrg(r.Context(), tok, firstOrg, uid)
+	}
 	s.bindFirstOffice(r.Context(), tok, uid)
 	http.Redirect(w, r, "/", http.StatusFound)
 }

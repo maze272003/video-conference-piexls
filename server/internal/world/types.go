@@ -69,12 +69,13 @@ type ChatEntry struct {
 const chatHistory = 100
 
 type UserInfo struct {
-	ID     uint32
-	Name   string
-	Avatar json.RawMessage
-	Role   string
-	LastX  *float64
-	LastY  *float64
+	ID      uint32
+	Name    string
+	Avatar  json.RawMessage
+	Role    string
+	MapEdit bool
+	LastX   *float64
+	LastY   *float64
 }
 
 type posRec struct {
@@ -99,10 +100,11 @@ type group struct {
 
 // Player is world-owned state. Fields are only touched from the world goroutine.
 type Player struct {
-	ID     uint32
-	Name   string
-	Avatar json.RawMessage
-	Role   string
+	ID      uint32
+	Name    string
+	Avatar  json.RawMessage
+	Role    string
+	MapEdit bool
 	Status string
 
 	X, Y     float64
