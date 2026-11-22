@@ -117,12 +117,80 @@ function ShareView({ tile, children }: { tile: Tile; children?: React.ReactNode 
   );
 }
 
+/** The Teams-style full meeting view: big active speaker (or your pinned pick), a
+ * slideable rail of everyone in the call, or a grid. Client-only — tiles come from the
+ * same conversation the dock renders, so everyone in the room appears here. */
+type Layout = "speaker" | "grid" | "focus";
+const layoutKey = "meeting-layout";
+
+function MeetingGallery({ tiles, onClose }: { tiles: Tile[]; onClose: () => void }) {
+  const conv = useStore((s) => s.conv);
+  const [layout, setLayout] = useState<Layout>(() => {
+    const v = localStorage.getItem(layoutKey);
+    return v === "grid" || v === "focus" ? v : "speaker";
+  });
+  const [pinned, setPinned] = useState<number | null>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { localStorage.setItem(layoutKey, layout); }, [layout]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const active = tiles.find((x) => x.speaking);
+  const big = (layout === "focus" && pinned !== null ? tiles.find((x) => Number(x.identity) === pinned) : undefined) ?? (layout === "speaker" ? active : undefined) ?? tiles[0];
+  const rail = tiles.filter((x) => x !== big);
+  const page = (dir: number) => railRef.current?.scrollBy({ left: dir * railRef.current.clientWidth, behavior: "smooth" });
+  const label = conv?.name ?? t("chat.conversation");
+  const pin = (id: number) => setPinned((p) => (p === id ? null : id));
+  return (
+    <div className="meeting" role="dialog" aria-modal="true" aria-label={t("media.meeting")}>
+      <header className="meeting-head">
+        <span className="meeting-live" role="status"><span className="rec-dot" aria-hidden="true" /> {label}</span>
+        <div className="meeting-layouts" role="group" aria-label={t("media.layout")}>
+          {((["media.layout.speaker", "media.layout.grid", "media.layout.focus"] as const)).map((key) => (
+            <button key={key} className={"chip" + (layout === key.slice(14) ? " on" : "")} aria-pressed={layout === key.slice(14)} onClick={() => setLayout(key.slice(14) as Layout)} aria-label={t(key)} title={t(key)}>{t(key)}</button>
+          ))}
+        </div>
+        <button className="chip" onClick={onClose} aria-label={t("media.closeMeeting")} title={t("media.closeMeeting")}>✕</button>
+      </header>
+      {layout === "grid" ? (
+        <div className="meeting-grid">
+          {tiles.map((x) => (
+            <div className="gtile" key={x.identity}>
+              <TileView tile={x} />
+              <button className="pin" aria-pressed={pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="meeting-speaker">
+          <div className="meeting-big">{big && <TileView tile={big} big={big.screen !== undefined && big.screen !== null} />}</div>
+          <div className="rail-wrap">
+            <button className="chip" onClick={() => page(-1)} aria-label={t("media.prevPage")}>‹</button>
+            <div className="rail" ref={railRef}>
+              {rail.map((x) => (
+                <div className="gtile" key={x.identity}>
+                  <TileView tile={x} />
+                  <button className="pin" aria-pressed={layout === "focus" && pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
+                </div>
+              ))}
+            </div>
+            <button className="chip" onClick={() => page(1)} aria-label={t("media.nextPage")}>›</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function VideoDock() {
   const tiles = useSyncExternalStore(media.subscribe, media.getTiles);
   const conv = useStore((s) => s.conv);
   const eco = useStore((s) => s.settings.eco);
   const [camPos, setCamPos] = useState<Map<string, Norm>>(new Map());
   const [minimized, setMinimized] = useState(false);
+  const [meeting, setMeeting] = useState(false);
   const [pill, setPill] = useState<{ x: number; y: number } | null>(null);
   const pillDrag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -187,6 +255,8 @@ export function VideoDock() {
         <>
           <button className="chip dock-toggle" aria-label={t("media.minimize")} title={t("media.minimize")}
             onClick={() => { setPill(null); setMinimized(true); }}>—</button>
+          <button className="chip dock-meet" aria-label={t("media.meeting")} title={t("media.meeting")}
+            onClick={() => setMeeting(true)}>⛶</button>
           <div className="grid">
             {others.map((x) => (
               <TileView key={x.identity} tile={x} />
@@ -194,6 +264,7 @@ export function VideoDock() {
           </div>
         </>
       )}
+      {meeting && <MeetingGallery tiles={tiles} onClose={() => setMeeting(false)} />}
     </section>
   );
 }

@@ -493,3 +493,22 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* app-level dialogs sit above the topbar (41), nav drawer (60) and dock pill (45) */
 .scrim { z-index: 70; }
 .office-sidebar .sb-muted { color: #b7b3d1; }
+
+/* full meeting view (roadmap §2.3): big speaker + slideable rail / grid / focus */
+.meeting { position: absolute; inset: 0; z-index: 9; background: #0b0817f5; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 14px; border-radius: 14px; }
+.meeting-head { display: flex; align-items: center; gap: 10px; }
+.meeting-live { color: var(--teal); font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.meeting-layouts { display: flex; gap: 6px; margin-left: auto; }
+.chip.on { outline: 2px solid var(--teal); }
+.meeting-speaker { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-height: 0; }
+.meeting-big { min-height: 0; display: grid; }
+.meeting-big .tile.big { width: 100%; height: 100%; aspect-ratio: auto; }
+.rail-wrap { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.rail { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; min-width: 0; }
+.rail .gtile { flex: 0 0 150px; scroll-snap-align: start; }
+.gtile { position: relative; }
+.gtile .tile { width: 100%; height: 100%; }
+.gtile .pin { position: absolute; top: 4px; left: 4px; z-index: 2; background: #000a; color: #fff; border: 0; border-radius: 6px; padding: 3px 5px; font-size: 12px; opacity: .85; }
+.gtile .pin[aria-pressed="true"] { outline: 2px solid var(--teal); opacity: 1; }
+.meeting-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; overflow: auto; align-content: start; }
+.chip.dock-meet { position: absolute; right: 30px; top: 4px; }

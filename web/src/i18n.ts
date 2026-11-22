@@ -581,6 +581,15 @@ const en = {
   "nav.resultsCount": "{n} results",
   "nav.online": "{n} online",
   "media.minimize": "Minimize the call",
+  "media.meeting": "Meeting view",
+  "media.closeMeeting": "Back to the office",
+  "media.layout": "Layout",
+  "media.layout.speaker": "Speaker",
+  "media.layout.grid": "Grid",
+  "media.layout.focus": "Focus",
+  "media.prevPage": "Previous participants",
+  "media.nextPage": "More participants",
+  "media.pin": "Pin to the big tile",
   "media.restore": "Restore the call",
 } as const;
 
