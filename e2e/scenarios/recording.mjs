@@ -15,6 +15,7 @@ const typeIn = async (page, sel, text) => { await page.waitForSelector(sel, { ti
 async function register(browser, email) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("PAGEERROR:", String(e).slice(0, 300)));
   await page.goto(APP + "/", { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".join-card", { timeout: 10000 });
   await clickText(page, "button.link", "Sign in");

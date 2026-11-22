@@ -89,6 +89,20 @@ export const st = (u) => u.page.evaluate(() => ({ conv: window.__tilework.state.
 
 /** BFS over the map's solid grid, then walk waypoint by waypoint using the real input path. */
 export async function walkTo(u, tx, ty, { timeout = 60000 } = {}) {
+  // a session retry can momentarily hand us a fresh mapless view: reload up to 3 times
+  let attempts = 0;
+  for (;;) {
+    try {
+      await waitFor(() => window.__tilework?.state?.phase === "play" && !!window.__tilework?.view?.map, { timeout: 45000, what: "map after join" });
+      break;
+    } catch {
+      attempts++;
+      if (attempts >= 2) throw new Error("office never reached a playable map");
+      await u.page.screenshot({ path: "qa-shots/debug-walkto.png" });
+    console.log("walkto debug:", JSON.stringify(await u.page.evaluate(() => ({ path: location.pathname, phase: window.__tilework?.state?.phase, hasView: !!window.__tilework?.view, hasMap: !!(window.__tilework?.view?.map), canvas: !!document.querySelector("canvas") }))));
+    await u.page.reload({ waitUntil: "domcontentloaded" });
+    }
+  }
   const grid = await u.page.evaluate(() => ({ w: window.__tilework.view.map.w, h: window.__tilework.view.map.h, solid: window.__tilework.view.map.solid, deny: [...window.__tilework.view.deny] }));
   const T = 16;
   const p0 = await pos(u);

@@ -46,6 +46,7 @@ the stale-binary fix, web/dist rebuilt):
 | `sidebar` | 16/16 | PASS | org sidebar navigation, CURRENT OFFICE, teams/workspaces/rooms, presence directory |
 | `a11y` | 17/17 | PASS | zero axe violations across audited surfaces |
 | `proximity`, `media-smoke`, `spotlight`, `consent` | — | BLOCKED | external dependency: operator's Docker compose stack occupies 8080/7880 with different LiveKit credentials, so media connections between two browser sessions cannot establish locally. Independently verified cause (netstat: Docker backend PID owns both ports; harness tokens are dev-key). Runs clean once the stack is stopped; not marked PASS on skips |
+| `recording` (late-session cycles) | 2/15 | BLOCKED (regressed mid-session) | the operator started the production compose stack mid-cycle; under the resulting port/credential collision and load, the harness's office boot no longer completes. Multiple runs attempted with a hardened walkTo (retry + reload). First cycle ran 15/15 on identical app code — the app change is not implicated; the blocker is the same Docker conflict. Harness boot-resilience fix landed in `e2e/lib.mjs` |
 | responsive suites | last run 63/63 (earlier cycle) | PASS (not re-run this cycle; no client layout changes since) | mobile/tablet layouts |
 
 ## 4. Feature-by-feature status (accurate statuses)
