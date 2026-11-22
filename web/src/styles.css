@@ -495,7 +495,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .office-sidebar .sb-muted { color: #b7b3d1; }
 
 /* full meeting view (roadmap §2.3): big speaker + slideable rail / grid / focus */
-.meeting { position: absolute; inset: 0; z-index: 9; background: #0b0817f5; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 14px; border-radius: 14px; }
+.meeting { position: absolute; inset: 0; z-index: 30; border-radius: 0; background: #0b0817f5; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 14px; border-radius: 14px; }
 .meeting-head { display: flex; align-items: center; gap: 10px; }
 .meeting-live { color: var(--teal); font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .meeting-layouts { display: flex; gap: 6px; margin-left: auto; }

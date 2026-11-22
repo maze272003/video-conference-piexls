@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { media, spotlightMedia, type MediaManager, type Tile } from "../media/MediaManager";
 import { useStore } from "../store";
 import { t } from "../i18n";
@@ -227,6 +228,10 @@ export function VideoDock() {
       pillDrag.current = null;
     }
   };
+  const galleryHost = dockRef.current?.closest(".office-main");
+  const gallery = meeting && galleryHost
+    ? createPortal(<MeetingGallery tiles={tiles} onClose={() => setMeeting(false)} />, galleryHost)
+    : null;
   return (
     <section ref={dockRef} className={"dock" + (eco ? " eco" : "")} aria-label={t("chat.conversation")}>
       {shares.map((s) => (
@@ -264,7 +269,7 @@ export function VideoDock() {
           </div>
         </>
       )}
-      {meeting && <MeetingGallery tiles={tiles} onClose={() => setMeeting(false)} />}
+      {gallery}
     </section>
   );
 }
