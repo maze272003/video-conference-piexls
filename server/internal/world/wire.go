@@ -140,6 +140,8 @@ func (w *World) sendHello(p *Player) {
 	b = strconv.AppendInt(b, int64(w.cfg.TickHz), 10)
 	b = append(b, `,"media":`...)
 	b = strconv.AppendBool(b, w.media != nil && w.media.Enabled())
+	b = append(b, `,"rec":`...)
+	b = strconv.AppendBool(b, w.RecEnabled)
 	b = append(b, `,"x":`...)
 	b = strconv.AppendFloat(b, p.X, 'f', 1, 64)
 	b = append(b, `,"y":`...)

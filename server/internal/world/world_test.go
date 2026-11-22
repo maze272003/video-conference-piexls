@@ -465,16 +465,32 @@ func TestReloadMapRelocatesTrappedPlayersAndDissolvesRooms(t *testing.T) {
 	if err := h.w.doReloadMap(cm, h.now); err != nil {
 		t.Fatal(err)
 	}
-	if in1.group != nil || in2.group != nil {
-		t.Fatal("room calls must be dissolved when the map changes (area indexes may differ)")
+	// N1 (plan §2.1): the area survived with unchanged access, so the room call
+	// survives the edit instead of being dissolved and re-joined
+	if in1.group == nil || !in1.group.isRoom || in2.group != in1.group {
+		t.Fatal("a map edit that keeps the area and its access must keep the room call")
 	}
 	if !h.w.canStand(stay, stay.X, stay.Y) {
 		t.Fatalf("a player standing inside a new wall must be relocated, at %v,%v", stay.X, stay.Y)
 	}
-	h.run(2 * time.Second)
-	if in1.group == nil {
-		t.Fatalf("people inside a room re-join its call through the normal dwell rules: area=%d elig=%v pos=%v,%v status=%s roomIn=%v stay=%v,%v", in1.area, in1.eligible(), in1.X, in1.Y, in1.Status, in1.roomIn, stay.X, stay.Y)
+	// a changed access rule does end the group (and any recording: see recording_test.go)
+	m2 := gamemap.Default()
+	for i := range m2.Areas {
+		if m2.Areas[i].ID == "aurora" {
+			m2.Areas[i].Access.Mode = gamemap.AccessAdmins
+		}
 	}
+	cmAccess, err := gamemap.Compile(m2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.w.doReloadMap(cmAccess, h.now); err != nil {
+		t.Fatal(err)
+	}
+	if in1.group != nil || in2.group != nil {
+		t.Fatal("a changed access rule must end the room call")
+	}
+	h.run(2 * time.Second)
 	bad := gamemap.Default()
 	bad.W = 70
 	bad.Walls = nil

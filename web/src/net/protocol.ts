@@ -69,7 +69,7 @@ export interface Hello {
   mapEdit?: true;
   status: Status;
   office: string;
-  cfg: { speed: number; run?: number; tick: number; media: boolean; x: number; y: number; deny: number[]; lk?: number[] };
+  cfg: { speed: number; run?: number; tick: number; media: boolean; rec?: boolean; x: number; y: number; deny: number[]; lk?: number[] };
   map: MapData;
   roster: Person[];
   chat?: { f: number; n: string; x: string; ts: number }[];
@@ -101,6 +101,8 @@ export interface ConvJoin {
   url: string;
   tok: string;
   m: number[];
+  /** Present when the joined room area is being recorded (consent banner state). */
+  rec?: { on: true; id: number; by: number; n?: string; ts?: number };
 }
 export interface ConvMembers { t: "conv"; op: "m"; m: number[] }
 export interface ConvLeave { t: "conv"; op: "leave" }
@@ -132,4 +134,16 @@ export type BoardEvent =
 export type BoardCommand = { op: "draw" | "del" | "undo" | "clear" | "close"; bk: string; i?: number; o?: number; k?: number; c?: number; w?: number; p?: number[]; tx?: string };
 export type Spotlight = { t: "spot"; op: "off" } | { t: "spot"; op: "on"; sid: number; n: string; me: boolean; room?: string; url?: string; tok?: string };
 
-export type ServerMsg = MapUpdate | Hello | WorldDelta | Ack | RosterDelta | ChatIn | ConvJoin | ConvMembers | ConvLeave | Loc | Pong | Emote | ObjectReply | Follow | GoResult | Wave | WaveResult | AreaCounts | Announcement | SelfPosition | LeadRequest | DoorState | Knock | KnockResult | BoardEvent | Spotlight;
+/** Recording awareness for the room group you are in (roadmap §2.1). */
+export interface RecBroadcast {
+  t: "rec";
+  on: boolean;
+  /** recordings row id: the client's per-recording dismiss key */
+  id: number;
+  by: number;
+  n?: string;
+  ts?: number;
+  /** why a recording ended (off frames only; absent = an explicit stop) */
+  reason?: "area" | "end";
+}
+export type ServerMsg = MapUpdate | Hello | WorldDelta | Ack | RosterDelta | ChatIn | ConvJoin | ConvMembers | ConvLeave | Loc | Pong | Emote | ObjectReply | Follow | GoResult | Wave | WaveResult | AreaCounts | Announcement | SelfPosition | LeadRequest | DoorState | Knock | KnockResult | BoardEvent | Spotlight | RecBroadcast;

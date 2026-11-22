@@ -62,6 +62,9 @@ const (
 	evAnnounce
 	evPresence
 	evOccupancy
+	evRecStart
+	evRecStop
+	evRecSnap
 )
 
 // PresenceEntry is the public, org-scoped presence view of one connected player.
@@ -72,24 +75,28 @@ type PresenceEntry struct {
 }
 
 type ev struct {
-	kind   evKind
-	p      *Player
-	gen    uint64
-	seq    uint32
-	dx, dy int8
-	s      string
-	b      bool
-	id     uint32
-	info   UserInfo
-	kick   func(reason KickReason)
-	reply  chan joinResult
-	cm     *gamemap.Compiled
-	snap   chan map[string]map[string]bool
-	pres   chan []PresenceEntry
-	occ    chan map[string]int
-	errc   chan error
-	x, y   int
-	wb     *BoardMsg
+	kind    evKind
+	p       *Player
+	gen     uint64
+	seq     uint32
+	dx, dy  int8
+	s       string
+	b       bool
+	id      uint32
+	info    UserInfo
+	kick    func(reason KickReason)
+	reply   chan joinResult
+	cm      *gamemap.Compiled
+	snap    chan map[string]map[string]bool
+	pres    chan []PresenceEntry
+	occ     chan map[string]int
+	errc    chan error
+	x, y    int
+	wb      *BoardMsg
+	rec     RecState
+	brec    chan bool
+	rid     int64
+	snapRec chan map[string]int64
 }
 
 type joinResult struct {
@@ -130,10 +137,16 @@ type World struct {
 	// OnBoardSave persists a whiteboard and reports whether it was accepted (a refused save is retried on
 	// the next pass). final is true on shutdown: write synchronously.
 	OnBoardSave func(officeID int64, key string, data []byte, final bool) bool
-	bfs         bfsScratch
-	counts      []int     // scratch for publishCounts
-	lastCounts  []int     // last published head count per area
-	countsAt    time.Time // last head-count pass
+	// OnRecordingEnd fires when the world ends a recording itself (area or access change
+	// on reload). Metadata only (office, area, recording id, reason); it must not block.
+	OnRecordingEnd func(officeID int64, areaID string, recID int64, reason string)
+	rec            map[string]RecState // active recordings by area ID
+	// RecEnabled reports recording availability into the hello config (UI gating).
+	RecEnabled bool
+	bfs        bfsScratch
+	counts     []int     // scratch for publishCounts
+	lastCounts []int     // last published head count per area
+	countsAt   time.Time // last head-count pass
 
 	players map[uint32]*Player
 	list    []*Player
@@ -166,7 +179,7 @@ func New(cfg Config, officeID int64, name string, m *gamemap.Compiled, md Media,
 		players: map[uint32]*Player{}, movers: map[*Player]struct{}{},
 		followers: map[*Player]struct{}{}, locks: map[string]*lockState{}, knocks: map[uint32]knockReq{},
 		onSpotSet: map[*Player]struct{}{}, boards: map[string]*board{},
-		groups: map[uint32]*group{}, roomGrp: map[int]*group{},
+		groups: map[uint32]*group{}, roomGrp: map[int]*group{}, rec: map[string]RecState{},
 		rAdd: map[uint32]struct{}{}, rUpd: map[uint32]struct{}{},
 		inbox: make(chan ev, 8192), areaOcc: make([]int, len(m.Map.Areas))}
 	px := m.W * gamemap.TilePx
@@ -444,6 +457,26 @@ func (w *World) handle(e ev, now time.Time) {
 	case evAnnounce:
 		w.doAnnounce(e.info.Name, e.s)
 		return
+	case evRecStart:
+		ai := w.areaIndexByID(e.rec.AreaID)
+		g := w.roomGrp[ai]
+		ok := ai >= 0 && g != nil && w.m.Map.Areas[ai].Kind == gamemap.KindRoom
+		if ok {
+			w.rec[e.rec.AreaID] = e.rec
+			w.broadcastRec(e.rec.AreaID, e.rec, true, "")
+		}
+		e.brec <- ok
+		return
+	case evRecStop:
+		w.endRecording(e.s, recReasonString(e.x), e.rid)
+		return
+	case evRecSnap:
+		out := make(map[string]int64, len(w.rec))
+		for a, st := range w.rec {
+			out[a] = st.ID
+		}
+		e.snapRec <- out
+		return
 	case evPresence:
 		out := make([]PresenceEntry, 0, len(w.list))
 		for _, p := range w.list {
@@ -619,17 +652,13 @@ func (w *World) doReloadMap(cm *gamemap.Compiled, now time.Time) error {
 			delete(w.locks, a.ID)
 		}
 	}
+	// Room groups may have been re-indexed by the edit. N1 (plan §2.1): groups whose area
+	// survives with unchanged access keep their members; only a changed or removed area
+	// ends the group — and its recording, with an explicit rec-off broadcast. This runs
+	// BEFORE the swap: it reads the old area table through the old indices.
+	w.remapRoomGroups(cm)
 	w.m = cm
 	w.pruneLocks(true, now)
-	// Room groups are keyed by area index, which may have changed: dissolve them; people re-enter
-	// through the normal dwell rules.
-	for _, g := range w.groups {
-		if g.isRoom {
-			for len(g.members) > 0 {
-				w.leaveGroup(g.members[0])
-			}
-		}
-	}
 	w.areaOcc = make([]int, len(w.m.Map.Areas)) // zeroed: players are (re)placed below, never double-counted
 	for _, p := range w.list {
 		np := w.m.AreaIndexAt(int(p.X)/gamemap.TilePx, int(p.Y)/gamemap.TilePx)

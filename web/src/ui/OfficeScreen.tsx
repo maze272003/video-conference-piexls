@@ -22,6 +22,7 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { OfficeSidebar } from "./OfficeSidebar";
 import { InviteMembersDialog } from "./InviteMembersDialog";
 import { SidebarIcon } from "./Icons";
+import { RecordingBanner, RecordingIndicator } from "./Recording";
 
 export function OfficeScreen() {
   const host = useRef<HTMLDivElement>(null);
@@ -79,6 +80,7 @@ export function OfficeScreen() {
           <NotificationBell />
           <strong className="brand">{office || t("app.name")}</strong>
           {area && <span className="pill">{area}</span>}
+          <RecordingIndicator />
           {demo && <span className="pill" title={t("demo.reset", { time: new Date(demo.nextReset * 1000).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) })}>{t("demo.pill")}</span>}
           {conn !== "open" && conn !== "connecting" && <span className="pill warn" role="status">{conn === "replaced" ? t("conn.replaced") : t("conn.reconnecting")}</span>}
           <span className="spacer" />
@@ -103,6 +105,7 @@ export function OfficeScreen() {
             <button className="btn" onClick={() => setState({ announcement: null })} aria-label={t("announce.dismiss")} title={t("announce.dismiss")}>×</button>
           </div>
         )}
+        <RecordingBanner />
         <SidePanel />
         {!editing && <SocialControls />}
         {!editing && <Minimap />}

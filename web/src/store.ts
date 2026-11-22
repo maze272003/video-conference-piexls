@@ -174,6 +174,8 @@ export interface State {
   status: Status;
   office: string;
   mediaAvailable: boolean;
+  /** Meeting recording is configured on this server (hello cfg.rec). */
+  recAvailable: boolean;
   consent: boolean;
   roster: Map<number, Person>;
   conv: Conv | null;
@@ -209,6 +211,10 @@ export interface State {
   /** The latest administrator announcement, until dismissed. */
   announcement: { name: string; text: string } | null;
   spotlight: { id: number; name: string; me: boolean; state: ConvState } | null;
+  /** Active recording of the room group we are in (banner + indicator state). */
+  rec: { id: number; by: number; name: string; since: number } | null;
+  /** Recording row ids whose banner was dismissed (only the latest is kept). */
+  recDismissed: number | null;
   platformAdmin?: boolean;
   /** Sidebar navigation into a dashboard while the session stays office-bound (§2.6). */
   dashNav: boolean;
@@ -242,6 +248,7 @@ const initial: State = {
   status: "available",
   office: "",
   mediaAvailable: false,
+  recAvailable: false,
   consent: localStorage.getItem("tilework.consent") === "1",
   roster: new Map(),
   conv: null,
@@ -270,6 +277,8 @@ const initial: State = {
   areaCounts: [],
   announcement: null,
   spotlight: null,
+  rec: null,
+  recDismissed: null,
   dashNav: (() => {
     try { return sessionStorage.getItem("tilework.dashNav") === "1"; } catch { return false; }
   })(),

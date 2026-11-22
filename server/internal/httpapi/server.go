@@ -44,6 +44,7 @@ type Server struct {
 	chatQ      chan chatSave
 	boardQ     chan boardSave
 	auditQ     chan actionSave
+	recEndQ    chan recEnd
 	workers    sync.WaitGroup
 
 	inst     string // installation id, namespaces SFU rooms
@@ -55,6 +56,7 @@ type Server struct {
 	adminLim *limiter
 	annLim   *limiter
 	demoLim  *limiter
+	recLim   *limiter
 }
 
 type chatSave struct {
@@ -80,19 +82,30 @@ type posSave struct {
 	x, y         float64
 }
 
+// recEnd is the world-initiated end of a recording (area or access changed on reload).
+type recEnd struct {
+	office int64
+	area   string
+	recID  int64
+	reason string
+}
+
 func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.Store, md *media.Client) *Server {
 	s := &Server{cfg: cfg, log: log, st: st, media: md, ctx: ctx, worlds: map[int64]*world.World{}, wstop: map[int64]context.CancelFunc{},
-		posQ: make(chan posSave, 1024), roomGrants: map[int64]*roomGrantSnapshot{}, chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
+		posQ: make(chan posSave, 1024), roomGrants: map[int64]*roomGrantSnapshot{}, chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), recEndQ: make(chan recEnd, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
 	if id, err := st.InstanceID(ctx); err == nil {
 		s.inst = id
 	} else {
 		log.Error("instance id", "err", err)
 	}
 	s.auditQ = make(chan actionSave, 128)
-	s.demoLim = newLimiter(0.2, 5) // demo: about one new account per 5 s per IP, burst 5
+	s.demoLim = newLimiter(0.2, 5)  // demo: about one new account per 5 s per IP, burst 5
+	s.recLim = newLimiter(1.0/6, 3) // recording start/stop: one burst of 3, then 1 per 6 s
 	s.workers.Add(1)
 	go func() { defer s.workers.Done(); s.savePositions(ctx) }()
 	go s.reconcileMedia(ctx)
+	go s.pollEgress(ctx)
+	go s.janitor(ctx)
 	if cfg.Demo {
 		if err := s.demoStartup(ctx); err != nil {
 			log.Error("demo startup", "err", err)
@@ -123,6 +136,8 @@ func (s *Server) savePositions(ctx context.Context) {
 			if err := s.st.SavePosition(ctx, p.office, p.user, p.x, p.y); err != nil {
 				s.log.Error("save last position", "err", err)
 			}
+		case e := <-s.recEndQ:
+			s.finishEndedRecording(ctx, e)
 		}
 	}
 }
@@ -204,6 +219,30 @@ func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 		w.SeedChat(h)
 	} else {
 		s.log.Error("load chat history", "err", err)
+	}
+	// restart re-adoption (plan §2.1 N2): a recording that outlived the app restart keeps
+	// its banner state for joiners; the egress poll finalizes or fails the row
+	if s.recordingEnabled() {
+		if run, err := s.st.RunningRecordingsForOffice(s.ctx, o.ID); err == nil {
+			states := make([]world.RecState, 0, len(run))
+			for _, rec := range run {
+				name := s.st.UserNameByID(s.ctx, rec.StartedBy)
+				states = append(states, world.RecState{ID: rec.ID, AreaID: rec.AreaID, By: uint32(rec.StartedBy), Name: name,
+					Since: time.Unix(rec.StartedAt, 0)})
+			}
+			w.SeedRecordings(states)
+		}
+	}
+	w.RecEnabled = s.recordingEnabled()
+	w.OnRecordingEnd = func(officeID int64, areaID string, recID int64, reason string) {
+		// the world never blocks: finalize on the worker pool through the egress job queue
+		select {
+		case s.recEndQ <- recEnd{office: officeID, area: areaID, recID: recID, reason: reason}:
+		default:
+			// dropped on a degraded path: the egress poll's lost-state sweep is the
+			// backstop (it fails rows the world no longer knows)
+			s.log.Error("recording end queue full")
+		}
 	}
 	if boards, err := s.st.LoadBoards(s.ctx, o.ID); err == nil {
 		w.SeedBoards(boards)
@@ -306,6 +345,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members", s.addRoomMember)
 	mux.HandleFunc("PATCH /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members/{user}", s.changeRoomMemberRole)
 	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members/{user}", s.removeRoomMember)
+	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings", s.startRecording)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings", s.listRoomRecordings)
+	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings/{recording}/stop", s.stopRecording)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings/{recording}/media", s.recordingMedia)
+	mux.HandleFunc("GET /api/orgs/{org}/recordings", s.listOrgRecordings)
+	mux.HandleFunc("GET /api/orgs/{org}/recordings/{id}/media", s.orgRecordingMedia)
+	mux.HandleFunc("DELETE /api/orgs/{org}/recordings/{id}", s.deleteRecording)
 	mux.HandleFunc("POST /api/invitations/{token}/accept", s.acceptInvitation)
 	mux.HandleFunc("POST /api/orgs/{org}/teams/{team}/members", s.addTeamMember)
 	mux.HandleFunc("PATCH /api/orgs/{org}/teams/{team}/members/{user}", s.changeTeamMemberRole)

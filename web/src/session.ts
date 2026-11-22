@@ -79,7 +79,7 @@ class Session {
     this.view?.destroy();
     this.view = null;
     boardModel.apply({ t: "wb", op: "closed" });
-    setState({ conv: null, spotlight: null, roster: new Map(), object: null, nearby: null, following: null, leadRequest: null, boardKey: "", knock: null, wave: null, areaCounts: [] });
+    setState({ conv: null, spotlight: null, roster: new Map(), object: null, nearby: null, following: null, leadRequest: null, boardKey: "", knock: null, wave: null, areaCounts: [], rec: null, recDismissed: null });
   }
 
   /** An admin removed us or changed our role. A role change keeps the session (reconnect); removal ends it. */
@@ -109,7 +109,7 @@ class Session {
         // The server replays the persisted office chat on every connect; other scopes are kept as they are.
         const history: ChatMsg[] = (m.chat ?? []).map((c) => ({ id: ++this.chatId, sc: "o", from: c.f, text: c.x, ts: c.ts, n: c.n }));
         setState({ chat: [...history, ...getState().chat.filter((c) => c.sc !== "o")] });
-        setState({ meId: m.you, role: m.role, mapEdit: m.mapEdit === true, status: m.status, office: m.office, mediaAvailable: m.cfg.media, roster, phase: "play", locked: m.cfg.lk ?? [] });
+        setState({ meId: m.you, role: m.role, mapEdit: m.mapEdit === true, status: m.status, office: m.office, mediaAvailable: m.cfg.media, recAvailable: m.cfg.rec === true, roster, phase: "play", locked: m.cfg.lk ?? [], rec: null });
         view.setMap(m.map, m.cfg.deny);
         view.clearRemote();
         view.setMe(m.you, m.cfg.x, m.cfg.y, m.cfg.speed, m.cfg.run ?? 2);
@@ -201,6 +201,16 @@ class Session {
         if (m.op === "state") { view.setDirection(0, 0); setState({ boardKey: m.bk }); }
         if (m.op === "closed") setState({ boardKey: "" });
         break;
+      case "rec": {
+        if (m.on) {
+          setState({ rec: { id: m.id, by: m.by, name: m.n ?? "", since: m.ts ?? Date.now() }, recDismissed: null });
+        } else {
+          setState({ rec: null, recDismissed: null });
+          const why = m.reason === "area" ? t("rec.endArea") : m.reason === "end" ? t("rec.endEgress") : t("rec.endStop");
+          toast(why);
+        }
+        break;
+      }
       case "spot":
         if (m.op === "off") { void spotlightMedia.leave(); setState({ spotlight: null }); }
         else {
@@ -216,7 +226,8 @@ class Session {
   private onConv(m: Extract<ServerMsg, { t: "conv" }>) {
     const view = this.view!;
     if (m.op === "join") {
-      setState({ conv: { kind: m.k, name: m.name, members: m.m, state: "connecting" } });
+      setState({ conv: { kind: m.k, name: m.name, members: m.m, state: "connecting" },
+        rec: m.rec ? { id: m.rec.id, by: m.rec.by, name: m.rec.n ?? "", since: m.rec.ts ?? Date.now() } : null, recDismissed: null });
       view.setInConversation(new Set(m.m));
       if (m.tok && m.url) {
         media.join({ url: m.url, token: m.tok, room: m.room }).catch(() => {
@@ -234,7 +245,7 @@ class Session {
       view.setInConversation(new Set(m.m));
     } else if (m.op === "leave") {
       void media.leave();
-      setState({ conv: null });
+      setState({ conv: null, rec: null });
       view.setInConversation(new Set());
     }
   }

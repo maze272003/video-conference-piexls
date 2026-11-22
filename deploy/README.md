@@ -59,6 +59,15 @@ Nothing here is billed while you stay inside the Always Free limits. The micro V
 - **Credentials are short-lived and scoped:** the app server mints a LiveKit join token per conversation (valid 30 seconds plus LiveKit's 60 s clock-skew tolerance, one room, one identity, publish sources limited to microphone/camera/screen share) and removes the participant from the SFU when they leave or lose permission. There are no long-lived shared media credentials in the browser. `LIVEKIT_API_SECRET` never leaves the server.
 - **Not verified in this repository:** the TURN relay path and behaviour behind strict NAT/firewalls. Test it (e.g. with a phone on mobile data and UDP blocked) before relying on it.
 
+### Meeting recording
+
+Room moderators can record meetings (audio-only MP4). The stack runs a `redis` service and an `egress` container: livekit-server dispatches egress jobs over Redis (one shared DB, mandatory) and the egress container writes files into the shared `egress-data` volume, which the app server reads for playback and the retention janitor cleans after `RECORDING_RETENTION_DAYS` (default 30).
+
+- **One-time volume init:** the named volume starts root-owned; both containers run as uid/gid 65532. Initialize it once after `docker compose up -d`: `docker compose run --rm --user 0 redis chown -R 65532:65532 /egress` (the redis image has the tool; the distroless app image does not).
+- **Version pinning:** `EGRESS_IMAGE` (default `livekit/egress:v1.13.7`) must be bumped in lockstep with the livekit-server pin. Re-run the e2e suite after bumping.
+- **Capacity (targets until measured on your hardware, see the honesty rules):** expect the egress container to add roughly 0.3–0.5 CPU cores per concurrent audio-only recording and ~1.5 GB resident (the image ships Chrome and GStreamer even though audio-only composites skip the browser); disk grows at roughly 14 MB per recording hour (24 kbps Opus inside MP4, measured bitrate to be confirmed). The compose bring-up spike (ADR 0019) replaces these estimates with measurements.
+- **Disabling recording:** remove `TILEWORK_EGRESS_DIR` from the app service; the API then answers 503 and the UI hides the controls.
+
 ### Operations
 
 - Health: `/healthz` (liveness), `/readyz` (database reachable), `/metrics` (Prometheus text; **disabled unless `METRICS_TOKEN` is set** in `.env`, at least 16 characters; then scrape `tilework:8080/metrics` from inside the network with `Authorization: Bearer <token>`; also blocked on the public hostname by the Caddyfile). Logs are structured JSON on stdout and contain no chat content and no tokens.

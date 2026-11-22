@@ -31,7 +31,10 @@ services:
       LIVEKIT_API_URL: http://livekit:7880
       LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}"
       LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET (>= 32 chars)}"
-    volumes: ["tilework-data:/data"]
+      # Meeting recording: shared with the egress container (same mount point).
+      TILEWORK_EGRESS_DIR: "/egress"
+      TILEWORK_RECORDING_RETENTION_DAYS: "${RECORDING_RETENTION_DAYS:-30}"
+    volumes: ["tilework-data:/data", "egress-data:/egress"]
     healthcheck:
       test: ["CMD", "/app/tilework", "-healthcheck"]
       interval: 15s
@@ -47,6 +50,8 @@ services:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
       LIVEKIT_CONFIG: |
         port: 7880
+        redis:
+          address: redis:6379
         log_level: info
         rtc:
           tcp_port: 7881
@@ -62,6 +67,33 @@ services:
       - "7882:7882/udp"    # media (single UDP port)
       - "3478:3478/udp"    # TURN/UDP
     expose: ["7880"]       # signalling, reached through Caddy (wss)
+
+  # Recording backend: dispatches from livekit over redis, writes MP4s into the
+  # shared /egress volume. Pin EGRESS_IMAGE in lockstep with the livekit-server
+  # version (see deploy/README.md "Meeting recording").
+  egress:
+    image: "${EGRESS_IMAGE:-livekit/egress:v1.13.7}"
+    restart: unless-stopped
+    user: "65532:65532"
+    init: true
+    # Chrome inside the egress image needs a writable /dev/shm and its sandbox needs
+    # SYS_ADMIN (audio-only composites skip the browser, video later will not).
+    shm_size: "1gb"
+    cap_add: [SYS_ADMIN]
+    environment:
+      REDIS_ADDRESS: "redis:6379"
+      API_KEY: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}"
+      API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET (>= 32 chars)}"
+      WS_URL: "ws://livekit:7880"
+      INSECURE: "true"
+      LOG_LEVEL: "info"
+    volumes: ["egress-data:/egress"]
+    depends_on: [livekit, redis]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # dispatch state only: no persistence needed
 
   caddy:
     image: caddy:2
@@ -81,5 +113,7 @@ volumes:
     name: "${TILEWORK_DATA_VOLUME:-${COMPOSE_PROJECT_NAME:-tilework}_tilework-data}"
   caddy-data:
     name: "${TILEWORK_CADDY_DATA_VOLUME:-${COMPOSE_PROJECT_NAME:-tilework}_caddy-data}"
+  egress-data:
+    name: "${TILEWORK_EGRESS_VOLUME:-${COMPOSE_PROJECT_NAME:-tilework}_egress-data}"
   caddy-config:
     name: "${TILEWORK_CADDY_CONFIG_VOLUME:-${COMPOSE_PROJECT_NAME:-tilework}_caddy-config}"

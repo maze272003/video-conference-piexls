@@ -96,3 +96,9 @@ export const SidebarIcon = () => (
     <path d="M9 4v16" />
   </I>
 );
+
+export const RecIcon = () => (
+  <I>
+    <circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" />
+  </I>
+);

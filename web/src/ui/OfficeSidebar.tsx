@@ -6,7 +6,9 @@ import { t, type Key } from "../i18n";
 import { OrgSwitcher } from "./OrgSwitcher";
 import { loadRooms, loadTeamMembers, useOrgDirectory } from "./useOrgDirectory";
 import { MemberDirectory } from "./MemberDirectory";
-import { BuildingIcon, DoorIcon, GearIcon, MailIcon, UsersIcon } from "./Icons";
+import { BuildingIcon, DoorIcon, GearIcon, MailIcon, RecIcon, UsersIcon } from "./Icons";
+import { RoomRecordingsDialog } from "./Recording";
+import type { DirRoom } from "../store";
 
 /** Walk-to target: the area's center tile, falling back to a spiral (first inside the area,
  *  then a bounded map-wide scan — spec §2.3). The server still path-finds and rejects
@@ -112,6 +114,9 @@ function WorkspaceBlock(props: { orgSlug: string; ws: WorkspaceSummary; isCurren
   const rooms = useStore((s) => s.dir?.rooms[props.ws.id] ?? null);
   const failed = useStore((s) => !!s.dir?.roomFailed[props.ws.id]);
   const [open, setOpen] = useState(false);
+  const [recRoom, setRecRoom] = useState<DirRoom | null>(null);
+  const recAvailable = useStore((s) => s.recAvailable);
+  const canAdmin = useStore((s) => s.activeOrg?.myRole === "owner" || s.activeOrg?.myRole === "admin");
   const bodyId = "ws-" + props.ws.id;
   const toggle = () => {
     const next = !open;
@@ -152,10 +157,19 @@ function WorkspaceBlock(props: { orgSlug: string; ws: WorkspaceSummary; isCurren
                       {r.myPerms?.moderate ? ` · ${t("room.moderatorBadge")}` : ""}
                     </span>
                   </span>
+                  {recAvailable && (r.myPerms?.view || canAdmin) && !r.archived && (
+                    <button className="sb-act" aria-label={t("rec.open", { room: r.name })} title={t("rec.open", { room: r.name })} onClick={() => setRecRoom(r)}>
+                      <RecIcon />
+                    </button>
+                  )}
                 </span>
               </li>
             ))}
           </ul>
+          {recRoom && (
+            <RoomRecordingsDialog orgSlug={props.orgSlug} wsSlug={props.ws.slug} roomId={recRoom.id} roomName={recRoom.name}
+              canModerate={!!recRoom.myPerms?.moderate} canAdmin={canAdmin} onClose={() => setRecRoom(null)} />
+          )}
           {props.isCurrent ? (
             <span className="sb-note muted">{t("nav.here")}</span>
           ) : (

@@ -105,6 +105,11 @@ func (w *World) sendConvJoin(p *Player, g *group) {
 	b = append(b, tb...)
 	b = append(b, `,"m":`...)
 	b = append(b, w.memberIDs(g)...)
+	if g.isRoom {
+		if rp := w.recPayload(w.m.Map.Areas[g.area].ID); rp != nil {
+			b = append(b, rp...)
+		}
+	}
 	b = append(b, '}')
 	w.sendShared(p, b)
 }
