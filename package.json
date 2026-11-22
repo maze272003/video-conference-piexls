@@ -1,5 +1,5 @@
 {
-  "name": "tilework",
+  "name": "Office Pixel",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs"
