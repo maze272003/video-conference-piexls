@@ -165,7 +165,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .bar-error { background: #4a1f28; border: 1px solid var(--red); color: #ffd2cf; padding: 6px 12px; border-radius: 10px; font-size: 13px; max-width: 420px; text-align: center; }
 
 /* video dock */
-.dock { position: absolute; left: 12px; top: 60px; z-index: 6; width: min(360px, 40vw); display: grid; gap: 8px; max-height: calc(100% - 170px); overflow: auto; }
+.dock { position: absolute; left: 12px; top: 60px; z-index: 6; width: min(360px, 40vw); display: grid; gap: 8px; max-height: calc(100% - 170px); overflow: auto; padding-top: 26px; } /* headroom keeps the minimize toggle clear of the first tile's volume button */
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .tile { position: relative; aspect-ratio: 16/10; background: #120f24; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
 .tile.speaking { border-color: var(--teal); box-shadow: 0 0 0 2px #3cc9b055; }
