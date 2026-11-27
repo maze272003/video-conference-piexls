@@ -7,7 +7,7 @@ export const API = process.env.TILEWORK_API ?? "http://127.0.0.1:8080";
 export const LK = process.env.TILEWORK_LK_HTTP ?? "http://127.0.0.1:7880";
 const KEY = process.env.LIVEKIT_API_KEY ?? "devkey";
 const SECRET = process.env.LIVEKIT_API_SECRET ?? "secret";
-const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME = process.env.CHROME ?? (process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let results = [];
@@ -93,14 +93,12 @@ export async function walkTo(u, tx, ty, { timeout = 60000 } = {}) {
   let attempts = 0;
   for (;;) {
     try {
-      await waitFor(() => window.__tilework?.state?.phase === "play" && !!window.__tilework?.view?.map, { timeout: 45000, what: "map after join" });
+      await waitFor(() => u.page.evaluate(() => window.__tilework?.state?.phase === "play" && !!window.__tilework?.view?.map), { timeout: 15000, what: "map after join" });
       break;
     } catch {
       attempts++;
       if (attempts >= 2) throw new Error("office never reached a playable map");
-      await u.page.screenshot({ path: "qa-shots/debug-walkto.png" });
-    console.log("walkto debug:", JSON.stringify(await u.page.evaluate(() => ({ path: location.pathname, phase: window.__tilework?.state?.phase, hasView: !!window.__tilework?.view, hasMap: !!(window.__tilework?.view?.map), canvas: !!document.querySelector("canvas") }))));
-    await u.page.reload({ waitUntil: "domcontentloaded" });
+      await u.page.reload({ waitUntil: "domcontentloaded" });
     }
   }
   const grid = await u.page.evaluate(() => ({ w: window.__tilework.view.map.w, h: window.__tilework.view.map.h, solid: window.__tilework.view.map.solid, deny: [...window.__tilework.view.deny] }));

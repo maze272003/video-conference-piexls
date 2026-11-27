@@ -31,6 +31,27 @@ func (s *Server) recordingFile(name string) string {
 	return filepath.Join(s.cfg.EgressDir, filepath.Base(name))
 }
 
+// listRoomTranscripts: the meeting view Transcript tab backfill (roadmap section 2.2).
+// View-gated: whoever can be in the room can read what was said there.
+func (s *Server) listRoomTranscripts(w http.ResponseWriter, r *http.Request) {
+	ws, az, ok := s.wsRef(w, r)
+	if !ok {
+		return
+	}
+	areaID := r.PathValue("room")
+	perms, ok := s.roomPerms(r.Context(), ws, az, areaID, az.UserID)
+	if !ok || !perms.View {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such room"})
+		return
+	}
+	lines, err := s.st.RoomTranscripts(r.Context(), ws.ID, areaID, 50)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"lines": lines})
+}
+
 // startRecording: roomPerms.Moderate + a live room group (the SFU room must exist or
 // the egress start fails), then a running row and the world's consent broadcast.
 func (s *Server) startRecording(w http.ResponseWriter, r *http.Request) {
@@ -80,8 +101,11 @@ func (s *Server) startRecording(w http.ResponseWriter, r *http.Request) {
 	egressID, err := s.media.StartEgress(ectx, wd.MediaPrefix()+".r."+areaID, name)
 	cancel()
 	if err != nil {
+		// the egress backend (compose egress + redis) is down or unreachable: this is an
+		// infrastructure failure, not a missing meeting — the live-room gate above already
+		// answered 409 for the genuinely-empty case (review: honest error mapping)
 		s.log.Warn("egress start", "office", ws.ID, "room", areaID, "err", err)
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "no live meeting in this room"})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "recording backend unavailable"})
 		return
 	}
 	id, err := s.st.CreateRecording(r.Context(), ws.OrgID, ws.ID, areaID, wd.MediaPrefix()+".r."+areaID, egressID, az.UserID, time.Now().Unix())

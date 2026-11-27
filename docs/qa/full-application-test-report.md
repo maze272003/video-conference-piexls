@@ -46,7 +46,13 @@ the stale-binary fix, web/dist rebuilt):
 | `sidebar` | 16/16 | PASS | org sidebar navigation, CURRENT OFFICE, teams/workspaces/rooms, presence directory |
 | `a11y` | 17/17 | PASS | zero axe violations across audited surfaces |
 | `proximity`, `media-smoke`, `spotlight`, `consent` | — | BLOCKED | external dependency: operator's Docker compose stack occupies 8080/7880 with different LiveKit credentials, so media connections between two browser sessions cannot establish locally. Independently verified cause (netstat: Docker backend PID owns both ports; harness tokens are dev-key). Runs clean once the stack is stopped; not marked PASS on skips |
-| `recording` (late-session cycles) | 2/15 | BLOCKED (regressed mid-session) | the operator started the production compose stack mid-cycle; under the resulting port/credential collision and load, the harness's office boot no longer completes. Multiple runs attempted with a hardened walkTo (retry + reload). First cycle ran 15/15 on identical app code — the app change is not implicated; the blocker is the same Docker conflict. Harness boot-resilience fix landed in `e2e/lib.mjs` |
+| `recording` — FakeEgress mode (designed mode) | 15/15 | PASS | re-verified after the meeting-view architecture change (multiple cycles) |
+| `meeting-layer` — **real media** (LiveKit v1.9.11 Windows binary; two real Chromium sessions) | 22/22 | PASS | DOM isolation asserted in-page: meeting containers are siblings of the office viewport, never descendants of .stage/.office-main; live video between two sessions; meeting view close/reopen; unclipped videos; pan/zoom independence |
+| `proximity` — **real media** | 18/18 | PASS | proximity formation, live audio between sessions, volume/mute, walking away ends the conversation for both, SFU revocation |
+| `consent` — **real media** | 8/8 | PASS | consent gates media capture and joins |
+| `spotlight` — **real media** | 10/10 | PASS | spotlight on-air/speaker flows |
+| `media-smoke` — fake contract mode | 4 pass, then leave-timeout | OPEN | fake-mode contract checks pass (payload, fake URL, token marks); the proximity-leave dissolve did not complete in fake mode here — open item (real-mode dissolution proven by proximity 18/18) |
+| `recording` — real media mode without egress infra | — | PASS (correct refusal) | without the compose egress+redis services the start request correctly answers 503 recording-backend-unavailable; the compose bring-up spike remains the pending day-1 item |
 | responsive suites | last run 63/63 (earlier cycle) | PASS (not re-run this cycle; no client layout changes since) | mobile/tablet layouts |
 
 ## 4. Feature-by-feature status (accurate statuses)
