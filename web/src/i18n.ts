@@ -590,6 +590,13 @@ const en = {
   "media.prevPage": "Previous participants",
   "media.nextPage": "More participants",
   "media.pin": "Pin to the big tile",
+  "meeting.tab.call": "Call",
+  "meeting.tab.transcript": "Transcript",
+  "meeting.transcriptEmpty": "No lines yet. Turn on transcription to capture the meeting.",
+  "media.transcribe": "Transcribe my speech",
+  "media.transcribeStop": "Stop transcribing",
+  "media.transcribeUnsupported": "This browser cannot transcribe speech (try Chrome or Edge)",
+  "rec.none": "No matching room found for recordings",
   "media.restore": "Restore the call",
 } as const;
 

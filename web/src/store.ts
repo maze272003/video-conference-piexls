@@ -215,6 +215,9 @@ export interface State {
   rec: { id: number; by: number; name: string; since: number } | null;
   /** Recording row ids whose banner was dismissed (only the latest is kept). */
   recDismissed: number | null;
+  meetingOpen: boolean;
+  meetingSuppress: string | null;
+  transcript: { u: number; n: string; x: string; ts: number }[];
   platformAdmin?: boolean;
   /** Sidebar navigation into a dashboard while the session stays office-bound (§2.6). */
   dashNav: boolean;
@@ -279,6 +282,9 @@ const initial: State = {
   spotlight: null,
   rec: null,
   recDismissed: null,
+  meetingOpen: false,
+  meetingSuppress: null,
+  transcript: [],
   dashNav: (() => {
     try { return sessionStorage.getItem("tilework.dashNav") === "1"; } catch { return false; }
   })(),

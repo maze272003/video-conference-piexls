@@ -111,12 +111,17 @@ export function OfficeScreen() {
         {!editing && <Minimap />}
         {!editing && <TouchPad />}
         {editing && <MapEditor onClose={() => setEditing(false)} />}
-        <VideoDock />
-        <SpotlightDock />
         <MediaBar onEnable={() => setDialog("media")} onSettings={() => setDialog("settings")} />
         {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
         {debug && <DebugHud />}
       </main>
+      {/* Meeting video layer (docs/decisions/0020): a SIBLING of the office viewport, never a
+          child of it. It shares .office-main's grid cell, so its box is the office viewport's
+          box by construction — no coordinate or clipping coupling with the tilemap renderer. */}
+      <div className="meeting-layer">
+        <VideoDock />
+        <SpotlightDock />
+      </div>
       {dialog === "media" && <MediaDialog onClose={() => setDialog("")} />}
       {inviting && activeOrg && <InviteMembersDialog orgSlug={activeOrg.slug} onClose={() => setInviting(false)} />}
       {dialog === "settings" && <SettingsDialog onClose={() => setDialog("")} />}

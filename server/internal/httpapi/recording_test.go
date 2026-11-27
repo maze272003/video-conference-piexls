@@ -312,3 +312,39 @@ func TestRestrictedRoomPlayback(t *testing.T) {
 		t.Fatalf("owner org list: %d %v", code, out)
 	}
 }
+
+func TestRoomTranscriptsEndpoint(t *testing.T) {
+	r, owner, slug, ws := recordingRig(t)
+	orgID := orgIDOf(t, r, slug)
+	officeID := officeIDOf(t, r, slug, ws)
+	member := orgMemberClient(t, r, orgID, "member@example.com", "member")
+
+	// Seed transcripts in aurora
+	if err := r.st.SaveTranscript(t.Context(), orgID, officeID, "aurora", owner.ID, "hello world", time.Now().UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+
+	// aurora is open to all: member can read transcripts
+	auroraBase := "/api/orgs/" + slug + "/workspaces/" + ws + "/rooms/aurora/transcripts"
+	if code, out := getJSON(t, member, r.ts.URL, auroraBase); code != http.StatusOK {
+		t.Fatalf("member reading open room transcripts: %d %v", code, out)
+	} else {
+		lines, ok := out["lines"].([]any)
+		if !ok || len(lines) != 1 {
+			t.Fatalf("expected 1 line in aurora transcripts, got %v", out)
+		}
+	}
+
+	// boardroom is restricted: member has no View permission, gets 404
+	boardBase := "/api/orgs/" + slug + "/workspaces/" + ws + "/rooms/boardroom/transcripts"
+	if code, _ := getJSON(t, member, r.ts.URL, boardBase); code != http.StatusNotFound {
+		t.Fatalf("member reading restricted room transcripts must get 404, got %d", code)
+	}
+
+	// owner has View permission in boardroom: gets 200
+	if code, out := getJSON(t, owner.c, r.ts.URL, boardBase); code != http.StatusOK {
+		t.Fatalf("owner reading boardroom transcripts: %d %v", code, out)
+	} else if lines, ok := out["lines"].([]any); !ok || len(lines) != 0 {
+		t.Fatalf("expected empty lines in boardroom, got %v", out)
+	}
+}

@@ -188,6 +188,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	ctrlRL := newConnBucket(10, 30)
 	chatRL := newConnBucket(3, 8)
 	boardRL := newConnBucket(60, 120)
+	trRL := newConnBucket(2, 6) // final transcript lines, one utterance at a time
 	strikes := 0
 	var m inMsg
 	for {
@@ -214,6 +215,8 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			rl = inputRL
 		case "chat":
 			rl = chatRL
+		case "tr":
+			rl = trRL
 		case "wb":
 			rl = boardRL
 		}
@@ -242,6 +245,11 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			conn.Chat(ctx, m.Scope, m.ID, m.Text)
+		case "tr":
+			if len(m.Text) > 600 {
+				continue
+			}
+			conn.Transcript(ctx, m.Text)
 		case "loc":
 			conn.Locate(ctx, m.ID)
 		case "emo":

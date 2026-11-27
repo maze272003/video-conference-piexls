@@ -262,6 +262,17 @@ func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 			return false // busy: the world keeps the board dirty and tries again
 		}
 	}
+	w.OnTranscript = func(officeID int64, areaID string, from uint32, name, text string, ts int64) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		orgID := int64(0)
+		if o, err := s.st.OfficeOrg(ctx, officeID); err == nil {
+			orgID = o
+		}
+		if err := s.st.SaveTranscript(ctx, orgID, officeID, areaID, int64(from), text, ts); err != nil {
+			s.log.Error("save transcript", "err", err)
+		}
+	}
 	w.OnChat = func(office int64, from uint32, text string, ts int64) {
 		select {
 		case s.chatQ <- chatSave{office, int64(from), text, ts}:
@@ -347,6 +358,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/members/{user}", s.removeRoomMember)
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings", s.startRecording)
 	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings", s.listRoomRecordings)
+	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/transcripts", s.listRoomTranscripts)
 	mux.HandleFunc("POST /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings/{recording}/stop", s.stopRecording)
 	mux.HandleFunc("GET /api/orgs/{org}/workspaces/{workspace}/rooms/{room}/recordings/{recording}/media", s.recordingMedia)
 	mux.HandleFunc("GET /api/orgs/{org}/recordings", s.listOrgRecordings)

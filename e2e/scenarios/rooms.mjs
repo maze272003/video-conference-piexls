@@ -11,6 +11,18 @@ export async function run(ctx) {
     const admin = await joinAs(browser, "Admin", { cookie: ctx.adminCookie });
     const mem = await joinAs(browser, "Mem" + t);
     check("first member of the office is admin, the next is member", admin.id === ctx.adminId && (await admin.page.evaluate(() => window.__tilework.state.role)) === "admin" && (await mem.page.evaluate(() => window.__tilework.state.role)) === "member");
+    // Back-to-back suite runs reattach this admin inside whatever room the previous scenario
+    // ended in: the room conversation re-joins at reconnect and its full meeting view opens
+    // (and locks movement — Teams semantics). Go "Back to the office" and walk to the spawn
+    // so this scenario starts from a clean slate, like a user who returned to their desk.
+    if (await admin.page.$(".meeting")) {
+      await admin.page.click('.meeting-head button[aria-label="Back to the office"]');
+      await waitFor(() => admin.page.$(".meeting").then((m) => !m), { timeout: 10000, what: "meeting view closed at start" });
+    }
+    if ((await st(admin)).conv !== null) {
+      await walkTo(admin, 9 * 16 + 8, 7 * 16 + 8);
+      await waitFor(async () => (await st(admin)).conv === null, { timeout: 15000, what: "admin out of any leftover conversation" });
+    }
     await Promise.all([admin, mem].map((u) => u.page.evaluate(() => { window.__tilework.media.join0 = window.__tilework.media.join.bind(window.__tilework.media); window.__tilework.media.join = (i) => { window.__lastJoin = i; return window.__tilework.media.join0(i); }; })));
 
     // --- member is stopped at the door of the admins-only room by the SERVER (bypassing client-side prediction)
@@ -118,8 +130,14 @@ export async function run(ctx) {
     check("a browser without screen capture says so when tapped", noCapture.length === 1 && /cannot share a screen/.test(noCapture[0]), JSON.stringify(noCapture));
     await phone.ctx.close();
 
-    // --- leaving the private room revokes SFU access
+    // --- leaving the private room revokes SFU access. Joining the room auto-opens the full
+    // meeting view, which locks movement (session.ts: the meeting view owns input, Teams
+    // semantics) — a real user goes "Back to the office" before walking out.
     const before = await metrics();
+    if (await admin.page.$(".meeting")) {
+      await admin.page.click('.meeting-head button[aria-label="Back to the office"]');
+      await waitFor(() => admin.page.$(".meeting").then((m) => !m), { timeout: 10000, what: "meeting view closed" });
+    }
     await walkTo(admin, 43 * 16 + 8, 10 * 16 + 8);
     await waitFor(async () => (await st(admin)).conv === null, { timeout: 10000, what: "admin leaves room call" });
     await sleep(1500);

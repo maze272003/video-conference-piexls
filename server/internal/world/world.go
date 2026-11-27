@@ -64,6 +64,7 @@ const (
 	evOccupancy
 	evRecStart
 	evRecStop
+	evTranscript
 	evRecSnap
 )
 
@@ -118,14 +119,15 @@ type World struct {
 	mapW, mapH int // fixed for the life of the world (reloads keep the size); safe to read anywhere
 
 	// RoomGrant is the injected room-permission resolver (nil = legacy behavior only).
-	RoomGrant RoomGrantFunc
-	media     Media
-	log       *slog.Logger
-	St        Stats
-	OnLeave   func(officeID int64, userID uint32, x, y float64)
-	OnChat    func(officeID int64, from uint32, text string, tsMillis int64) // persistence hook, must not block
-	hist      []ChatEntry
-	OnAction  func(officeID int64, actor uint32, action, target string) // metadata only, must not block
+	RoomGrant    RoomGrantFunc
+	media        Media
+	log          *slog.Logger
+	St           Stats
+	OnLeave      func(officeID int64, userID uint32, x, y float64)
+	OnChat       func(officeID int64, from uint32, text string, tsMillis int64)                      // persistence hook, must not block
+	OnTranscript func(officeID int64, areaID string, from uint32, name, text string, tsMillis int64) // persistence hook, must not block
+	hist         []ChatEntry
+	OnAction     func(officeID int64, actor uint32, action, target string) // metadata only, must not block
 
 	// social features (world goroutine only)
 	followers map[*Player]struct{}
@@ -274,6 +276,12 @@ func (c *Conn) SetConsent(ctx context.Context, b bool) {
 }
 func (c *Conn) Chat(ctx context.Context, scope string, to uint32, text string) {
 	c.w.post(ctx, ev{kind: evChat, p: c.P, gen: c.Gen, s: scope, id: to, info: UserInfo{Name: text}})
+}
+
+// Transcript relays one final speech-to-text line from the speaker own device to
+// the room group (roadmap §2.2). Room groups only: proximity chatter is not transcribed.
+func (c *Conn) Transcript(ctx context.Context, text string) {
+	c.w.post(ctx, ev{kind: evTranscript, p: c.P, gen: c.Gen, s: text})
 }
 func (c *Conn) Locate(ctx context.Context, id uint32) {
 	c.w.post(ctx, ev{kind: evLocate, p: c.P, gen: c.Gen, id: id})
@@ -537,6 +545,8 @@ func (w *World) handle(e ev, now time.Time) {
 		w.sendSpot(p) // gain or lose the spotlight audience token
 	case evChat:
 		w.doChat(p, e.s, e.id, e.info.Name, now)
+	case evTranscript:
+		w.doTranscript(p, e.s, now)
 	case evLocate:
 		w.doLocate(p, e.id)
 	case evSync:
@@ -882,6 +892,31 @@ func (w *World) doChat(p *Player, scope string, to uint32, text string, now time
 		f := mk("d", `,"to":`+strconv.FormatUint(uint64(to), 10))
 		w.sendShared(p, f)
 		w.sendShared(q, f)
+	}
+}
+
+// doTranscript broadcasts one final speech-to-text line to the speakers room group
+// and hands it to the persistence hook. Room groups only (roadmap §2.2).
+func (w *World) doTranscript(p *Player, text string, now time.Time) {
+	if p.group == nil || !p.group.isRoom {
+		return
+	}
+	text = cleanText(text, 140)
+	if text == "" {
+		return
+	}
+	f := []byte(`{"t":"tr","u":` + strconv.FormatUint(uint64(p.ID), 10) + `,"n":`)
+	nb, _ := json.Marshal(p.Name)
+	f = append(f, nb...)
+	f = append(f, `,"x":`...)
+	xb, _ := json.Marshal(text)
+	f = append(f, xb...)
+	f = append(f, `}`...)
+	for _, q := range p.group.members {
+		w.sendShared(q, f)
+	}
+	if w.OnTranscript != nil {
+		w.OnTranscript(w.OfficeID, w.m.Map.Areas[p.group.area].ID, p.ID, p.Name, text, now.UnixMilli())
 	}
 }
 

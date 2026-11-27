@@ -26,7 +26,10 @@ class Session {
   async start(host: HTMLElement) {
     this.stopped = false;
     const view = new WorldView({
-      sendInput: (seq, dx, dy, run) => this.socket?.send(run ? { t: "in", s: seq, x: dx, y: dy, b: true } : { t: "in", s: seq, x: dx, y: dy }),
+      sendInput: (seq, dx, dy, run) => {
+        if (getState().meetingOpen) return; // the full meeting view locks movement (Teams semantics)
+        this.socket?.send(run ? { t: "in", s: seq, x: dx, y: dy, b: true } : { t: "in", s: seq, x: dx, y: dy });
+      },
       onGoto: (x, y) => this.socket?.send({ t: "go", x, y }),
       onRun: (running) => setState({ running }),
       onArea: (name) => setState({ currentArea: name }),
@@ -138,6 +141,9 @@ class Session {
         if (me && me.s !== "offline" && me.s !== getState().status) setState({ status: me.s as Status });
         break;
       }
+      case "tr":
+        setState({ transcript: [...getState().transcript.slice(-199), { u: m.u, n: m.n, x: m.x, ts: Date.now() }] });
+        break;
       case "c": {
         const msg: ChatMsg = { id: ++this.chatId, sc: m.sc, from: m.f, to: m.to, text: m.x, ts: m.ts };
         const s = getState();
@@ -226,8 +232,14 @@ class Session {
   private onConv(m: Extract<ServerMsg, { t: "conv" }>) {
     const view = this.view!;
     if (m.op === "join") {
+      // the meeting view opens on room entry; closing it keeps it closed for that room
+      const roomKey = m.k === "r" ? "r:" + m.name : "";
+      const suppressed = getState().meetingSuppress === roomKey;
       setState({ conv: { kind: m.k, name: m.name, members: m.m, state: "connecting" },
-        rec: m.rec ? { id: m.rec.id, by: m.rec.by, name: m.rec.n ?? "", since: m.rec.ts ?? Date.now() } : null, recDismissed: null });
+        rec: m.rec ? { id: m.rec.id, by: m.rec.by, name: m.rec.n ?? "", since: m.rec.ts ?? Date.now() } : null, recDismissed: null,
+        meetingOpen: m.k === "r" && !suppressed,
+        meetingSuppress: m.k === "r" && suppressed ? roomKey : null,
+        transcript: [] });
       view.setInConversation(new Set(m.m));
       if (m.tok && m.url) {
         media.join({ url: m.url, token: m.tok, room: m.room }).catch(() => {
@@ -245,7 +257,7 @@ class Session {
       view.setInConversation(new Set(m.m));
     } else if (m.op === "leave") {
       void media.leave();
-      setState({ conv: null, rec: null });
+      setState({ conv: null, rec: null, meetingOpen: false, transcript: [] });
       view.setInConversation(new Set());
     }
   }

@@ -7,6 +7,13 @@ import (
 	"strings"
 )
 
+// OfficeOrg returns the organization id of one office (workspace).
+func (s *Store) OfficeOrg(ctx context.Context, officeID int64) (int64, error) {
+	var orgID int64
+	err := s.DB.QueryRowContext(ctx, `SELECT org_id FROM offices WHERE id=?`, officeID).Scan(&orgID)
+	return orgID, err
+}
+
 // Recording rows are metadata only: never a transcript of what was said.
 type Recording struct {
 	ID        int64

@@ -146,4 +146,11 @@ export interface RecBroadcast {
   /** why a recording ended (off frames only; absent = an explicit stop) */
   reason?: "area" | "end";
 }
-export type ServerMsg = MapUpdate | Hello | WorldDelta | Ack | RosterDelta | ChatIn | ConvJoin | ConvMembers | ConvLeave | Loc | Pong | Emote | ObjectReply | Follow | GoResult | Wave | WaveResult | AreaCounts | Announcement | SelfPosition | LeadRequest | DoorState | Knock | KnockResult | BoardEvent | Spotlight | RecBroadcast;
+export interface TrFrame {
+  t: "tr";
+  u: number;
+  n: string;
+  x: string;
+}
+
+export type ServerMsg = MapUpdate | Hello | WorldDelta | Ack | RosterDelta | ChatIn | ConvJoin | ConvMembers | ConvLeave | Loc | Pong | Emote | ObjectReply | Follow | GoResult | Wave | WaveResult | AreaCounts | Announcement | SelfPosition | LeadRequest | DoorState | Knock | KnockResult | BoardEvent | Spotlight | RecBroadcast | TrFrame

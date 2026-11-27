@@ -193,8 +193,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .scrim { position: fixed; inset: 0; background: #0009; display: grid; place-items: center; padding: 16px; z-index: 70; }
 .modal { width: min(460px, 100%); max-height: 92vh; overflow: auto; background: #1f1b3a; border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: grid; gap: 12px; }
 .modal h2 { margin: 0; } .modal p { margin: 0; }
-.preview { position: relative; aspect-ratio: 16/9; background: #120f24; border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
-.preview video { width: 100%; height: 100%; object-fit: cover; }
+.preview { position: relative; height: 0; padding-bottom: 56.25%; background: #120f24; border-radius: 12px; overflow: hidden; }
+/* Definite aspect box (percentage padding resolves against the dialog's column width):
+   an aspect-ratio box here sizes its grid row from the video's intrinsic size instead,
+   which made the preview overflow its row and cover the checkboxes (unclickable). */
+.preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .preview .ph { position: absolute; color: var(--muted); }
 .meter { height: 6px; background: #120f24; border-radius: 4px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--green); transition: width 0.1s; }
 .check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; }
@@ -378,10 +381,21 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   --nav-muted: #a49fc4;
   --nav-accent: #3cc9b0;
 }
-.office { display: flex; }
-.office-main { flex: 1; min-width: 0; position: relative; }
+/* The office is a two-column grid: sidebar + workspace. The meeting video layer shares
+   office-main's grid cell, so the meeting UI is a SIBLING of the office viewport with the
+   exact same box — video geometry can never depend on the tilemap renderer, and the layer
+   (empty when no conversation) never sizes the office. docs/decisions/0020. */
+.office { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 100%; }
+.office-main { grid-row: 1; grid-column: 2; min-width: 0; position: relative; }
+/* No z-index here: office-main and the layer create no stacking context, so the meeting
+   UI keeps its own ladder (topbar 41 > dock pill 45 > meeting 30 > dock 6) exactly as
+   before. pointer-events: none lets the empty layer sit over the map without blocking it;
+   every direct child re-enables interaction for its own box. */
+.meeting-layer { grid-row: 1; grid-column: 2; position: relative; pointer-events: none; }
+.meeting-layer > * { pointer-events: auto; }
 .office-sidebar {
-  width: 280px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  grid-row: 1; grid-column: 1;
+  width: 280px; display: flex; flex-direction: column; min-height: 0;
   background: var(--nav-bg); color: var(--nav-ink); border-right: 1px solid var(--nav-line);
   font-size: 14px;
 }
@@ -512,3 +526,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .gtile .pin[aria-pressed="true"] { outline: 2px solid var(--teal); opacity: 1; }
 .meeting-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; overflow: auto; align-content: start; }
 .chip.dock-meet { position: absolute; right: 30px; top: 4px; }
+
+/* meeting view header controls + tabs + transcript */
+.dock-head { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.chip.on { outline: 2px solid var(--teal); }
+.meeting-head button.chip { white-space: nowrap; }
+.meeting-tabs { display: flex; gap: 6px; }
+.meeting-foot { display: grid; justify-content: center; }
+.meeting .bar { position: static; }
+.tr-panel { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-height: 0; }
+.tr-tools { display: flex; gap: 8px; align-items: center; }
+.tr-list { list-style: none; margin: 0; padding: 8px; overflow: auto; display: grid; gap: 8px; background: #120f2488; border-radius: 10px; }
+.tr-line { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; background: #1a1630aa; }
+.tr-line.on { outline: 2px solid var(--teal); background: #10312eaa; }
+.tr-line.interim { opacity: .6; }
+.tr-ava { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 8px; background: var(--teal); color: #08110f; display: grid; place-items: center; font-weight: 700; }
+.tr-body { font-size: 14px; overflow-wrap: anywhere; }
