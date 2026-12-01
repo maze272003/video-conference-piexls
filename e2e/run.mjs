@@ -13,6 +13,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXTERNAL = process.env.TILEWORK_EXTERNAL_URL ?? "";
 const PORT = process.env.TILEWORK_TEST_PORT ?? "18080";
 process.env.TILEWORK_APP = process.env.TILEWORK_API = EXTERNAL || `http://127.0.0.1:${PORT}`;
+// The e2e binary gets its own name on Windows: bin/tilework.exe may be running (and locked
+// by the OS) while the suite rebuilds, for example the stack started by scripts/dev.sh.
+const exe = path.join(root, "bin", "tilework" + (process.platform === "win32" ? "-e2e.exe" : ""));
 process.env.TILEWORK_LK_HTTP ??= "http://127.0.0.1:7880";
 
 // media-smoke is not in the default list: it needs TILEWORK_FAKE_SFU=1 (its own server mode,
@@ -27,8 +30,9 @@ const portOpen = (p) => new Promise((res) => { const s = net.connect(p, "127.0.0
 
 if (!process.env.SKIP_BUILD && !EXTERNAL) {
   console.log("# building web + server");
-  execFileSync("pnpm", ["build"], { cwd: path.join(root, "web"), stdio: "inherit" });
-  execFileSync("go", ["build", "-o", "../bin/tilework", "./cmd/tilework"], { cwd: path.join(root, "server"), stdio: "inherit" });
+  // Windows: pnpm is a .cmd shim, which Node cannot execute without a shell.
+  execFileSync("pnpm", ["build"], { cwd: path.join(root, "web"), stdio: "inherit", shell: process.platform === "win32" });
+  execFileSync("go", ["build", "-o", exe, "./cmd/tilework"], { cwd: path.join(root, "server"), stdio: "inherit" });
 }
 
 if (!EXTERNAL && !(await portOpen(7880))) {
@@ -43,12 +47,13 @@ if (!EXTERNAL && !(await portOpen(7880))) {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tilework-e2e-"));
 console.log("# harness dir", dir);
 const ctx = { dir, server: null, async startServer() {
-  const child = spawn(path.join(root, "bin/tilework"), [], {
+  const child = spawn(exe, [], {
     env: { ...process.env, TILEWORK_ENV: "dev", TILEWORK_ADDR: `127.0.0.1:${PORT}`, TILEWORK_DB: path.join(dir, "e2e.db"), TILEWORK_STATIC_DIR: path.join(root, "web/dist"),
       TILEWORK_ALLOWED_ORIGINS: `127.0.0.1:${PORT}`, LIVEKIT_URL: "ws://127.0.0.1:7880", LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret",
       TILEWORK_JOIN_RATE: "5000", TILEWORK_FAKE_SFU: process.env.TILEWORK_FAKE_SFU ?? "0",
-      TILEWORK_PLATFORM_ADMINS: process.env.TILEWORK_PLATFORM_ADMINS ?? "ops@tilework.test", TILEWORK_MEDIA_TOKEN_TTL_SECONDS: process.env.TILEWORK_MEDIA_TOKEN_TTL_SECONDS ?? "20", TILEWORK_MEDIA_RECONCILE_SECONDS: process.env.TILEWORK_MEDIA_RECONCILE_SECONDS ?? "3" },
-    stdio: ["ignore", fs.openSync(path.join(dir, "server.log"), "a"), fs.openSync(path.join(dir, "server.log"), "a")],
+      TILEWORK_PLATFORM_ADMINS: process.env.TILEWORK_PLATFORM_ADMINS ?? "ops@tilework.test", TILEWORK_MEDIA_TOKEN_TTL_SECONDS: process.env.TILEWORK_MEDIA_TOKEN_TTL_SECONDS ?? "20", TILEWORK_MEDIA_RECONCILE_SECONDS: process.env.TILEWORK_MEDIA_RECONCILE_SECONDS ?? "3", TILEWORK_STDIN_STOP: "1" },
+    // stdin must be a pipe: on Windows the graceful stop is "close stdin" (see stopServer)
+    stdio: ["pipe", fs.openSync(path.join(dir, "server.log"), "a"), fs.openSync(path.join(dir, "server.log"), "a")],
   });
   ctx.server = child;
   for (let i = 0; i < 50 && !(await portOpen(Number(PORT))); i++) await sleep(100);
@@ -56,7 +61,12 @@ const ctx = { dir, server: null, async startServer() {
   if (!ctx.server) return;
   const c = ctx.server; ctx.server = null;
   const done = new Promise((r) => c.once("exit", r));
-  c.kill("SIGTERM");
+  // Windows has no deliverable signals: Node's kill("SIGTERM") is a hard terminate there,
+  // so the server's graceful final flush (debounced whiteboards/notes) never ran and a
+  // restart lost the last seconds of board content. The server shuts down gracefully when
+  // its stdin closes (TILEWORK_STDIN_STOP=1) — the same path a Unix SIGTERM takes. Unix
+  // keeps the real signal.
+  if (process.platform === "win32") c.stdin.end(); else c.kill("SIGTERM");
   await done;
 } };
 if (!EXTERNAL) await ctx.startServer();

@@ -105,7 +105,7 @@ type Player struct {
 	Avatar  json.RawMessage
 	Role    string
 	MapEdit bool
-	Status string
+	Status  string
 
 	X, Y     float64
 	Dx, Dy   int8

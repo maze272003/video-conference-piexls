@@ -11,18 +11,18 @@ export async function run(ctx) {
     const admin = await joinAs(browser, "Admin", { cookie: ctx.adminCookie });
     const mem = await joinAs(browser, "Mem" + t);
     check("first member of the office is admin, the next is member", admin.id === ctx.adminId && (await admin.page.evaluate(() => window.__tilework.state.role)) === "admin" && (await mem.page.evaluate(() => window.__tilework.state.role)) === "member");
-    // Back-to-back suite runs reattach this admin inside whatever room the previous scenario
-    // ended in: the room conversation re-joins at reconnect and its full meeting view opens
-    // (and locks movement — Teams semantics). Go "Back to the office" and walk to the spawn
-    // so this scenario starts from a clean slate, like a user who returned to their desk.
-    if (await admin.page.$(".meeting")) {
-      await admin.page.click('.meeting-head button[aria-label="Back to the office"]');
-      await waitFor(() => admin.page.$(".meeting").then((m) => !m), { timeout: 10000, what: "meeting view closed at start" });
-    }
-    if ((await st(admin)).conv !== null) {
-      await walkTo(admin, 9 * 16 + 8, 7 * 16 + 8);
-      await waitFor(async () => (await st(admin)).conv === null, { timeout: 15000, what: "admin out of any leftover conversation" });
-    }
+    // Back-to-back suite runs reattach this shared admin wherever the previous scenario left
+    // it — responsive-mobile ends with it standing at the Horizon whiteboard, inside the
+    // room's area. Walking out is fragile here: consent on surfaces that room conversation,
+    // the meeting view auto-opens and locks movement (Teams semantics), and any race between
+    // the close and the walk leaves intents gated while prediction walks alone. So don't
+    // walk, and don't turn consent on until the admin stands in Boardroom: with consent off
+    // a room conversation cannot form at all (the probe evidence: consent false, conv null,
+    // standing inside Horizon), so consent off ends any leftover conversation immediately and
+    // keeps every walk in this scenario ungated; consent on at the Boardroom tile can then
+    // only ever form the Boardroom conversation — a "Horizon room" result is impossible.
+    await admin.page.evaluate(() => window.__tilework.session.setConsent(false));
+    await waitFor(async () => (await st(admin)).conv === null, { timeout: 20000, what: "leftover conversation ended with consent off" });
     await Promise.all([admin, mem].map((u) => u.page.evaluate(() => { window.__tilework.media.join0 = window.__tilework.media.join.bind(window.__tilework.media); window.__tilework.media.join = (i) => { window.__lastJoin = i; return window.__tilework.media.join0(i); }; })));
 
     // --- member is stopped at the door of the admins-only room by the SERVER (bypassing client-side prediction)
@@ -39,9 +39,10 @@ export async function run(ctx) {
     await sleep(700);
     check("requesting a media token outside any group yields nothing", (await st(mem)).conv === null && (await mem.page.evaluate(() => window.__lastJoin ?? null)) === null);
 
-    // --- admin enters and gets the room media group
-    await admin.page.evaluate(() => window.__tilework.session.setConsent(true));
+    // --- admin enters and gets the room media group; consent on only AFTER the walk, so the
+    // walk itself is never gated and the only conversation that can form is Boardroom's
     await walkTo(admin, 47 * 16 + 8, 12 * 16 + 8);
+    await admin.page.evaluate(() => window.__tilework.session.setConsent(true));
     await waitFor(async () => (await st(admin)).conv?.state === "live", { timeout: 15000, what: "admin live in room" });
     const conv = (await st(admin)).conv;
     check("admin joins the private room call", conv.kind === "r" && conv.name === "Boardroom", JSON.stringify({ k: conv.kind, n: conv.name }));

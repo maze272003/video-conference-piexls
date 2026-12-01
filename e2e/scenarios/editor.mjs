@@ -47,6 +47,21 @@ export async function run(ctx) {
     await waitFor(() => admin.page.$(".editor"), { what: "editor open" });
     await drag(admin, [35, 20], [35, 24]); // default tool: Walls
     check("painting walls updates the local preview immediately", await admin.page.evaluate(() => [20, 21, 22, 23, 24].every((y) => window.__tilework.view.map.walls[y][35] === "#")));
+
+    // ---- editor safety: help hint, undo/redo (one drag = one history step)
+    check("the editor shows a one-line help hint", await admin.page.evaluate(() => /pick a tool/i.test(document.querySelector(".editor-help")?.textContent ?? "")));
+    await admin.page.evaluate(() => [...document.querySelectorAll(".editor button")].find((b) => b.textContent === "Undo")?.click());
+    check("undo reverts the wall drag", await admin.page.evaluate(() => window.__tilework.view.map.walls[22][35] !== "#"));
+    await admin.page.keyboard.down("Control");
+    await admin.page.keyboard.press("KeyZ"); // empty undo stack: must be a no-op
+    await admin.page.keyboard.up("Control");
+    check("undo is a no-op on an empty history", await admin.page.evaluate(() => window.__tilework.view.map.walls[22][35] !== "#"));
+    await admin.page.keyboard.down("Control");
+    await admin.page.keyboard.down("Shift");
+    await admin.page.keyboard.press("KeyZ");
+    await admin.page.keyboard.up("Shift");
+    await admin.page.keyboard.up("Control");
+    check("redo (Ctrl+Shift+Z) restores the wall", await admin.page.evaluate(() => window.__tilework.view.map.walls[22][35] === "#"));
     await admin.page.evaluate(() => [...document.querySelectorAll(".editor button")].find((b) => b.textContent === "Save")?.click());
     await waitFor(() => mem.page.evaluate(() => window.__tilework.view.map.walls[22][35] === "#"), { what: "member receives the new wall" });
     await walkTo(admin, 12 * 16 + 8, 30 * 16 + 8);
@@ -59,6 +74,16 @@ export async function run(ctx) {
 
     await waitFor(() => mem.page.evaluate((n) => window.__tilework.view.map.areas.length === n, areas0 + 1), { what: "member receives the new room" });
     check("saved edits reach other connected users live", true);
+
+    // ---- deleting a room is a two-step action: confirm first, cancel keeps it
+    await chip(admin, "Delete room");
+    const roomTile = await tileToClient(admin, 16, 30); // inside the new "Test room" (14-19 x 28-32)
+    await admin.page.mouse.click(roomTile.x, roomTile.y);
+    const asked = await waitFor(() => admin.page.evaluate(() => /Delete room Test room\?/.test(document.querySelector(".editor")?.textContent ?? "")), { what: "delete-room confirmation" });
+    check("delete-room asks for confirmation before acting", asked && await admin.page.evaluate((n) => window.__tilework.view.map.areas.length === n, areas0 + 1));
+    await admin.page.evaluate(() => [...document.querySelectorAll(".editor button")].find((b) => b.textContent === "Cancel")?.click());
+    check("cancel keeps the room", await admin.page.evaluate((n) => window.__tilework.view.map.areas.length === n, areas0 + 1));
+    await chip(admin, "Walls"); // leave the destructive tool selected
 
     // ---- authority: the member cannot walk through the new wall or into the new admins-only room
     await walkTo(mem, 34 * 16 + 8, 22 * 16 + 8);

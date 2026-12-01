@@ -2,11 +2,17 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])";
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/** Dialog frame variant: "game" is the in-world pixel window (settings, profile, shortcuts),
+ *  "system" is the clean paper window for account surfaces. Visuals live in the stylesheets. */
+export type ModalVariant = "game" | "system";
+
+export function Modal({ title, onClose, children, wide, variant }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; variant?: ModalVariant }) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
+    // contract for the office HUD (status menu, drawers): a dialog just took the layer
+    window.dispatchEvent(new Event("tilework:modal-open"));
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     const k = (e: KeyboardEvent) => {
@@ -27,7 +33,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, []); // typing or changing tools must not reset focus in an already-open dialog
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={"modal" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div className={"modal" + (wide ? " wide" : "") + (variant ? " " + variant : "")} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <h2>{title}</h2>
         {children}
       </div>

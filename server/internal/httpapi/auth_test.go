@@ -46,7 +46,7 @@ func getJSON(t *testing.T, c *http.Client, base, path string) (int, map[string]a
 }
 
 func noAuthLimit(r *rig) { r.srv.authLim = newLimiter(1000, 1000) }
-func noOrgLimit(r *rig) { r.srv.orgLim = newLimiter(1000, 1000) }
+func noOrgLimit(r *rig)  { r.srv.orgLim = newLimiter(1000, 1000) }
 
 func TestRegisterLoginAndSessionLifecycle(t *testing.T) {
 	r := newRig(t, nil)

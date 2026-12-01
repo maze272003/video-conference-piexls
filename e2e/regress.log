@@ -1,0 +1,18 @@
+# server logs: C:\Users\USER\AppData\Local\Temp\tilework-e2e-5lLAu2\server.log
+
+== recording ==
+PASS start without a live meeting is refused with 409 — 409 http://127.0.0.1:18085/api/orgs/rec-org-61558/workspaces/main-office/rooms/aurora {"error":"no live meeting in this room"}
+
+PASS a plain member cannot start a recording (403) — 403
+runner error: Error [TypeError]: Cannot read properties of null (reading 'w')
+    at evaluate (evaluate at walkTo (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/lib.mjs:92:29), <anonymous>:0:40)
+    at #evaluate (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/node_modules/.pnpm/puppeteer-core@25.12.0/node_modules/puppeteer-core/lib/puppeteer/cdp/ExecutionContext.js:402:19)
+    at async ExecutionContext.evaluate (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/node_modules/.pnpm/puppeteer-core@25.12.0/node_modules/puppeteer-core/lib/puppeteer/cdp/ExecutionContext.js:288:16)
+    at async IsolatedWorld.evaluate (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/node_modules/.pnpm/puppeteer-core@25.12.0/node_modules/puppeteer-core/lib/puppeteer/cdp/IsolatedWorld.js:104:16)
+    at async CdpFrame.evaluate (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/node_modules/.pnpm/puppeteer-core@25.12.0/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:364:20)
+    at async CdpPage.evaluate (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/node_modules/.pnpm/puppeteer-core@25.12.0/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:832:20)
+    at async walkTo (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/lib.mjs:92:16)
+    at async Module.run (file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/scenarios/recording.mjs:92:7)
+    at async file:///C:/Users/USER/Documents/data/video-conference-pixel/tilework/e2e/run.mjs:74:20
+
+SOME CHECKS FAILED

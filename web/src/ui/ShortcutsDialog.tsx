@@ -16,19 +16,24 @@ const ROWS: [string[], Key][] = [
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title={t("keys.title")} onClose={onClose}>
-      <table className="keys">
-        <caption className="sr-only">{t("keys.title")}</caption>
-        <tbody>
-          {ROWS.map(([ks, label]) => (
-            <tr key={label}>
-              <th scope="row">{ks.length ? ks.map((k, i) => <span key={k}>{i > 0 && " / "}<kbd>{k}</kbd></span>) : t("keys.dblclick")}</th>
-              <td>{t(label)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="modal-actions"><button className="primary" onClick={onClose}>{t("settings.close")}</button></div>
+    <Modal title={t("keys.title")} onClose={onClose} variant="game">
+      <button type="button" className="modal-x" aria-label={t("win.close")} onClick={onClose}>✕</button>
+      <div className="modal-body">
+        <table className="keys">
+          <caption className="sr-only">{t("keys.title")}</caption>
+          <tbody>
+            {ROWS.map(([ks, label]) => (
+              <tr key={label}>
+                <th scope="row">{ks.length ? ks.map((k, i) => <span key={k}>{i > 0 && " / "}<kbd>{k}</kbd></span>) : t("keys.dblclick")}</th>
+                <td>{t(label)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="modal-foot">
+        <div className="modal-actions"><button className="primary" onClick={onClose}>{t("settings.close")}</button></div>
+      </div>
     </Modal>
   );
 }

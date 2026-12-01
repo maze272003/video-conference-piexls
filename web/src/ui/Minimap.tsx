@@ -3,7 +3,12 @@ import { session } from "../session";
 import { getState, saveSettings, useStore } from "../store";
 import { t } from "../i18n";
 
-const W = 200; // css px
+// css px. Phones cap the map (122 + the 3px frame on each side = 128px, inside the 130px
+// budget of ui-refresh #7); wider viewports keep the comfortable 200px overview. Measured on
+// resize by the draw loop, not React state, so no re-render churn while rotating a phone.
+const WIDE = 200;
+const PHONE = 122;
+const miniWidth = () => (window.innerWidth <= 480 ? PHONE : WIDE);
 
 /**
  * Overview of the whole office, redrawn 4 times a second from the world view (never per frame, never
@@ -34,11 +39,14 @@ export function Minimap() {
       if (document.hidden) return;
       const c = ref.current, view = session.view, map = view?.currentMap(), img = view?.mapImage();
       if (!c || !view || !map || !img) return;
-      const s = W / (map.w * 16);
+      const w = miniWidth();
+      const s = w / (map.w * 16);
       const h = Math.round(map.h * 16 * s);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(h * dpr); c.style.height = h + "px"; }
-      if (thumbOf !== img || !thumb) {
+      if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + "px"; c.style.height = h + "px"; }
+      if (thumbOf !== img || !thumb || thumb.width !== c.width || thumb.height !== c.height) {
+        // also rebuilt when the canvas is resized (phone <-> desktop width), so the blit
+        // never paints a stale-size thumbnail into the new box
         thumb = document.createElement("canvas");
         thumb.width = c.width;
         thumb.height = c.height;
@@ -82,13 +90,15 @@ export function Minimap() {
     const map = session.view?.currentMap();
     if (!map) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const s = W / (map.w * 16);
+    // scale from the live rect: the canvas may be mid-resize between the viewport change
+    // and the next draw tick, and the click must land where the map actually is
+    const s = r.width / (map.w * 16);
     session.view?.goTo(Math.floor((e.clientX - r.left) / s / 16), Math.floor((e.clientY - r.top) / s / 16));
   };
   return (
     <section className="minimap" aria-label={t("minimap.title")}>
       <button className="map-toggle" aria-expanded={enabled} aria-controls="minimap" aria-label={enabled ? t("map.hide") : t("map.show")} title={enabled ? t("map.hide") : t("map.show")} onClick={() => saveSettings({ minimap: !getState().settings.minimap })}>{enabled ? "🗺" : "🚫"}</button>
-      <canvas id="minimap" ref={ref} className={enabled ? "" : "hidden"} style={{ width: W }} onClick={click} role="img" aria-label={t("minimap.hint")} title={t("minimap.hint")} />
+      <canvas id="minimap" ref={ref} className={enabled ? "" : "hidden"} style={{ width: miniWidth() }} onClick={click} role="img" aria-label={t("minimap.hint")} title={t("minimap.hint")} />
     </section>
   );
 }

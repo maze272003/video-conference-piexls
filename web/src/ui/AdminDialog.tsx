@@ -84,14 +84,14 @@ function Members() {
   if (!rows) return <p className="muted" role="status">{t("admin.loading")}</p>;
   if (err) return <p className="error" role="alert">{err}</p>;
   return (
-    <table className="admin-table">
+    <table className="admin-table admin-members">
       <caption className="sr-only">{t("admin.tab.members")}</caption>
       <thead><tr><th scope="col">{t("admin.name")}</th><th scope="col">{t("admin.role")}</th><th scope="col">{t("admin.joined")}</th><th scope="col"><span className="sr-only">{t("admin.actions")}</span></th></tr></thead>
       <tbody>
         {rows.map((m) => (
           <tr key={m.id}>
-            <td>{m.name}{m.id === you && <em> ({t("hud.you")})</em>}</td>
-            <td>
+            <td data-label={t("admin.name")}>{m.name}{m.id === you && <em> ({t("hud.you")})</em>}</td>
+            <td data-label={t("admin.role")}>
               {m.role === "owner" ? <span className="pill">{t("on.ownerRole")}</span> : m.role === "guest" ? <span className="muted">{t("on.guestRole")}</span> : (
                 <select value={m.role} aria-label={t("admin.roleOf", { name: m.name })} onChange={(e) => void setRole(m, e.target.value)}>
                   <option value="member">{t("admin.role.member")}</option>
@@ -105,8 +105,8 @@ function Members() {
                 </label>
               )}
             </td>
-            <td>{when(m.joinedAt)}</td>
-            <td>
+            <td data-label={t("admin.joined")}>{when(m.joinedAt)}</td>
+            <td data-label={t("admin.actions")}>
               {m.id !== you && (confirm === m.id ? (
                 <span className="inline">
                   <button className="btn danger" onClick={() => void remove(m)}>{t("admin.confirmRemove")}</button>
@@ -180,11 +180,11 @@ function Invites() {
           <tbody>
             {rows.map((i) => (
               <tr key={i.id}>
-                <td>{t(("admin.role." + i.role) as Key)}</td>
-                <td>{i.uses}/{i.maxUses}</td>
-                <td>{i.expiresAt ? when(i.expiresAt) : "—"}</td>
-                <td>{t(("admin.invite." + i.status) as Key)}</td>
-                <td>{i.status === "active" && <button className="btn" aria-label={t("admin.revokeOf", { date: when(i.createdAt ?? 0) })} onClick={() => void revoke(i)}>{t("admin.revoke")}</button>}</td>
+                <td data-label={t("admin.role")}>{t(("admin.role." + i.role) as Key)}</td>
+                <td data-label={t("admin.uses")}>{i.uses}/{i.maxUses}</td>
+                <td data-label={t("admin.expires")}>{i.expiresAt ? when(i.expiresAt) : "—"}</td>
+                <td data-label={t("admin.status")}>{t(("admin.invite." + i.status) as Key)}</td>
+                <td data-label={t("admin.actions")}>{i.status === "active" && <button className="btn" aria-label={t("admin.revokeOf", { date: when(i.createdAt ?? 0) })} onClick={() => void revoke(i)}>{t("admin.revoke")}</button>}</td>
               </tr>
             ))}
           </tbody>

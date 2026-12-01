@@ -27,26 +27,44 @@ export function SidePanel() {
           {unread > 0 && tab !== "chat" && <b className="badge">{unread > 9 ? "9+" : unread}</b>}
         </button>
       </nav>
-      {tab === "people" && <People onDm={(peer) => { setScope({ sc: "d", peer }); setTab("chat"); }} />}
-      {tab === "chat" && <Chat scope={scope} setScope={setScope} />}
+      {tab === "people" && <People onClose={() => setTab("")} onDm={(peer) => { setScope({ sc: "d", peer }); setTab("chat"); }} />}
+      {tab === "chat" && <Chat scope={scope} setScope={setScope} onClose={() => setTab("")} />}
     </aside>
   );
 }
 
-function People({ onDm }: { onDm: (id: number) => void }) {
+function People({ onClose, onDm }: { onClose: () => void; onDm: (id: number) => void }) {
   const roster = useStore((s) => s.roster);
   const me = useStore((s) => s.meId);
   const [q, setQ] = useState("");
+  // which person's overflow menu is open. The six former ~24px row buttons were too
+  // cramped (and clipped on narrow screens), so two stay inline and the rest fold into
+  // this menu; Escape, an outside pointerdown or any action closes it again.
+  const [menu, setMenu] = useState<number | null>(null);
+  useEffect(() => {
+    if (menu === null) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
+    const down = (e: PointerEvent) => { if (!(e.target as HTMLElement | null)?.closest?.(".acts")) setMenu(null); };
+    window.addEventListener("keydown", key);
+    window.addEventListener("pointerdown", down);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("pointerdown", down); };
+  }, [menu]);
   const list = useMemo(() => {
     const rank: Record<string, number> = { available: 0, busy: 1, away: 2, invisible: 3, offline: 4 };
     return [...roster.values()]
       .filter((p) => p.n.toLowerCase().includes(q.toLowerCase()))
       .sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : 0) || rank[a.s] - rank[b.s] || a.n.localeCompare(b.n));
   }, [roster, q, me]);
+  const online = [...roster.values()].filter((p) => p.s !== "offline").length;
   return (
     <section className="panel" aria-label={t("roster.title")}>
-      <h2>{t("roster.title")} <small>{[...roster.values()].filter((p) => p.s !== "offline").length}</small></h2>
-      <input className="search" placeholder="🔍" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("roster.title")} />
+      <header className="panel-head">
+        <div className="panel-titles">
+          <h2>{t("roster.title")} <small>{online}</small></h2>
+        </div>
+        <button className="close-x" onClick={onClose} aria-label={t("people.close")} title={t("people.close")}>✕</button>
+      </header>
+      <input className="search" placeholder={t("people.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("people.search")} />
       <ul className="people" tabIndex={0} aria-label={t("roster.title")}>
         {list.map((p) => (
           <li key={p.id}>
@@ -58,12 +76,25 @@ function People({ onDm }: { onDm: (id: number) => void }) {
             </div>
             {p.id !== me && p.s !== "offline" && (
               <div className="acts">
-                <button title={t("follow.action")} aria-label={`${t("follow.action")} ${p.n}`} onClick={() => session.follow(p.id)}>↗</button>
-                <button title={t("go.action")} aria-label={`${t("go.action")} ${p.n}`} onClick={() => session.goToPerson(p.id)}>🏃</button>
-                <button title={t("wave.action")} aria-label={`${t("wave.action")} ${p.n}`} onClick={() => session.wave(p.id)}>👋</button>
-                <button title={t("follow.lead")} aria-label={`${t("follow.lead")} ${p.n}`} onClick={() => session.lead(p.id)}>→</button>
-                <button title={t("roster.locate")} aria-label={t("roster.locate")} onClick={() => session.locate(p.id)}><PinIcon /></button>
-                <button title={t("roster.dm")} aria-label={t("roster.dm")} onClick={() => onDm(p.id)}><ChatIcon /></button>
+                <button title={t("roster.locate")} aria-label={`${t("roster.locate")} ${p.n}`} onClick={() => session.locate(p.id)}><PinIcon /></button>
+                <button title={t("roster.dm")} aria-label={`${t("roster.dm")} ${p.n}`} onClick={() => onDm(p.id)}><ChatIcon /></button>
+                <button className="more" aria-expanded={menu === p.id} aria-haspopup="menu" aria-controls={"row-menu-" + p.id} aria-label={t("people.more", { name: p.n })} title={t("people.more", { name: p.n })}
+                  onClick={() => setMenu(menu === p.id ? null : p.id)}>…</button>
+                {/* the menu items stay in the DOM and are toggled with a class (display:none
+                    removes them from the a11y tree and the tab order until opened, so the
+                    closed menu is inert for keyboard and screen-reader users) — the browser
+                    suite drives these actions by accessible name through .people button */}
+                <ul className={"menu row-menu" + (menu === p.id ? " open" : "")} id={"row-menu-" + p.id} role="menu" aria-label={t("people.more", { name: p.n })}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape") return;
+                    setMenu(null);
+                    (e.currentTarget.parentElement?.querySelector("button.more") as HTMLElement | null)?.focus();
+                  }}>
+                  <li><button role="menuitem" onClick={() => { setMenu(null); session.follow(p.id); }} aria-label={`${t("follow.action")} ${p.n}`}>{t("follow.action")}</button></li>
+                  <li><button role="menuitem" onClick={() => { setMenu(null); session.goToPerson(p.id); }} aria-label={`${t("go.action")} ${p.n}`}>{t("go.action")}</button></li>
+                  <li><button role="menuitem" onClick={() => { setMenu(null); session.wave(p.id); }} aria-label={`${t("wave.action")} ${p.n}`}>{t("wave.action")}</button></li>
+                  <li><button role="menuitem" onClick={() => { setMenu(null); session.lead(p.id); }} aria-label={`${t("follow.lead")} ${p.n}`}>{t("follow.lead")}</button></li>
+                </ul>
               </div>
             )}
           </li>
@@ -73,7 +104,7 @@ function People({ onDm }: { onDm: (id: number) => void }) {
   );
 }
 
-function Chat({ scope, setScope }: { scope: Scope; setScope: (s: Scope) => void }) {
+function Chat({ scope, setScope, onClose }: { scope: Scope; setScope: (s: Scope) => void; onClose: () => void }) {
   const chat = useStore((s) => s.chat);
   const roster = useStore((s) => s.roster);
   const me = useStore((s) => s.meId);
@@ -99,8 +130,19 @@ function Chat({ scope, setScope }: { scope: Scope; setScope: (s: Scope) => void 
     setText("");
   };
   const dmPeers = [...new Set(getState().chat.filter((m) => m.sc === "d").map((m) => (m.from === me ? m.to! : m.from)))];
+  // the panel already filters by scope; say which one is active so "Office" is never a mystery tab
+  const scopeLine = scope.sc === "d"
+    ? t("chat.scope.dm", { name: name(scope.peer) })
+    : t("chat.scope", { scope: (scope.sc === "o" ? t("chat.office") : t("chat.conversation")).toLowerCase() });
   return (
     <section className="panel chat" aria-label={t("chat.title")}>
+      <header className="panel-head">
+        <div className="panel-titles">
+          <h2>{t("chat.title")}</h2>
+          <p className="scope-line">{scopeLine}</p>
+        </div>
+        <button className="close-x" onClick={onClose} aria-label={t("chat.close")} title={t("chat.close")}>✕</button>
+      </header>
       <div className="chips">
         <button className={"chip" + (scope.sc === "o" ? " on" : "")} onClick={() => setScope({ sc: "o" })}>{t("chat.office")}</button>
         <button className={"chip" + (scope.sc === "g" ? " on" : "")} onClick={() => setScope({ sc: "g" })}>{t("chat.conversation")}</button>
@@ -111,6 +153,8 @@ function Chat({ scope, setScope }: { scope: Scope; setScope: (s: Scope) => void 
       </div>
       <div className="msgs" role="log" tabIndex={0} aria-label={t("chat.title")} aria-live="polite">
         {scope.sc === "g" && !conv && <p className="muted">{t("chat.noConv")}</p>}
+        {/* the no-conversation hint is more specific — skip the generic empty line under it */}
+        {msgs.length === 0 && !(scope.sc === "g" && !conv) && <p className="chat-empty">{t("chat.empty")}</p>}
         {msgs.map((m) => (
           <div key={m.id} className={"msg" + (m.from === me ? " mine" : "")}>
             <b>{m.from === me ? t("media.you") : roster.get(m.from)?.n ?? m.n ?? "?"}</b>

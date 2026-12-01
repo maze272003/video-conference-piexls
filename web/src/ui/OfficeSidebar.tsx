@@ -69,7 +69,7 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
   const map = session.view?.currentMap();
   const liveRooms = (map?.areas ?? []).map((a: Area, index: number) => ({ a, index })).filter(({ a }) => a.kind === "room");
   return (
-    <Section id="current" title={office ? `${t("nav.currentOffice")} — ${office}` : t("nav.currentOffice")} icon={<DoorIcon />}>
+    <Section id="current" title={office || t("nav.currentOffice")} icon={<DoorIcon />}>
       <ul className="sb-list">
         {liveRooms.map(({ a, index }) => {
           const locked = lockedIds.includes(index);
@@ -93,7 +93,7 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
                 <span className="sb-label">
                   <span className="mb-name">{a.name}</span>
                   <span className="mb-meta">
-                    {count > 0 ? t("room.occupancy", { n: count }) : ""}
+                    {count > 0 ? t("room.occupancy", { n: count }) : t("sidebar.empty")}
                     {locked ? " · 🔒" : ""}
                   </span>
                 </span>
@@ -152,7 +152,7 @@ function WorkspaceBlock(props: { orgSlug: string; ws: WorkspaceSummary; isCurren
                   <span className="sb-label">
                     <span className="mb-name">{r.name}</span>
                     <span className="mb-meta">
-                      {typeof r.occupancy === "number" && r.occupancy > 0 && t("room.occupancy", { n: r.occupancy })}
+                      {typeof r.occupancy === "number" ? (r.occupancy > 0 ? t("room.occupancy", { n: r.occupancy }) : t("sidebar.empty")) : ""}
                       {r.myPerms && !r.myPerms.view && <span role="img" aria-label={t("room.locked")}>🔒</span>}
                       {r.myPerms?.moderate ? ` · ${t("room.moderatorBadge")}` : ""}
                     </span>

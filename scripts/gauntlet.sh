@@ -13,12 +13,15 @@ fails=0
 log_dir=$(mktemp -d "${TMPDIR:-/tmp}/tilework-gauntlet.XXXXXX")
 mkdir -p .gauntlet
 record=.gauntlet/last-gates.log
+# Git Bash ships sha1sum but not shasum; pick whichever exists so the tree fingerprint
+# (the audit trail critics compare against their checkout) works on every host.
+sha_cmd=$(command -v shasum >/dev/null 2>&1 && echo shasum || echo sha1sum)
 fingerprint() {
   (git rev-parse HEAD; git diff HEAD; git ls-files --others --exclude-standard -z |
     while IFS= read -r -d '' file; do
       printf '%s\0' "$file"
-      if [ -f "$file" ]; then shasum <"$file"; fi
-    done) | shasum | cut -c1-12
+      if [ -f "$file" ]; then "$sha_cmd" <"$file"; fi
+    done) | "$sha_cmd" | cut -c1-12
 }
 tree=$(fingerprint)
 { echo "gates for: commit $(git rev-parse --short HEAD), tree $tree, started $(date -u +%FT%TZ), scenarios: ${*:-all}"; } >"$record"
@@ -62,8 +65,6 @@ if [ "$fails" -gt 0 ]; then
   echo "GATES RED: $fails failed" | tee -a "$record"
 elif [ -n "${GAUNTLET_SKIP_E2E:-}" ]; then
   echo 'STATIC GATES GREEN; browser verification SKIPPED' | tee -a "$record"
-
-echo 'STATIC GATES GREEN; browser verification SKIPPED' | tee -a "$record"
 else
   echo 'GATES GREEN' | tee -a "$record"
 fi

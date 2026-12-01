@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { session } from "../session";
 import { useStore } from "../store";
 import { t, type Key } from "../i18n";
@@ -12,6 +12,32 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
   const myNote = useStore((s) => s.roster.get(s.meId)?.m ?? "");
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    // dismissal (ui-refresh #5): a pointerdown outside this menu (the trigger stays inside,
+    // so its own click still toggles), Escape wherever focus is — including the trigger —
+    // and any dialog taking the layer (Modal dispatches tilework:modal-open)
+    const down = (e: PointerEvent) => {
+      if (root.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus(); // focus returns to the trigger, wherever it was inside the menu
+    };
+    const modalOpen = () => setOpen(false);
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    window.addEventListener("tilework:modal-open", modalOpen);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("tilework:modal-open", modalOpen);
+    };
+  }, [open]);
   if (drawer) {
     // the drawer's always-open status picker: stacked rows + the note form
     return (
@@ -37,13 +63,13 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
     );
   }
   return (
-    <div className="status-menu">
-      <button className="btn" aria-expanded={open} aria-controls="status-menu" onClick={() => { setNote(myNote); setOpen(!open); }} title={myNote || undefined}>
+    <div className="status-menu" ref={root}>
+      <button ref={trigger} className="btn" aria-expanded={open} aria-controls="status-menu" onClick={() => { setNote(myNote); setOpen(!open); }} title={myNote || undefined}>
         <i className="dot" style={{ background: statusColor[status] }} />
         {t(("status." + status) as Key)}
       </button>
       {open && (
-        <ul className="menu" id="status-menu" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+        <ul className="menu" id="status-menu">
           {OPTIONS.map((o) => (
             <li key={o}>
               <button aria-pressed={o === status} onClick={() => { session.setStatus(o); setOpen(false); }}>

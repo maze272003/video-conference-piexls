@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { media, spotlightMedia, activeMedia, canShareScreen, type MediaManager, type Tile } from "../media/MediaManager";
 import { session } from "../session";
-import { savePrefs, setState, useStore } from "../store";
+import { savePrefs, setState, toast, useStore } from "../store";
 import { t } from "../i18n";
-import { MicOffIcon, UsersIcon } from "./Icons";
-import { MediaBar } from "./MediaBar";
+import { CamIcon, CamOffIcon, ChatIcon, LeaveIcon, MicIcon, MicOffIcon, ScreenIcon, UsersIcon } from "./Icons";
+import { AvatarCanvas } from "./AvatarEditor";
 import { RoomRecordingsDialog } from "./Recording";
 
 function Video({ el, mirror }: { el: HTMLVideoElement | null; mirror?: boolean }) {
@@ -54,17 +54,29 @@ function useDrag(parentRef: React.RefObject<HTMLElement | null>, id: string, pos
   };
 }
 
-export function TileView({ tile, big, mgr = media, drag }: { tile: Tile; big?: boolean; mgr?: MediaManager; drag?: React.HTMLAttributes<HTMLElement> }) {
+export function TileView({ tile, big, mgr = media, drag, avatarSize = 3 }: { tile: Tile; big?: boolean; mgr?: MediaManager; drag?: React.HTMLAttributes<HTMLElement>; avatarSize?: number }) {
   const roster = useStore((s) => s.roster);
+  const myAvatar = useStore((s) => s.myAvatar);
+  // the control bar and the participants list read the store's mic (it mirrors LiveKit's
+  // isMicrophoneEnabled); the local tile's flag must use the same source or it disagrees
+  // with the bar while the publication's isMuted catches up
+  const storeMic = useStore((s) => s.mic);
   const p = roster.get(Number(tile.identity));
   const name = p?.n ?? tile.name;
+  const av = tile.local ? myAvatar : p?.av;
+  const micLive = tile.local ? storeMic : tile.mic;
   const nextVol = tile.vol >= 1 ? 0.5 : tile.vol > 0 ? 0 : 1;
   return (
     <div className={"tile" + (tile.speaking ? " speaking" : "") + (big ? " big" : "")}>
-      {big ? <Video el={tile.screen} /> : tile.cam ? <Video el={tile.video} mirror={tile.local} /> : <div className="avatar-fallback">{(p?.n ?? tile.name).slice(0, 1).toUpperCase()}</div>}
+      {big ? <Video el={tile.screen} /> : tile.cam ? <Video el={tile.video} mirror={tile.local} /> : (
+        <div className="avatar-fallback">
+          {av ? <AvatarCanvas av={av} dir={0} size={avatarSize} /> : name.slice(0, 1).toUpperCase()}
+          <span className="cam-note">{t("meeting.cameraOff")}</span>
+        </div>
+      )}
       <span className={"tag" + (drag ? " grab" : "")} onPointerDown={drag?.onPointerDown} onPointerMove={drag?.onPointerMove} onPointerUp={drag?.onPointerUp} onPointerCancel={drag?.onPointerCancel} onLostPointerCapture={drag?.onLostPointerCapture} title={drag ? t("media.dragTile") : undefined}>
         {tile.local ? t("media.you") : p?.n ?? tile.name}
-        {!tile.mic && !big && <MicOffIcon />}
+        {!micLive && !big && <MicOffIcon />}
       </span>
       {!tile.local && !big && (
         <button className="vol" onClick={() => mgr.setVolume(tile.identity, nextVol)} aria-label={t("media.volumeOf", { name, level: Math.round(tile.vol * 100) })} title={t("media.volumeOf", { name, level: Math.round(tile.vol * 100) })}>
@@ -120,10 +132,12 @@ function ShareView({ tile, children }: { tile: Tile; children?: React.ReactNode 
   );
 }
 
-/** The Teams-style full meeting view: big active speaker (or your pinned pick), a
- * slideable rail of everyone in the call, or a grid — plus call controls, the room
- * recording controls and the live speech-to-text tab (roadmap §2.2/§2.3). Client-only:
- * tiles come from the same conversation the dock renders. */
+/** The Teams-style meeting workspace (docs/decisions/0021, roadmap §2.3): a header
+ * (live badge, conversation name, call-state pill, layout switcher, back-to-office),
+ * a body (stage variants + a participant panel) and a control bar whose buttons perform
+ * the real LiveKit operations — mic, camera and screen track toggles, panel switches and
+ * an explicit leave (consent withdrawn, server closes the group). Client-only: tiles come
+ * from the same conversation the dock renders. */
 type Layout = "speaker" | "grid" | "focus";
 const layoutKey = "meeting-layout";
 
@@ -136,14 +150,17 @@ interface RecDialog {
   canAdmin: boolean;
 }
 
-function MeetingGallery({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind: string; name: string; state: string }; onClose: () => void }) {
+function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind: string; name: string; state: string }; onClose: () => void }) {
   const mic = useStore((s) => s.mic);
   const cam = useStore((s) => s.cam);
   const sharing = useStore((s) => s.sharing);
+  const roster = useStore((s) => s.roster);
   const live = conv.state === "live";
   const err = useStore((s) => s.deviceError);
   const transcript = useStore((s) => s.transcript);
-  const [tab, setTab] = useState<"call" | "transcript">("call");
+  // which second surface the body shows next to the stage: the participant panel (default),
+  // the live transcript, or neither. The control bar toggles both.
+  const [panel, setPanel] = useState<"people" | "transcript" | "none">("people");
   const [layout, setLayout] = useState<Layout>(() => {
     const v = localStorage.getItem(layoutKey);
     return v === "grid" || v === "focus" ? v : "speaker";
@@ -154,6 +171,9 @@ function MeetingGallery({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind:
   const [backfill, setBackfill] = useState<{ u: number; n: string; x: string; ts: number }[] | null>(null);
   const [recDialog, setRecDialog] = useState<RecDialog | null>(null);
   const [recErr, setRecErr] = useState("");
+  // the ‹ › pager only makes sense when the rail actually overflows its box; with a single
+  // page (or an empty solo stage) the buttons floated with nothing to page
+  const [railPages, setRailPages] = useState(false);
   const railRef = useRef<HTMLDivElement>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
   const supported = typeof window !== "undefined" && !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
@@ -171,7 +191,7 @@ function MeetingGallery({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind:
 
   const backfillKey = conv.kind === "r" ? conv.name : "";
   useEffect(() => {
-    if (tab !== "transcript" || !backfillKey) return;
+    if (panel !== "transcript" || !backfillKey) return;
     const me = fetch("/api/me").then((r) => r.json());
     void me.then(async (meJ: { activeOrg?: { slug?: string } }) => {
       const org = meJ.activeOrg?.slug;
@@ -187,7 +207,7 @@ function MeetingGallery({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind:
       const lines = await fetch("/api/orgs/" + org + "/workspaces/" + wsSlug + "/rooms/" + room.id + "/transcripts").then((r) => r.json());
       if (Array.isArray(lines?.lines)) setBackfill(lines.lines as { u: number; n: string; x: string; ts: number }[]);
     }).catch(() => {});
-  }, [tab, backfillKey]);
+  }, [panel, backfillKey]);
 
   const toggleMic = () => {
     savePrefs({ micOn: !mic });
@@ -197,10 +217,19 @@ function MeetingGallery({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind:
     savePrefs({ camOn: !cam });
     if (live) void activeMedia().setCam(!cam);
   };
+  // The share button must perform the real capture (MediaManager.setShare), not just flip
+  // a UI flag: the store's `sharing` mirrors what LiveKit reports, it never drives it.
   const toggleShare = () => {
     if (!canShareScreen()) setState({ deviceError: t("share.unsupported") });
     else if (!live) setState({ deviceError: t("share.needCall") });
-    else setState({ sharing: true });
+    else { setState({ shareEnded: false }); void activeMedia().setShare(!sharing); }
+  };
+  // Leave ends the call for real: consent off tells the server to drop us from the group
+  // (which stops every local track via the conv-leave path) and the workspace closes.
+  const leave = () => {
+    session.setConsent(false);
+    toast(t("meeting.left"));
+    onClose();
   };
 
   const toggleSTT = () => {
@@ -251,94 +280,163 @@ function MeetingGallery({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kind:
   };
 
   const active = tiles.find((x) => x.speaking);
-  const big = (layout === "focus" && pinned !== null ? tiles.find((x) => Number(x.identity) === pinned) : undefined) ?? (layout === "speaker" ? active : undefined) ?? tiles[0];
-  const rail = tiles.filter((x) => x !== big);
+  const pinnedTile = layout === "focus" && pinned !== null ? tiles.find((x) => Number(x.identity) === pinned) : undefined;
+  const sharer = tiles.find((x) => x.screen);
+  // a solo meeting (only the local participant, nobody presenting) gets a waiting state
+  // instead of one huge camera-off initial on an empty stage
+  const solo = tiles.length === 1 && tiles[0].local && !sharer;
+  // A live screen share promotes itself to the stage (speaker layout) unless the user has
+  // explicitly pinned someone: the share is the meeting's primary content (docs/decisions/
+  // 0021, state C). When it ends the previous layout resumes by itself.
+  const big = pinnedTile ?? (sharer && pinned === null ? sharer : undefined) ?? (layout === "speaker" ? active : undefined) ?? tiles[0];
+  const sharingStage = !!sharer && pinned === null && !pinnedTile;
+  // While the share is on stage, the rail keeps every participant — the sharer's tile
+  // renders their camera there, so the presenter never loses sight of their own camera.
+  const rail = sharingStage ? tiles : tiles.filter((x) => x !== big);
+  const gridMode = layout === "grid" && !sharingStage;
+  // What the screen actually shows right now: a live share promotes itself to the speaker
+  // stage, so the switcher's pressed state must describe the rendering, not a stored wish.
+  const renderedLayout: Layout = gridMode ? "grid" : pinnedTile ? "focus" : "speaker";
   const page = (dir: number) => railRef.current?.scrollBy({ left: dir * railRef.current.clientWidth, behavior: "smooth" });
   const label = conv.name;
   const pin = (id: number) => setPinned((p) => (p === id ? null : id));
   const liveLines = transcript.filter((l) => !backfill || !backfill.some((b) => b.ts === l.ts));
   const lines = [...(backfill ?? []), ...liveLines];
+  const stateKey = live ? "meeting.live"
+    : conv.state === "connecting" ? "meeting.state.connecting"
+    : conv.state === "reconnecting" ? "meeting.state.reconnecting"
+    : "meeting.state.failed";
+  const showPeople = panel === "people";
+  const showTranscript = panel === "transcript";
+  const shareTitle = !canShareScreen() ? t("share.unsupported") : !live ? t("share.needCall") : sharing ? t("media.stopShare") : t("media.share");
+
+  // rail overflow is measured, not guessed: the pager renders only when scrollWidth exceeds
+  // the visible width (a ResizeObserver catches container resizes, the deps remounts)
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el) { setRailPages(false); return; }
+    const check = () => setRailPages(el.scrollWidth - el.clientWidth > 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showTranscript, gridMode, rail.length]);
 
   return (
-    <div className="meeting" role="dialog" aria-modal="true" aria-label={t("media.meeting")}>
+    // "room" scopes the header-pill suppression and the solo hint: a room conversation
+    // repeats the room name in the office header, a proximity conversation does not
+    <section className={"meeting" + (conv.kind === "r" ? " room" : "")} role="region" aria-label={t("media.meeting")}>
       <header className="meeting-head">
         <span className="meeting-live" role="status"><span className="rec-dot" aria-hidden="true" /> {label}</span>
-        <button className={"chip" + (mic ? " on" : "")} aria-pressed={mic} onClick={toggleMic} aria-label={t("media.mute")} title={mic ? t("media.mute") : t("media.unmute")}>{mic ? "🎙" : "🔇"}</button>
-        <button className={"chip" + (cam ? " on" : "")} aria-pressed={cam} onClick={toggleCam} aria-label={t("media.camOff")} title={cam ? t("media.camOff") : t("media.camOn")}>🎥</button>
-        <button className={"chip" + (sharing ? " on" : "")} aria-pressed={sharing} onClick={toggleShare} aria-label={t("share.expand")} title={t("share.expand")}>🖥</button>
+        <span className={"pill meeting-state" + (live ? " ok" : conv.state === "failed" ? " bad" : "")} role="status">{t(stateKey)}</span>
         <button className="chip" onClick={() => void openRecordings()} aria-label={t("rec.open", { room: label })} title={t("rec.open", { room: label })}>⏺</button>
-        <div className="meeting-tabs" role="group" aria-label={t("media.meeting")}>
-          <button className={"chip" + (tab === "call" ? " on" : "")} aria-pressed={tab === "call"} onClick={() => setTab("call")}>{t("meeting.tab.call")}</button>
-          <button className={"chip" + (tab === "transcript" ? " on" : "")} aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")}>{t("meeting.tab.transcript")}</button>
-        </div>
         <div className="meeting-layouts" role="group" aria-label={t("media.layout")}>
           {(["media.layout.speaker", "media.layout.grid", "media.layout.focus"] as const).map((key) => (
-            <button key={key} className={"chip" + (layout === key.slice(14) ? " on" : "")} aria-pressed={layout === key.slice(14)} onClick={() => setLayout(key.slice(14) as Layout)} aria-label={t(key)} title={t(key)}>{t(key)}</button>
+            <button key={key} className={"chip" + (renderedLayout === key.slice(13) ? " on" : "")} aria-pressed={renderedLayout === key.slice(13)} onClick={() => setLayout(key.slice(13) as Layout)} aria-label={t(key)} title={t(key)}>{t(key)}</button>
           ))}
         </div>
-        <button className="chip" onClick={onClose} aria-label={t("media.closeMeeting")} title={t("media.closeMeeting")}>✕</button>
+        <button className="chip" onClick={onClose} aria-label={t("media.closeMeeting")} title={t("media.closeMeeting")}>✕ {t("media.closeMeeting")}</button>
       </header>
       {err && <p className="bar-error" role="alert">{err}</p>}
       {recErr && <p className="bar-error" role="alert">{recErr}</p>}
-      {tab === "transcript" ? (
-        <div className="tr-panel">
-          <div className="tr-tools">
-            <button className={"chip" + (listening ? " on" : "")} onClick={toggleSTT} aria-pressed={listening} disabled={!supported}
-              aria-label={listening ? t("media.transcribeStop") : t("media.transcribe")}
-              title={supported ? (listening ? t("media.transcribeStop") : t("media.transcribe")) : t("media.transcribeUnsupported")}>
-              {listening ? "⏹ " + t("media.transcribeStop") : "🎙 " + t("media.transcribe")}
-            </button>
-            {!supported && <span className="muted">{t("media.transcribeUnsupported")}</span>}
-          </div>
-          <ul className="tr-list" aria-label={t("meeting.tab.transcript")}>
-            {lines.map((l, i) => (
-              <li key={l.ts + "-" + i + "-" + l.u} className={"tr-line" + (activeIds.has(l.u) ? " on" : "") + (l.u === Number(tiles[0]?.identity) && false ? "" : "")}>
-                <span className="tr-ava">{(l.n || "?").slice(0, 1).toUpperCase()}</span>
-                <span className="tr-body"><b>{l.n}</b> {l.x}</span>
-              </li>
-            ))}
-            {interim && <li className="tr-line interim"><span className="tr-ava">{(tiles[0]?.name ?? "?").slice(0, 1).toUpperCase()}</span><span className="tr-body"><i>{interim}…</i></span></li>}
-            {lines.length === 0 && !interim && <li className="muted">{t("meeting.transcriptEmpty")}</li>}
-          </ul>
-        </div>
-      ) : (
-        <div className="meeting-stage">
-          {layout === "grid" ? (
-            <div className="meeting-grid">
-              {tiles.map((x) => (
-                <div className="gtile" key={x.identity}>
-                  <TileView tile={x} />
-                  <button className="pin" aria-pressed={pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
-                </div>
+      <div className={"meeting-body" + (showPeople ? " with-people" : "")}>
+        {showTranscript ? (
+          <div className="tr-panel">
+            <div className="tr-tools">
+              <button className={"chip" + (listening ? " on" : "")} onClick={toggleSTT} aria-pressed={listening} disabled={!supported}
+                aria-label={listening ? t("media.transcribeStop") : t("media.transcribe")}
+                title={supported ? (listening ? t("media.transcribeStop") : t("media.transcribe")) : t("media.transcribeUnsupported")}>
+                {listening ? "⏹ " + t("media.transcribeStop") : "🎙 " + t("media.transcribe")}
+              </button>
+              {!supported && <span className="muted">{t("media.transcribeUnsupported")}</span>}
+            </div>
+            <ul className="tr-list" aria-label={t("meeting.tab.transcript")}>
+              {lines.map((l, i) => (
+                <li key={l.ts + "-" + i + "-" + l.u} className={"tr-line" + (activeIds.has(l.u) ? " on" : "")}>
+                  <span className="tr-ava">{(l.n || "?").slice(0, 1).toUpperCase()}</span>
+                  <span className="tr-body"><b>{l.n}</b> {l.x}</span>
+                </li>
               ))}
-            </div>
-          ) : (
-            <div className="meeting-speaker">
-              <div className="meeting-big">{big && <TileView tile={big} big={!!big.screen} />}</div>
-              <div className="rail-wrap">
-                <button className="chip" onClick={() => page(-1)} aria-label={t("media.prevPage")}>‹</button>
-                <div className="rail" ref={railRef}>
-                  {rail.map((x) => (
-                    <div className="gtile" key={x.identity}>
-                      <TileView tile={x} />
-                      <button className="pin" aria-pressed={layout === "focus" && pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
-                    </div>
-                  ))}
-                </div>
-                <button className="chip" onClick={() => page(1)} aria-label={t("media.nextPage")}>›</button>
+              {interim && <li className="tr-line interim"><span className="tr-ava">{(tiles[0]?.name ?? "?").slice(0, 1).toUpperCase()}</span><span className="tr-body"><i>{interim}…</i></span></li>}
+              {lines.length === 0 && !interim && <li className="muted">{t("meeting.transcriptEmpty")}</li>}
+            </ul>
+          </div>
+        ) : (
+          <div className="meeting-stage">
+            {solo ? (
+              <div className="meeting-solo">
+                <div className="solo-tile"><TileView tile={tiles[0]} avatarSize={4} /></div>
+                <p className="solo-title" role="status">{t("meeting.waiting")}</p>
+                {conv.kind === "r" && <p className="solo-hint">{t("meeting.soloHint", { room: label })}</p>}
               </div>
-            </div>
-          )}
-          <footer className="meeting-foot">
-            <MediaBar onEnable={() => { /* consent stays on the office screen */ }} onSettings={onClose} />
-          </footer>
+            ) : gridMode ? (
+              <div className="meeting-grid">
+                {tiles.map((x) => (
+                  <div className="gtile" key={x.identity}>
+                    <TileView tile={x} />
+                    <button className="pin" aria-pressed={pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="meeting-speaker">
+                <div className="meeting-big">{big && <TileView tile={big} big={!!big.screen} avatarSize={5} />}</div>
+                {rail.length > 0 && (
+                <div className="rail-wrap">
+                  {railPages && <button className="chip" onClick={() => page(-1)} aria-label={t("media.prevPage")}>‹</button>}
+                  <div className="rail" ref={railRef}>
+                    {rail.map((x) => (
+                      <div className="gtile" key={x.identity}>
+                        <TileView tile={x} avatarSize={2} />
+                        <button className="pin" aria-pressed={layout === "focus" && pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
+                      </div>
+                    ))}
+                  </div>
+                  {railPages && <button className="chip" onClick={() => page(1)} aria-label={t("media.nextPage")}>›</button>}
+                </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {showPeople && (
+          <aside className="meeting-people" aria-label={t("meeting.participants", { n: tiles.length })}>
+            <h3>{t("meeting.participants", { n: tiles.length })}</h3>
+            <ul>
+              {tiles.map((tile) => {
+                const name = roster.get(Number(tile.identity))?.n ?? tile.name;
+                return (
+                  <li key={tile.identity} className={"mp-row" + (tile.speaking ? " speaking" : "")}>
+                    <span className="mp-ava" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+                    <span className="mp-name">{name}{tile.local && <em>{t("media.you")}</em>}</span>
+                    <span className="mp-flags">
+                      {tile.screen && <span className="screen" title={t("media.sharing", { name })}><ScreenIcon /></span>}
+                      {(tile.local ? !mic : !tile.mic) && <span title={t("media.mute")}><MicOffIcon /></span>}
+                      {!tile.cam && <span title={t("meeting.cameraOff")}><CamOffIcon /></span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        )}
+      </div>
+      <footer className="meeting-controls">
+        <div className="bar-row" role="toolbar" aria-label={t("media.meeting")}>
+          <button className={"round" + (mic ? "" : " off")} onClick={toggleMic} aria-pressed={mic} aria-label={mic ? t("media.mute") : t("media.unmute")} title={mic ? t("media.mute") : t("media.unmute")}>{mic ? <MicIcon /> : <MicOffIcon />}</button>
+          <button className={"round" + (cam ? "" : " off")} onClick={toggleCam} aria-pressed={cam} aria-label={cam ? t("media.camOff") : t("media.camOn")} title={cam ? t("media.camOff") : t("media.camOn")}>{cam ? <CamIcon /> : <CamOffIcon />}</button>
+          {/* aria-disabled keeps the button focusable so it can say why sharing is not possible */}
+          <button className={"round" + (sharing ? " on" : "")} aria-disabled={!live || !canShareScreen()} onClick={toggleShare} aria-pressed={sharing} aria-label={sharing ? t("media.stopShare") : t("media.share")} title={shareTitle}><ScreenIcon /></button>
+          <button className={"round" + (showPeople ? " on" : "")} onClick={() => setPanel(showPeople ? "none" : "people")} aria-pressed={showPeople} aria-label={t("meeting.participants", { n: tiles.length })} title={t("meeting.participants", { n: tiles.length })}><UsersIcon /></button>
+          <button className={"round" + (showTranscript ? " on" : "")} onClick={() => setPanel(showTranscript ? "none" : "transcript")} aria-pressed={showTranscript} aria-label={t("meeting.tab.transcript")} title={t("meeting.tab.transcript")}><ChatIcon /></button>
+          <button className="round danger" onClick={leave} aria-label={t("meeting.leave")} title={t("meeting.leave")}><LeaveIcon /></button>
         </div>
-      )}
+      </footer>
       {recDialog && (
         <RoomRecordingsDialog orgSlug={recDialog.orgSlug} wsSlug={recDialog.wsSlug} roomId={recDialog.roomId} roomName={recDialog.roomName}
           canModerate={recDialog.canModerate} canAdmin={recDialog.canAdmin} onClose={() => setRecDialog(null)} />
       )}
-    </div>
+    </section>
   );
 }
 
@@ -350,12 +448,14 @@ export function VideoDock() {
   const [camPos, setCamPos] = useState<Map<string, Norm>>(new Map());
   const [minimized, setMinimized] = useState(false);
   const [pill, setPill] = useState<{ x: number; y: number } | null>(null);
-  // The full meeting view renders as a sibling of the dock inside .meeting-layer (the
-  // office viewport never contains meeting video). While it is open, its tile hosts adopt
-  // the media-manager video elements (one element, one DOM home), which empties the dock.
-  // When it closes, the dock must re-adopt them: bumping this key remounts the dock's tile
-  // hosts so their adoption effects run again. Opening does NOT remount, so the meeting
-  // view always wins the element while it is open. (Hooks stay above the early return.)
+  // The full meeting workspace renders as a sibling of the dock inside .meeting-layer (the
+  // office viewport never contains meeting video). While it is open the dock does not
+  // render at all: the workspace owns the one media element per track, so a newly
+  // published track (a screen share, a republished camera) can never be adopted out of the
+  // stage by a hidden host mounting later — the dock's ShareView used to steal exactly
+  // that element (found red by the meeting-layer scenario). When the workspace closes, the
+  // dock mounts and its adoption effects run again; bumping the key on close keeps that
+  // re-adoption explicit. (Hooks stay above the early return.)
   const [readopt, setReadopt] = useState(0);
   const galleryWasOpen = useRef(false);
   useEffect(() => {
@@ -364,7 +464,25 @@ export function VideoDock() {
   }, [meetingOpen]);
   const pillDrag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  const dockRo = useRef<ResizeObserver | null>(null);
   const drag = useDrag(dockRef, "me", camPos, setCamPos);
+  // Publish the dock's live height as --dock-h on the root element: during a conversation the
+  // emote tray stacks below the video dock (ui-refresh #11 — .dock-meet ∩ first emote button
+  // == 0), and CSS cannot read the dock's dynamic height any other way. The callback fires on
+  // every dock remount (the meeting workspace replaces the dock while it is open, and
+  // key={readopt} re-keys the section on close); unmount clears the variable again.
+  const setDockEl = useCallback((el: HTMLDivElement | null) => {
+    dockRef.current = el;
+    dockRo.current?.disconnect();
+    dockRo.current = null;
+    document.documentElement.style.removeProperty("--dock-h");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--dock-h", Math.round(el.getBoundingClientRect().height) + "px");
+    });
+    ro.observe(el);
+    dockRo.current = ro;
+  }, []);
   if (!conv || tiles.length === 0) return null;
   const shares = tiles.filter((x) => x.screen);
   const myShare = shares.find((x) => x.local);
@@ -400,51 +518,53 @@ export function VideoDock() {
   return (
     <>
       {meetingOpen && (
-        <MeetingGallery tiles={tiles} conv={conv} onClose={() => setState({ meetingOpen: false, meetingSuppress: "r:" + conv.name })} />
+        <MeetingWorkspace tiles={tiles} conv={conv} onClose={() => setState({ meetingOpen: false, meetingSuppress: "r:" + conv.name })} />
       )}
-      <section key={readopt} ref={dockRef} className={"dock" + (eco ? " eco" : "")} aria-label={t("chat.conversation")}>
-      {shares.map((s) => (
-        <ShareView key={"s" + s.identity} tile={s}>
-          {myShare && myCam && (
-            <div className="cam-dock" style={posStyle}>
-              <TileView tile={myCam} drag={drag} />
-            </div>
-          )}
-        </ShareView>
-      ))}
-      {minimized ? (
-        <>
-          <button className="chip dock-meet" aria-label={t("media.meeting")} title={t("media.meeting")}
-            onClick={() => setState({ meetingOpen: true })}>⛶</button>
-          <button
-            className="dock-pill"
-            style={pill ? { left: pill.x, top: pill.y } : undefined}
-            onPointerDown={pillPointer}
-            onPointerMove={pillPointer}
-            onPointerUp={pillPointer}
-            onPointerCancel={pillPointer}
-            aria-label={t("media.restore")}
-            title={t("media.restore")}
-          >
-            <UsersIcon /> {others.length}
-          </button>
-        </>
-      ) : (
-        <>
-          <div className="dock-head">
+      {!meetingOpen && (
+        <section key={readopt} ref={setDockEl} className={"dock" + (eco ? " eco" : "")} aria-label={t("chat.conversation")}>
+        {shares.map((s) => (
+          <ShareView key={"s" + s.identity} tile={s}>
+            {myShare && myCam && (
+              <div className="cam-dock" style={posStyle}>
+                <TileView tile={myCam} drag={drag} />
+              </div>
+            )}
+          </ShareView>
+        ))}
+        {minimized ? (
+          <>
             <button className="chip dock-meet" aria-label={t("media.meeting")} title={t("media.meeting")}
-              onClick={() => setState({ meetingOpen: true })}>⛶ {t("media.meeting")}</button>
-            <button className="chip dock-toggle" aria-label={t("media.minimize")} title={t("media.minimize")}
-              onClick={() => { setPill(null); setMinimized(true); }}>—</button>
-          </div>
-          <div className="grid">
-            {others.map((x) => (
-              <TileView key={x.identity} tile={x} />
-            ))}
-          </div>
-        </>
+              onClick={() => setState({ meetingOpen: true })}>⛶</button>
+            <button
+              className="dock-pill"
+              style={pill ? { left: pill.x, top: pill.y } : undefined}
+              onPointerDown={pillPointer}
+              onPointerMove={pillPointer}
+              onPointerUp={pillPointer}
+              onPointerCancel={pillPointer}
+              aria-label={t("media.restore")}
+              title={t("media.restore")}
+            >
+              <UsersIcon /> {others.length}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="dock-head">
+              <button className="chip dock-meet" aria-label={t("media.meeting")} title={t("media.meeting")}
+                onClick={() => setState({ meetingOpen: true })}>⛶ {t("media.meeting")}</button>
+              <button className="chip dock-toggle" aria-label={t("media.minimize")} title={t("media.minimize")}
+                onClick={() => { setPill(null); setMinimized(true); }}>—</button>
+            </div>
+            <div className="grid">
+              {others.map((x) => (
+                <TileView key={x.identity} tile={x} avatarSize={2} />
+              ))}
+            </div>
+          </>
+        )}
+        </section>
       )}
-    </section>
     </>
   );
 }

@@ -16,6 +16,17 @@ function fitBytes(s: string, max: number) {
   return chars.join("");
 }
 
+/** Bounded editor history: at most 50 in-memory map snapshots, never raw payloads. */
+const HISTORY_CAP = 50;
+const pushCapped = (stack: MapData[], m: MapData): MapData[] => {
+  const next = stack.length >= HISTORY_CAP ? stack.slice(1) : [...stack];
+  next.push(m);
+  return next;
+};
+/** Deep equality for the dirty flag. Both sides are JSON clones of the same draft lineage,
+ *  so key order is stable and a stringify comparison is exact. */
+const sameMap = (a: MapData | null, b: MapData | null): boolean => a === b || (!!a && !!b && JSON.stringify(a) === JSON.stringify(b));
+
 export function MapEditor({ onClose }: { onClose: () => void }) {
   const roster = useStore((s) => s.roster);
   const [tool, setTool] = useState<Tool>("wall");
@@ -29,8 +40,14 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
   const [pending, setPending] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [roomName, setRoomName] = useState("");
   const [access, setAccess] = useState("open");
+  const [past, setPast] = useState<MapData[]>([]);
+  const [future, setFuture] = useState<MapData[]>([]);
+  const [collapsed, setCollapsed] = useState(false);
+  const [delRoom, setDelRoom] = useState(-1);
   const draft = useRef<MapData | null>(null);
   const original = useRef<MapData | null>(null);
+  const saved = useRef<MapData | null>(null); // the map as last loaded or saved: baseline of the dirty flag
+  const pendingSnap = useRef<MapData | null>(null); // pre-gesture snapshot; the first apply() commits it
   const drag = useRef<{ x: number; y: number; paint?: boolean } | null>(null);
   const layer = useRef<HTMLDivElement>(null);
 
@@ -44,6 +61,7 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
         const full = await r.json() as MapData;
         if (cancelled) return;
         draft.current = { ...cloneMap(m), ...full, tile: 16, solid: m.solid };
+        saved.current = cloneMap(draft.current); // the loaded draft is the saved state until the first edit
         setReady(true);
       }).catch(() => { if (!cancelled) toast(t("editor.loadError")); });
     }
@@ -54,12 +72,65 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  /** Snapshot before a gesture (one wall drag = one undo step); the first apply() of the
+   *  gesture commits it, so a gesture that changes nothing leaves no history entry. */
+  const markHistory = () => {
+    if (draft.current) pendingSnap.current = cloneMap(draft.current);
+  };
+
   const apply = () => {
     const d = draft.current!;
+    if (pendingSnap.current) {
+      const snap = pendingSnap.current;
+      pendingSnap.current = null;
+      setPast((p) => pushCapped(p, snap));
+      setFuture((f) => (f.length ? [] : f)); // a new edit invalidates the redo stack
+    }
     d.solid = computeSolid(d);
     session.view?.previewMap(d);
     setDirty(true);
   };
+
+  const restore = (m: MapData) => {
+    draft.current = m;
+    pendingSnap.current = null;
+    session.view?.previewMap(m);
+    setDirty(!sameMap(m, saved.current));
+    setContent(null); // prop indexes may have shifted
+    setPending(null);
+    setDelRoom(-1);
+  };
+
+  const undo = () => {
+    const d = draft.current;
+    if (!d || past.length === 0) return;
+    setFuture((f) => pushCapped(f, cloneMap(d)));
+    setPast((p) => p.slice(0, -1));
+    restore(past[past.length - 1]);
+  };
+
+  const redo = () => {
+    const d = draft.current;
+    if (!d || future.length === 0) return;
+    setPast((p) => pushCapped(p, cloneMap(d)));
+    setFuture((f) => f.slice(0, -1));
+    restore(future[future.length - 1]);
+  };
+
+  // Ctrl/Cmd+Z undoes, +Shift redoes — the same guard style as the minimap's shortcut, so
+  // text fields keep their native undo and the game layer never sees the key.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat || e.key.toLowerCase() !== "z") return;
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [past, future]);
 
   const pickContent = (index: number) => {
     const p = draft.current?.props[index];
@@ -75,6 +146,8 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const [x, y] = tileAt(e);
     if (x < 0 || y < 0 || x >= d.w || y >= d.h) return;
+    // one history snapshot per gesture: wall strokes, placed objects, erasures, assignments
+    if (tool === "wall" || tool === "prop" || tool === "erase" || tool === "desk") markHistory();
     if (tool === "wall") {
       const on = d.walls[y][x] !== "#";
       drag.current = { x, y, paint: on };
@@ -98,10 +171,12 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
       drag.current = { x, y };
       setPending({ x, y, w: 1, h: 1 });
     } else if (tool === "unroom") {
+      // destructive: the click only selects the room; the panel confirmation removes it
       const i = d.areas.findIndex((a) => a.kind === "room" && x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h);
       if (i >= 0) {
-        d.areas.splice(i, 1);
-        apply();
+        setDelRoom(i);
+        const a = d.areas[i];
+        session.view?.setHover({ x: a.x, y: a.y, w: a.w, h: a.h });
       }
     } else if (tool === "content") {
       const index = d.props.findIndex((p) => {
@@ -152,7 +227,8 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
       const r = { x: x0, y: y0, w: Math.abs(x - drag.current.x) + 1, h: Math.abs(y - drag.current.y) + 1 };
       setPending(r);
       session.view.setHover(r);
-    } else {
+    } else if (!(tool === "unroom" && delRoom >= 0)) {
+      // keep the selected room outlined while its deletion is pending confirmation
       session.view.setHover({ x, y, w: 1, h: 1 });
     }
     if (tool === "wall" && drag.current?.paint !== undefined && x >= 0 && y >= 0 && x < d.w && y < d.h) setWall(x, y, drag.current.paint);
@@ -169,11 +245,28 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
     const base = roomName.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "room";
     let id = base, n = 2;
     while (d.areas.some((a) => a.id === id)) id = `${base}-${n++}`;
+    markHistory();
     d.areas.push({ id, name: roomName.trim().slice(0, 60), kind: "room", ...pending, floor: "carpet_teal", access: { mode: access }, capacity: 20 });
     setPending(null);
     setRoomName("");
     session.view?.setHover(null);
     apply();
+  };
+
+  const confirmDelete = () => {
+    const d = draft.current;
+    const i = delRoom;
+    setDelRoom(-1);
+    session.view?.setHover(null);
+    if (!d || i < 0 || !d.areas[i]) return;
+    markHistory();
+    d.areas.splice(i, 1);
+    apply();
+  };
+
+  const cancelDelete = () => {
+    setDelRoom(-1);
+    session.view?.setHover(null);
   };
 
   const save = async () => {
@@ -185,18 +278,36 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
       return;
     }
     original.current = cloneMap(d); // now the saved version
+    saved.current = original.current;
     setDirty(false);
     toast(t("editor.saved"));
   };
 
+  const delTarget = delRoom >= 0 ? draft.current?.areas[delRoom] : undefined;
+
   return (
     <>
       <div className="editor-layer" ref={layer} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => session.view?.setHover(null)} />
-      <aside className="editor" aria-label={t("editor.title")}>
-        <h2>{t("editor.title")}</h2>
+      <aside id="office-editor" className={"editor" + (collapsed ? " collapsed" : "")} aria-label={t("editor.title")}>
+        <div className="editor-bar">
+          <h2>{t("editor.title")}</h2>
+          <span className="inline">
+            <button className="btn" onClick={undo} disabled={!past.length} aria-keyshortcuts="Control+Z" title={t("editor.undoShortcut")}>{t("editor.undo")}</button>
+            <button className="btn" onClick={redo} disabled={!future.length} aria-keyshortcuts="Control+Shift+Z" title={t("editor.redoShortcut")}>{t("editor.redo")}</button>
+          </span>
+          <button
+            className="btn editor-fold"
+            aria-expanded={!collapsed}
+            aria-controls="editor-body"
+            aria-label={collapsed ? t("editor.expandTools") : t("editor.collapseTools")}
+            onClick={() => setCollapsed((c) => !c)}
+          >{collapsed ? "▴" : "▾"}</button>
+        </div>
+        <p className="muted editor-help">{t("editor.help")}</p>
+        <div className="editor-body" id="editor-body">
         <div className="chips">
           {(["wall", "prop", "erase", "room", "unroom", "desk", "content"] as Tool[]).map((k) => (
-            <button key={k} className={"chip" + (tool === k ? " on" : "")} onClick={() => { setTool(k); setPending(null); }}>{t(`editor.tool.${k}` as never)}</button>
+            <button key={k} className={"chip" + (tool === k ? " on" : "")} onClick={() => { setTool(k); setPending(null); setDelRoom(-1); }}>{t(`editor.tool.${k}` as never)}</button>
           ))}
         </div>
         {tool === "prop" && (
@@ -224,6 +335,7 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
               <label className="field"><span>{t("editor.portalY")}</span><input type="number" value={content.toY} onChange={(e) => setContent({ ...content, toY: Number(e.target.value) })} /></label>
             </>}
             <button className="btn" onClick={() => {
+              markHistory();
               const p = draft.current!.props[content.index]; p.label = content.label;
               if (["note", "embed", "image"].includes(p.t)) p.data = content.data;
               if (p.t === "portal") p.to = { x: content.toX, y: content.toY };
@@ -256,9 +368,23 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
             )}
           </div>
         )}
+        {tool === "unroom" && (
+          <div className="field">
+            {delTarget ? (
+              <>
+                <span>{t("editor.deleteRoomConfirm", { name: delTarget.name })}</span>
+                <span className="inline">
+                  <button className="btn danger" onClick={confirmDelete}>{t("editor.tool.unroom")}</button>
+                  <button className="btn" onClick={cancelDelete}>{t("media.cancel")}</button>
+                </span>
+              </>
+            ) : <span>{t("editor.unroomHint")}</span>}
+          </div>
+        )}
         <div className="modal-actions">
           <button className="btn" onClick={onClose}>{t("editor.close")}</button>
           <button className="primary" onClick={save} disabled={!dirty || !ready}>{t("editor.save")}</button>
+        </div>
         </div>
       </aside>
     </>

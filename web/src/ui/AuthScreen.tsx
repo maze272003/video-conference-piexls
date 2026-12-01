@@ -147,7 +147,7 @@ export function AuthScreen() {
         )}
         {err && <p className="error" role="alert">{err}</p>}
         <button className="primary" disabled={busy}>
-          {t(mode === "login" ? "auth.submit.login" : mode === "register" ? "auth.submit.register" : "auth.submit.recover")}
+          {t(mode === "login" ? "auth.submit.loginEmail" : mode === "register" ? "auth.submit.register" : "auth.submit.recover")}
         </button>
         <div className="auth-links">
           {mode === "login" && (

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { AvatarEditor } from "./AvatarEditor";
+import { AvatarCanvas, AvatarEditor } from "./AvatarEditor";
+import { PET_KINDS } from "../game/art/pets";
 import { saveAvatar, setState, useStore } from "../store";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { refreshMe } from "./App";
 
 export function JoinScreen() {
@@ -44,6 +45,7 @@ export function JoinScreen() {
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [customOpen, setCustomOpen] = useState(false);
   const notice = useStore((s) => s.notice);
   const demo = useStore((s) => s.demo);
   const authed = useStore((s) => s.authed);
@@ -89,7 +91,7 @@ export function JoinScreen() {
         </div>
       )}
       {inviteErr && <p className="error" role="alert">{inviteErr}</p>}
-      <form className="join-card" onSubmit={submit}>
+      <form className="join-card join-form" onSubmit={submit}>
         <h1>{t("join.title")}</h1>
         {notice && <p className="error" role="alert">{notice}</p>}
         {authed ? (
@@ -110,13 +112,39 @@ export function JoinScreen() {
           </div>
         )}
         <p className="muted">{t("join.subtitle")}</p>
-        <label className="field">
-          <span>{t("join.name")}</span>
-          <input autoFocus maxLength={24} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <AvatarEditor value={av} onChange={saveAvatar} />
-        {err && <p className="error" role="alert">{err}</p>}
-        <button className="primary" disabled={busy || !name.trim()}>{t("join.enter")}</button>
+        <div className="join-main">
+          <div className="join-identity">
+            <label className="field">
+              <span>{t("join.name")}</span>
+              <input autoFocus maxLength={24} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            {err && <p className="error" role="alert">{err}</p>}
+            <div className="join-enter">
+              <button className="primary" disabled={busy || !name.trim()} aria-describedby={!name.trim() ? "join-enter-hint" : undefined}>{t("join.enter")}</button>
+              {!name.trim() && <p className="join-hint" id="join-enter-hint">{t("join.nameHint")}</p>}
+            </div>
+            {!authed && (
+              <p className="auth-links">
+                <button type="button" className="link" onClick={() => setState({ phase: "auth" })}>{t("auth.tab.login")}</button>
+              </p>
+            )}
+          </div>
+          <div className="join-customize">
+            <button type="button" className="join-disclosure" aria-expanded={customOpen} aria-controls="join-avatar-panel" onClick={() => setCustomOpen(!customOpen)}>
+              <span className="jd-preview" aria-hidden="true">
+                <AvatarCanvas av={av} dir={0} size={2} />
+              </span>
+              <span className="jd-text">
+                <span className="jd-title">{t("join.customize")}</span>
+                <span className="jd-sub">{t("join.customizePet", { pet: t(`pet.${PET_KINDS[av.pt ?? 0]}` as Key) })}</span>
+              </span>
+              <span className="jd-arrow" aria-hidden="true">{customOpen ? "▾" : "▸"}</span>
+            </button>
+            <div id="join-avatar-panel" className="join-editor" hidden={!customOpen}>
+              <AvatarEditor value={av} onChange={saveAvatar} />
+            </div>
+          </div>
+        </div>
       </form>
     </main>
     </>

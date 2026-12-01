@@ -72,10 +72,13 @@ export const SendIcon = () => (
     <path d="M4 12l16-8-6 16-2-7z" />
   </I>
 );
+/** Sidebar room pictogram: a door leaf with a knob standing on a floor line. The previous
+ *  frame-plus-arrow silhouette read as a bracket at 16 px. */
 export const DoorIcon = () => (
   <I size={16}>
-    <path d="M10 4h7a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-7" />
-    <path d="M4 12h7m0 0L9 10m2 2-2 2" />
+    <path d="M3 21h18" />
+    <path d="M7 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" />
+    <circle cx="14" cy="12" r="1.25" fill="currentColor" stroke="none" />
   </I>
 );
 export const BuildingIcon = () => (

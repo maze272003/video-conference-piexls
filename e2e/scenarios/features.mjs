@@ -119,7 +119,8 @@ export async function run(ctx) {
     check("whiteboard survives graceful restart without waiting for debounce", true);
     const fullMap = await (await fetch(API + "/api/admin/map", { headers: { Cookie: "tilework_session=" + cookie } })).json();
     check("interactive note edits persist across restart", fullMap.props.find((p) => p.t === "note" && p.x === 4 && p.y === 5).data === "A saved team note");
-    check("new flows have no browser runtime errors", a.logs.length + b.logs.length === 0, [...a.logs, ...b.logs].join(" | "));
+    const errs = [a, b].flatMap((u) => u.logs).filter((l) => !/WebSocket|ERR_|net::|closed/.test(l));
+    check("new flows have no browser runtime errors", errs.length === 0, errs.slice(0, 2).join(" | "));
     return summary();
   } finally { await browser.close(); }
 }

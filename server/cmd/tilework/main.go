@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -72,6 +73,25 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Windows test harnesses cannot deliver a signal: Node's kill("SIGTERM") is a hard
+	// terminate there, so the graceful shutdown below (http drain + srv.Wait's final
+	// snapshot, which flushes the debounced boards/notes) never runs and a restart
+	// loses the last few seconds of whiteboard content. With TILEWORK_STDIN_STOP=1 the
+	// process also shuts down gracefully when its stdin closes — the e2e runner closes
+	// the pipe instead of signalling. Default off: production stdin is typically closed
+	// or null, where an EOF must never stop the server, and production refuses the flag.
+	if os.Getenv("TILEWORK_STDIN_STOP") == "1" {
+		if !cfg.Dev() {
+			log.Error("TILEWORK_STDIN_STOP is a test-only shutdown trigger and is refused in production")
+			os.Exit(1)
+		}
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			log.Info("stdin closed: shutting down gracefully")
+			stop()
+		}()
+	}
 
 	var md *media.Client
 	if cfg.FakeSFU {

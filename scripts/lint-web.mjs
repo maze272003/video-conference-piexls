@@ -50,5 +50,34 @@ const walk = (dir) => {
   }
 };
 walk(root);
+
+// Cross-file rule: every PET_KINDS name in game/art/pets.ts needs a "pet.<name>" key in
+// i18n.ts, and every "pet.*" key needs a PET_KINDS entry. A missing key renders the raw key
+// ("pet.bear") as the chip label on Join and in Settings; an extra key is dead copy. Both
+// lists are read as source text, like the regex rules above.
+{
+  const petsFile = path.join(root, "game/art/pets.ts");
+  const i18nFile = path.join(root, "i18n.ts");
+  const petsSrc = fs.readFileSync(petsFile, "utf8");
+  const i18nSrc = fs.readFileSync(i18nFile, "utf8");
+  const decl = petsSrc.match(/export const PET_KINDS = \[([^\]]*)\]/);
+  const kinds = decl ? [...decl[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : [];
+  const petKeys = [...i18nSrc.matchAll(/"pet\.(\w+)":/g)].map((m) => m[1]);
+  const kindsLine = decl ? petsSrc.slice(0, decl.index).split("\n").length : 1;
+  const firstPet = i18nSrc.indexOf('"pet.');
+  const petLine = firstPet >= 0 ? i18nSrc.slice(0, firstPet).split("\n").length : 1;
+  const i18nRel = path.relative(process.cwd(), i18nFile);
+  for (const k of kinds)
+    if (!petKeys.includes(k)) {
+      console.log(`${i18nRel}:${petLine} pet-key-missing: add "pet.${k}" — PET_KINDS (game/art/pets.ts:${kindsLine}) lists it`);
+      bad++;
+    }
+  for (const k of petKeys)
+    if (!kinds.includes(k)) {
+      console.log(`${i18nRel}:${petLine} pet-key-extra: "pet.${k}" has no PET_KINDS entry in game/art/pets.ts`);
+      bad++;
+    }
+}
+
 console.log(bad ? `${bad} problem(s)` : "web lint clean");
 process.exit(bad ? 1 : 0);

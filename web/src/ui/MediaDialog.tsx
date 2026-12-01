@@ -4,11 +4,13 @@ import { session } from "../session";
 import { savePrefs, useStore } from "../store";
 import { t } from "../i18n";
 import { Modal } from "./Modal";
+import { AvatarCanvas } from "./AvatarEditor";
 
 const canPickOutput = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
 export function MediaDialog({ onClose }: { onClose: () => void }) {
   const prefs = useStore((s) => s.prefs);
+  const myAvatar = useStore((s) => s.myAvatar);
   const [micOn, setMicOn] = useState(prefs.micOn);
   const [camOn, setCamOn] = useState(prefs.camOn);
   const [micId, setMicId] = useState(prefs.micId);
@@ -94,10 +96,29 @@ export function MediaDialog({ onClose }: { onClose: () => void }) {
     <Modal title={t("media.enable")} onClose={onClose}>
       <p className="muted">{t("media.consentText")}</p>
       <div className="preview">
+        {/* presentational only: the pixel avatar stands in for the missing camera image;
+            the consent checkboxes below still gate every getUserMedia call */}
+        {(!camOn || !!err) && (
+          <div className="preview-ava">
+            <span aria-hidden="true"><AvatarCanvas av={myAvatar} size={5} /></span>
+            {!camOn && <span className="ph">{t("media.cameraOff")}</span>}
+          </div>
+        )}
         <video ref={video} autoPlay muted playsInline className="mirror" />
-        {!camOn && <span className="ph">{t("media.cameraOff")}</span>}
       </div>
-      <div className="meter" aria-hidden><i style={{ width: `${Math.round(level * 100)}%` }} /></div>
+      <div className="meter-row">
+        <span className="meter-label" id="mic-meter-label">{t("media.micLevel")}</span>
+        <div
+          className="meter"
+          role="meter"
+          aria-labelledby="mic-meter-label"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(level * 100)}
+        >
+          <i style={{ width: `${Math.round(level * 100)}%` }} />
+        </div>
+      </div>
       {err && <p className="error" role="alert">{err}</p>}
       <label className="check"><input type="checkbox" checked={micOn} onChange={(e) => setMicOn(e.target.checked)} /> {t("media.startWithMic")}</label>
       <label className="check"><input type="checkbox" checked={camOn} onChange={(e) => setCamOn(e.target.checked)} /> {t("media.startWithCam")}</label>

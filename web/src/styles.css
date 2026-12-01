@@ -29,6 +29,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .join-card h1 { margin: 0; font-size: 26px; letter-spacing: 0.2px; }
 .field { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
 .field input, .field select, .search, .composer input { background: #120f24; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; color: var(--ink); width: 100%; }
+/* Chromium gives range inputs a 2px UA margin on every side; width:100% does not include
+   margins, so the slider overflowed its grid row by 2px and made the settings modal-body
+   scroll horizontally at phone widths. Keep the vertical breathing room, drop the sides. */
+.field input[type="range"] { margin-left: 0; margin-right: 0; }
 .error { color: #ff9a92; margin: 0; }
 .primary { background: var(--amber); color: #2a1d05; border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 700; }
 .primary:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -45,6 +49,31 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .ae-preview { background: #120f24; border: 1px solid var(--line); border-radius: 12px; display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 12px 0; }
 .chips.pets { gap: 4px; }
 .pet-chip { display: inline-flex; align-items: center; gap: 4px; }
+/* join layout: the identity column (name + Enter) comes first and the avatar editor collapses
+   behind its summary row, so the primary action is on screen without scrolling at 1440x900 and
+   390x844 — customization is optional and never blocks entering. Wide screens put the
+   customization column beside the form; phones stack it under the form. */
+.join-main { display: grid; gap: 14px; }
+.join-identity { display: grid; gap: 14px; }
+.join-customize { display: grid; gap: 12px; align-content: start; }
+.join-disclosure { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #241f42; color: #f2eefc; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.join-disclosure:hover { background: #2d2752; }
+.jd-preview { flex: none; }
+.jd-text { display: grid; gap: 2px; min-width: 0; }
+.jd-sub { font-size: 12px; color: #a49fc4; }
+.jd-arrow { margin-left: auto; flex: none; }
+.join-enter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.join-hint { margin: 0; font-size: 12px; color: var(--muted); }
+/* the disabled Enter button stays readable and the hint next to it says what is missing —
+   the flat 0.5 opacity washed the label out on the white card */
+.join-card .primary:disabled { opacity: 1; background: #9aa4c4; color: #1a2030; text-shadow: none; box-shadow: none; cursor: not-allowed; }
+/* the editor panel lives in a narrow column: stack the avatar editor (preview over the
+   wrapping rows) the way the phone layout already does */
+.join-editor .avatar-editor { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) {
+  .join-form { width: min(680px, 100%); }
+  .join-main { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 20px; align-items: start; }
+}
 .run-toggle.on { outline: 2px solid var(--amber); }
 .tile .vol { position: absolute; top: 4px; right: 4px; background: #000a; color: #fff; border: 0; border-radius: 6px; font-size: 13px; line-height: 1; padding: 3px 4px; opacity: .8; }
 .tile .vol:hover, .tile .vol:focus-visible { opacity: 1; }
@@ -52,7 +81,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .announce span:nth-of-type(2) { overflow-wrap: anywhere; }
 
 /* Meeting recording (roadmap §2.1) */
-.rec-banner { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(560px, calc(100vw - 24px)); display: flex; gap: 10px; align-items: center; background: var(--panel); color: var(--ink); border: 2px solid var(--red); border-radius: 10px; padding: 8px 12px; box-shadow: 0 3px 0 var(--line); }
+.rec-banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(560px, calc(100vw - 24px)); display: flex; gap: 10px; align-items: center; background: var(--panel); color: var(--ink); border: 2px solid var(--red); border-radius: 10px; padding: 8px 12px; box-shadow: 0 3px 0 var(--line); }
 .rec-banner-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .rec-banner-text b { color: var(--red); }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; flex: none; animation: rec-pulse 1.6s ease-in-out infinite; }
@@ -90,6 +119,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .touchpad .tp-up { grid-area: 1 / 2; } .touchpad .tp-left { grid-area: 2 / 1; } .touchpad .tp-right { grid-area: 2 / 3; } .touchpad .tp-down { grid-area: 3 / 2; } .touchpad .tp-run { grid-area: 2 / 2; }
 .touchpad .tp-run.on { background: var(--amber); }
 @media (pointer: coarse) { .minimap { bottom: auto; top: 64px; } }
+/* narrow viewports are phone layouts whether or not the pointer is coarse: with the
+   minimap docked at the bottom it sat on the media bar (ui-refresh #7) — dock it under
+   the header like the coarse-pointer rule above */
+@media (max-width: 700px) { .minimap { bottom: auto; top: 64px; } }
 /* phones: with the roster/chat panel open, the touch pad would sit on top of the panel's
    composer and roster rows (panel 250px + touch pad 152px do not both fit) — hide the pad
    while the panel is up; closing the panel brings it back. The minimap hides at <=700px. */
@@ -111,8 +144,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* office */
 .office { position: relative; height: 100%; }
 .stage { position: absolute; inset: 0; background: var(--bg); }
-.topbar { position: absolute; top: 12px; left: 12px; right: 76px; display: flex; gap: 8px; align-items: center; pointer-events: none; z-index: 41; }
+/* The office header: an in-flow strip above the viewport (dark chrome, continuous with the
+   sidebar). In-flow means the meeting workspace (viewport row) can never paint over or
+   interleave with these controls, in any state, without a z-index game. */
+.topbar { grid-row: 1; grid-column: 2; position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; background: var(--nav-bg); border-bottom: 1px solid var(--nav-line); z-index: 41; }
 .topbar > * { pointer-events: auto; }
+/* one row, always (ui-refresh #4): with every pill present (area, demo, warn, REC) the
+   header used to wrap the action cluster onto a second 99px row — now the name and the
+   pills truncate instead, and the action cluster never shrinks */
+.topbar .brand, .topbar .pill { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; flex: none; }
 .brand { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; }
 .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
 .pill.warn { border-color: var(--amber); color: var(--amber); }
@@ -123,7 +164,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .menu button { width: 100%; text-align: left; background: none; border: 0; padding: 7px 9px; border-radius: 6px; display: flex; align-items: center; }
 .menu button:hover, .menu button[aria-pressed="true"] { background: #2d2752; }
 
-.side { position: absolute; top: 64px; right: 12px; bottom: 96px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
+.side { position: absolute; top: 12px; right: 12px; bottom: 96px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
 .side > * { pointer-events: auto; }
 .tabs { display: grid; gap: 8px; }
 .tabs button { position: relative; width: 44px; height: 44px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: grid; place-items: center; }
@@ -132,14 +173,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .panel { order: -1; width: 300px; max-height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .panel h2 { margin: 0; font-size: 15px; } .panel h2 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .people { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; gap: 4px; }
-.people li { display: flex; gap: 10px; align-items: center; padding: 5px 6px; border-radius: 8px; }
+.people li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 5px 6px; border-radius: 8px; }
 .people li:hover { background: #241f42; }
 .people canvas { flex: none; }
 .who { flex: 1; min-width: 0; display: grid; }
 .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .nm em { color: var(--muted); font-style: normal; }
 .st { font-size: 12px; color: var(--muted); display: flex; align-items: center; }
-.acts { display: flex; gap: 2px; }
-.acts button { background: none; border: 0; padding: 5px; border-radius: 6px; color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.acts button { background: none; border: 0; padding: 5px; min-width: 24px; min-height: 24px; border-radius: 6px; color: var(--muted); }
 .acts button:hover { background: #2d2752; color: var(--ink); }
 .chat { height: min(520px, 100%); }
 .msgs { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
@@ -165,7 +206,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .bar-error { background: #4a1f28; border: 1px solid var(--red); color: #ffd2cf; padding: 6px 12px; border-radius: 10px; font-size: 13px; max-width: 420px; text-align: center; }
 
 /* video dock */
-.dock { position: absolute; left: 12px; top: 60px; z-index: 6; width: min(360px, 40vw); display: grid; gap: 8px; max-height: calc(100% - 170px); overflow: auto; padding-top: 26px; } /* headroom keeps the minimize toggle clear of the first tile's volume button */
+.dock { position: absolute; left: 12px; top: 12px; z-index: 6; width: min(360px, 40vw); display: grid; gap: 8px; max-height: calc(100% - 170px); overflow: auto; padding-top: 8px; } /* the head row (chip + minimize) is in flow: tiles start below it, so no extra headroom is needed */
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .tile { position: relative; aspect-ratio: 16/10; background: #120f24; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; place-items: center; }
 .tile.speaking { border-color: var(--teal); box-shadow: 0 0 0 2px #3cc9b055; }
@@ -185,7 +226,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .dock .tag.grab { cursor: grab; touch-action: none; user-select: none; }
 .share:fullscreen { background: #000; display: grid; place-items: center; }
 .share:fullscreen .tile { width: 100vw; height: 100vh; aspect-ratio: auto; border: 0; border-radius: 0; }
-.avatar-fallback { font-size: 34px; font-weight: 700; color: var(--amber); }
 .tag { position: absolute; left: 6px; bottom: 6px; background: #000a; border-radius: 6px; padding: 2px 7px; font-size: 12px; display: flex; gap: 4px; align-items: center; }
 .tag svg { width: 13px; height: 13px; color: #ff9a92; }
 
@@ -204,18 +244,72 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* a long label must never shrink its checkbox under the 24x24 touch floor */
 .check input { flex: none; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
-.toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
+
+/* ---- two intentional window styles (ui-refresh round) ------------------------------
+   .modal.game   "game window": the office pixel-world treatment (colours/rings live in
+                 theme-gba.css). The frame is a grid — title row, scrolling body row,
+                 footer row — so the actions can never scroll off-screen: settings must
+                 show Save/Close in an 828 px viewport with zero scroll.
+   .modal.system "system window": the clean paper panel for auth/account surfaces; the
+                 layout stays the base .modal, the class marks the intent and carries
+                 the skin. */
+.modal.game { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 16px 18px; overflow: hidden; }
+.modal.game > h2 { grid-row: 1; grid-column: 1; margin: 0; min-width: 0; align-self: center; }
+.modal.game > .modal-x { grid-row: 1; grid-column: 2; }
+.modal.game > .modal-body { grid-row: 2; grid-column: 1 / -1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.modal.game > .modal-foot { grid-row: 3; grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; }
+/* close affordance in the game window's title row */
+.modal-x { width: 34px; height: 34px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px; color: var(--muted); font-size: 15px; line-height: 1; padding: 0; }
+.modal-x:hover { color: var(--ink); }
+
+/* settings dialog: every group gets a heading; the account block is a separated danger zone */
+.settings-sec { display: grid; gap: 8px; }
+.settings-sec + .settings-sec { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.settings-sec h3 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.settings-danger { border: 1px solid var(--red); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+
+/* checkboxes: a clearly hollow unchecked state vs a filled checked state — the native
+   widget read as a filled dark square on the dark dialog background */
+.check { --check-ink: #2a1d05; }
+.check input[type="checkbox"] { appearance: none; position: relative; flex: none; width: 18px; height: 18px; border: 2px solid var(--muted); border-radius: 5px; background: transparent; }
+.check input[type="checkbox"]:hover { border-color: var(--ink); }
+.check input[type="checkbox"]:checked { background-color: var(--amber); border-color: var(--amber); }
+.check input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; inset: 1px; background-color: var(--check-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* this selector outranks the global coarse-pointer rule, so the 24px floor must be restated */
+@media (pointer: coarse) { .check input[type="checkbox"] { width: 24px; height: 24px; } }
+
+/* media dialog: a visible label for the mic-level meter, and the pixel avatar as the
+   camera-off preview instead of a black rectangle */
+.meter-row { display: grid; gap: 4px; }
+.meter-label { font-size: 12px; color: var(--muted); }
+.preview-ava { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 6px; }
+.preview-ava .ph { position: static; }
+
+.toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
 .debug { position: absolute; left: 12px; bottom: 12px; margin: 0; background: #000b; color: #9fffa8; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 8px; pointer-events: none; }
 
-/* below 900 px the panel starts under the reaction row and covers the minimap; the map editor's paint
-   layer stays on top of it while editing */
-@media (max-width: 900px) { .panel { width: 250px; } .dock { width: 46vw; } .side { top: 110px; z-index: 7; } .office.editing .side { z-index: auto; } .social-controls.open { z-index: 8; } }
+/* below 900 px the panel narrows (the header is an in-flow row above the viewport, so the
+   panel offset no longer depends on width); the map editor's paint layer stays on top of it
+   while editing */
+@media (max-width: 900px) { .panel { width: 250px; } .dock { width: 46vw; } .side { top: 12px; z-index: 7; } .office.editing .side { z-index: auto; } .social-controls.open { z-index: 8; } }
 .reaction-toggle[aria-expanded="true"] { outline: 2px solid var(--amber); }
 
 /* map editor */
 .editor-layer { position: absolute; inset: 0; z-index: 4; cursor: crosshair; touch-action: none; }
 .editor { position: absolute; left: 12px; bottom: 96px; width: 300px; z-index: 6; background: var(--panel); border: 1px solid var(--amber); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
 .editor h3 { margin: 0; }
+.editor-bar { display: flex; align-items: center; gap: 6px; }
+.editor-bar h2 { margin: 0; font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-bar .inline, .editor-bar .editor-fold { flex: none; }
+.editor-help { margin: 0; font-size: 12px; }
+.editor-body { display: grid; gap: 10px; }
+/* collapsed: the palette shrinks to its toolbar row so it stops covering the map's bottom-left */
+.editor.collapsed { width: auto; max-height: none; }
+.editor.collapsed .editor-body, .editor.collapsed .editor-help { display: none; }
 
 /* administration dialog */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -226,22 +320,64 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-table select { max-width: 130px; }
 .admin-form { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 8px; align-items: end; }
 .inline { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.social-controls { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; max-width: calc(100vw - 24px); z-index: 5; }
+.social-controls { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; max-width: calc(100vw - 24px); z-index: 5; }
 .reaction-row { display: flex; gap: 4px; padding: 4px; background: #ffffffdf; border-radius: 12px; }
 .reaction-row .chip { padding: 3px 7px; font-family: system-ui; font-size: 19px; }
 @media (max-width: 700px) {
   .social-controls { width: min(340px, calc(100vw - 24px)); }
   .reaction-row { flex-wrap: wrap; justify-content: center; max-width: 100%; }
   .office:has(.social-controls.open) .side:not(.open) { top: 210px; }
-  /* an open roster/chat panel owns the right column; the centered social controls (contextual
-     lock/knock/interaction buttons, reactions) would render underneath it — hide them until
-     the panel closes, like the touch pad. A wave-card is a 20-second incoming alert, though:
-     it stays up and above the panel so it can still be answered */
+  /* the same open emote tray would cover the phone minimap (docked at top:64) */
+  .office:has(.social-controls.open) .minimap { top: 210px; }
+  /* an open roster/chat panel owns the phone: at sheet widths (<=480px) it is a bottom
+     sheet, at 481-700px it is a floating right column — either way the centered social
+     controls (contextual lock/knock/interaction buttons, reactions) collide with it on
+     short viewports, so hide them while the panel is open, like the touch pad. Tall
+     phones get an exception below. A wave-card is a 20-second incoming alert: it stays
+     up and above the panel so it can still be answered */
   .side.open ~ .social-controls:not(:has(.wave-card)) { display: none; }
   .social-controls:has(.wave-card) { z-index: 9; }
   /* the minimap (200px, top-left on coarse pointers) collides with the open panel until
      250 + 200 < width + 24, i.e. below ~474px — hide it while the panel is up */
   .side.open ~ .minimap { display: none; }
+  /* a live conversation owns the phone's top-left too: the video dock covers the minimap
+     zone (the call itself is where you are), so the minimap yields and the compact emote
+     tray docks below the dock instead of over it (same --dock-h contract as desktop) */
+  .office:has(.dock) .minimap { display: none; }
+  .office:has(.dock) .social-controls { left: 12px; right: auto; transform: none; top: calc(24px + var(--dock-h, 64px)); }
+}
+/* tall phones have room for both bands while the chat sheet is open: the sheet owns the
+   bottom band and the social controls keep the top band of the office main area (sheet
+   top ~236px vs controls bottom ~139px at 390x844), so both stay usable — the audit taps
+   the reaction toggle with the sheet open at 390x844. At 720px the clearance is ~15px;
+   below that the sheet still reaches the controls, so the hide above stays in force
+   (320x568: sheet top ~123px vs controls bottom ~139px) */
+@media (max-width: 480px) and (min-height: 720px) {
+  .side.open ~ .social-controls:not(:has(.wave-card)) { display: grid; }
+}
+/* desktop: while the roster/chat panel is open the centered emote bar slides under it
+   (ui-refresh #3) — dock the social controls to the left edge and cap the box so the
+   reaction row wraps instead of reaching the panel. Closed, the panel is just the tab
+   rail and the centered bar already clears it */
+@media (min-width: 701px) {
+  .side.open ~ .social-controls { left: 12px; right: auto; transform: none; max-width: calc(100% - 400px); }
+  .side.open ~ .social-controls .reaction-row { flex-wrap: wrap; max-width: 100%; }
+}
+/* a live conversation owns the top-left: the video dock (.meeting-layer sibling of
+   .office-main) renders there, so the emote tray stacks BELOW the dock instead of docking
+   on top of it — whichever way the tray would otherwise sit (ui-refresh #11: .dock-meet ∩
+   first emote button == 0, and the tray itself must clear the dock, panel open or closed).
+   --dock-h is the dock's live height, maintained by VideoDock's ResizeObserver; the min()
+   clamp keeps the tray on screen when the dock maxes out its height with many tiles. */
+@media (min-width: 701px) {
+  .office:has(.dock) .social-controls,
+  .office:has(.dock) .side.open ~ .social-controls {
+    left: 12px; right: auto; transform: none;
+    top: min(calc(24px + var(--dock-h, 64px)), calc(100% - 230px));
+    max-width: min(340px, max(calc(100% - 400px), 200px));
+    z-index: 7;
+  }
+  .office:has(.dock) .social-controls .reaction-row { flex-wrap: wrap; max-width: 100%; }
 }
 .follow-hint { background: #fff; padding: 4px 8px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
 .object-note { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -254,12 +390,26 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .object-image { max-width: 100%; max-height: 55vh; object-fit: contain; }
 .board-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .whiteboard { width: 100%; aspect-ratio: 5 / 3; background: white; touch-action: none; border: 2px solid #484850; }
-.editor { max-height: calc(100vh - 180px); overflow: auto; }
+.editor { max-height: calc(100% - 108px); overflow: auto; } /* 96px above the control bar + 12px headroom, relative to the viewport cell */
 .field textarea { min-height: 90px; resize: vertical; background: white; color: #202032; padding: 8px; }
 .btn.danger { background: #b3261e; color: #fff; }
 .audit { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow: auto; font-size: 13px; }
 .audit time { color: var(--muted); margin-right: 6px; font-size: 12px; }
-@media (max-width: 640px) { .admin-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) {
+  .admin-form { grid-template-columns: 1fr; }
+  /* members and invites tables on a phone: rows become stacked cards, the thead is dropped
+     and every cell shows its column name from its data-label attribute (empty action cells
+     collapse) — nothing is squashed, clipped or hidden at 320-356px widths */
+  .admin-table, .admin-table tbody, .admin-table tr { display: block; }
+  .admin-table thead { display: none; }
+  .admin-table tr { border: 1px solid #0004; border-radius: 10px; padding: 6px 10px; margin: 0 0 10px; }
+  .admin-table td { display: grid; grid-template-columns: minmax(68px, auto) 1fr; gap: 2px 10px; padding: 4px 0; border-bottom: 0; }
+  .admin-table td::before { content: attr(data-label); font-weight: 700; }
+  .admin-table td:empty { display: none; }
+  .admin-table td .check { margin-top: 4px; }
+  .admin-table select { max-width: none; }
+  .admin-table .inline { flex-wrap: wrap; }
+}
 
 /* accounts (auth screen, signed-in hints) */
 .link { background: none; border: 0; padding: 0; text-decoration: underline; color: inherit; }
@@ -341,15 +491,22 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* ---- mobile drawer for the office topbar (phase 12 responsiveness) ---- */
 .tb-menu { display: none; pointer-events: auto; }
 .tb-drawer { display: none; }
-.drawer-row { width: 100%; text-align: left; }
+.drawer-row { width: 100%; text-align: left; display: flex; align-items: center; gap: 8px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+/* the rows used to sit on the UA button face — grey on grey at ~1.7:1 (ui-refresh #6).
+   Hover follows the selected-chip convention (amber + dark ink) so it stays >= 4.5:1
+   under both the base and the handheld skin */
+.drawer-row:hover { background: var(--amber); border-color: var(--amber); color: #2a1d05; }
+.drawer-row:active { transform: translateY(1px); }
 .drawer-status .menu { position: static; display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .drawer-status .menu button { width: 100%; text-align: left; }
 @media (max-width: 900px) {
   .topbar .tb-actions { display: none; } /* collapsed into the drawer */
   .tb-menu { display: inline-block; min-width: 44px; min-height: 44px; font-size: 18px; }
   .tb-drawer {
-    position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 8px; z-index: 40;
-    width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 84px); overflow: auto;
+    /* anchored below the header itself (it can wrap taller than one row); inside the
+       header's stacking context, so it paints above the meeting workspace too */
+    position: absolute; top: 100%; right: 8px; z-index: 40;
+    width: min(300px, calc(100vw - 16px)); max-height: calc(100dvh - 100% - 16px); overflow: auto;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
     padding: 10px; display: none; gap: 6px; box-shadow: 0 6px 0 #1a1526;
   }
@@ -381,20 +538,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   --nav-muted: #a49fc4;
   --nav-accent: #3cc9b0;
 }
-/* The office is a two-column grid: sidebar + workspace. The meeting video layer shares
-   office-main's grid cell, so the meeting UI is a SIBLING of the office viewport with the
-   exact same box — video geometry can never depend on the tilemap renderer, and the layer
-   (empty when no conversation) never sizes the office. docs/decisions/0020. */
-.office { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 100%; }
-.office-main { grid-row: 1; grid-column: 2; min-width: 0; position: relative; }
+/* The office is a grid: row 1 is the in-flow office header (room, connection, status,
+   office actions), row 2 the viewport. The meeting video layer shares the viewport's grid
+   cell, so the meeting UI is a SIBLING of the office viewport with the exact same box —
+   video geometry can never depend on the tilemap renderer and can never overlap the
+   header — and the layer (empty when no conversation) never sizes the office.
+   docs/decisions/0020 + 0021. */
+.office { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.office-main { grid-row: 2; grid-column: 2; min-width: 0; min-height: 0; position: relative; }
 /* No z-index here: office-main and the layer create no stacking context, so the meeting
    UI keeps its own ladder (topbar 41 > dock pill 45 > meeting 30 > dock 6) exactly as
    before. pointer-events: none lets the empty layer sit over the map without blocking it;
    every direct child re-enables interaction for its own box. */
-.meeting-layer { grid-row: 1; grid-column: 2; position: relative; pointer-events: none; }
+.meeting-layer { grid-row: 2; grid-column: 2; position: relative; pointer-events: none; }
+/* transient notifications live above both workspaces (meeting 30, header 41, drawer 40) */
+.office-overlays { grid-row: 2; grid-column: 2; position: relative; pointer-events: none; z-index: 32; }
+.office-overlays > * { pointer-events: auto; }
 .meeting-layer > * { pointer-events: auto; }
 .office-sidebar {
-  grid-row: 1; grid-column: 1;
+  grid-row: 1 / -1; grid-column: 1;
   width: 280px; display: flex; flex-direction: column; min-height: 0;
   background: var(--nav-bg); color: var(--nav-ink); border-right: 1px solid var(--nav-line);
   font-size: 14px;
@@ -508,15 +670,32 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .scrim { z-index: 70; }
 .office-sidebar .sb-muted { color: #b7b3d1; }
 
-/* full meeting view (roadmap §2.3): big speaker + slideable rail / grid / focus */
-.meeting { position: absolute; inset: 0; z-index: 30; border-radius: 0; background: #0b0817f5; display: grid; grid-template-rows: auto 1fr; gap: 10px; padding: 14px; border-radius: 14px; }
-.meeting-head { display: flex; align-items: center; gap: 10px; }
-.meeting-live { color: var(--teal); font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+/* Meeting workspace (docs/decisions/0021, roadmap §2.3): header / body (stage +
+   participant panel) / control bar. The three rows are bounded — minmax(0,1fr) and
+   min-height:0 down the chain — so video min-content can never push the rail or the
+   controls out of the box (the old view clipped its bottom row). */
+.meeting { position: absolute; inset: 0; z-index: 30; background: #241c15; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 12px 40px #000a; }
+.meeting-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.meeting-head button.chip { white-space: nowrap; }
+.meeting-live { color: var(--teal); font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meeting-state { font-size: 12px; }
+.meeting-state.ok { color: var(--teal); border-color: var(--teal); }
+.meeting-state.bad { color: #ff9a92; border-color: var(--red); }
 .meeting-layouts { display: flex; gap: 6px; margin-left: auto; }
 .chip.on { outline: 2px solid var(--teal); }
-.meeting-speaker { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-height: 0; }
+
+/* body: stage + participant panel */
+.meeting-body { min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.meeting-body.with-people { grid-template-columns: minmax(0, 1fr) 260px; }
+.meeting-stage { min-height: 0; min-width: 0; display: grid; }
+.meeting-speaker { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
 .meeting-big { min-height: 0; display: grid; }
-.meeting-big .tile.big { width: 100%; height: 100%; aspect-ratio: auto; }
+/* ANY tile on the stage fills the stage box. With the tile's own 16/10 aspect the camera
+   stage overflowed its minmax(0,1fr) row and buried the rail and the control bar (Leave
+   included) whenever the participant panel was hidden — the blocker frame 02. A camera
+   video covers the box; a shared screen contains so text is never cropped. */
+.meeting-big .tile { width: 100%; height: 100%; aspect-ratio: auto; }
+.meeting-big .tile.big video { object-fit: contain; background: #000; }
 .rail-wrap { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .rail { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; min-width: 0; }
 .rail .gtile { flex: 0 0 150px; scroll-snap-align: start; }
@@ -524,21 +703,107 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .gtile .tile { width: 100%; height: 100%; }
 .gtile .pin { position: absolute; top: 4px; left: 4px; z-index: 2; background: #000a; color: #fff; border: 0; border-radius: 6px; padding: 3px 5px; font-size: 12px; opacity: .85; }
 .gtile .pin[aria-pressed="true"] { outline: 2px solid var(--teal); opacity: 1; }
-.meeting-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; overflow: auto; align-content: start; }
-.chip.dock-meet { position: absolute; right: 30px; top: 4px; }
+.meeting-grid { min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; overflow: auto; align-content: start; }
 
-/* meeting view header controls + tabs + transcript */
-.dock-head { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
-.chip.on { outline: 2px solid var(--teal); }
-.meeting-head button.chip { white-space: nowrap; }
-.meeting-tabs { display: flex; gap: 6px; }
-.meeting-foot { display: grid; justify-content: center; }
-.meeting .bar { position: static; }
-.tr-panel { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-height: 0; }
+/* participant panel: list, connection state, speaking indicators */
+.meeting-people { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 10px; background: #241c1588; border: 1px solid var(--line); border-radius: 12px; }
+.meeting-people h3 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b7b3d1; }
+.meeting-people ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 6px; align-content: start; }
+.mp-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #2e2317aa; border: 1px solid transparent; }
+.mp-row.speaking { border-color: var(--teal); }
+.mp-ava { width: 30px; height: 30px; flex: none; border-radius: 10px; background: var(--teal); color: #08110f; display: grid; place-items: center; font-weight: 700; }
+.mp-name { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-name em { color: #b7b3d1; font-style: normal; font-size: 12px; margin-left: 6px; }
+.mp-flags { display: flex; gap: 6px; color: #ff9a92; }
+.mp-flags .screen { color: var(--teal); }
+
+/* control bar: one pill row of real operations (mic, camera, share, people, transcript,
+   leave) — the meeting's own controls, never the office toolbar's */
+.meeting-controls { display: flex; justify-content: center; }
+.meeting-controls .bar-row { pointer-events: auto; }
+/* in flow inside the dock (its head row, or the grid when minimized): the absolute
+   right:30px version floated over the centered emote bar (.social-controls) */
+.chip.dock-meet { justify-self: start; flex: none; }
+
+/* dock head + transcript panel */
+.dock-head { display: flex; gap: 6px; align-items: center; justify-content: flex-start; }
+.tr-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-height: 0; }
 .tr-tools { display: flex; gap: 8px; align-items: center; }
-.tr-list { list-style: none; margin: 0; padding: 8px; overflow: auto; display: grid; gap: 8px; background: #120f2488; border-radius: 10px; }
-.tr-line { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; background: #1a1630aa; }
+.tr-list { list-style: none; margin: 0; padding: 8px; overflow: auto; display: grid; gap: 8px; background: #241c1588; border-radius: 10px; }
+.tr-line { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; background: #2e2317aa; }
 .tr-line.on { outline: 2px solid var(--teal); background: #10312eaa; }
 .tr-line.interim { opacity: .6; }
 .tr-ava { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 8px; background: var(--teal); color: #08110f; display: grid; place-items: center; font-weight: 700; }
 .tr-body { font-size: 14px; overflow-wrap: anywhere; }
+
+/* tiles without a published camera: initials + an honest caption, never a bare void */
+.avatar-fallback { display: grid; place-items: center; gap: 2px; padding: 0 6px 34px; font-size: 34px; font-weight: 700; color: var(--amber); } /* 34px bottom padding keeps the initials out of the tag band */
+.avatar-fallback .cam-note { font-size: 11px; font-weight: 400; color: #b7b3d1; white-space: nowrap; position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; } /* pinned to the tile, 30px up: the name tag lives at bottom 6px and is ~19px tall, so the caption never enters its band — at any tile height (the fallback box itself is height:auto and overflows short rail tiles) */
+
+/* narrow workspaces: the participant panel becomes a drawer over the stage; the head and
+   the control bar wrap instead of overflowing */
+@media (max-width: 900px) {
+  .meeting-body.with-people { grid-template-columns: minmax(0, 1fr); }
+  .meeting-body { position: relative; }
+  .meeting-people { position: absolute; top: 0; right: 0; bottom: 0; width: min(280px, 78%); z-index: 2; background: #241c15; box-shadow: -8px 0 24px #0007; }
+}
+@media (max-width: 480px) {
+  .meeting { padding: 8px; gap: 8px; border-radius: 10px; }
+  .meeting .round { width: 40px; height: 40px; }
+  .meeting-controls .bar-row { gap: 6px; padding: 6px 8px; }
+}
+
+/* ---- side panel furniture (chat + people): title row, scope line, empty state, close ---- */
+.panel-head { display: flex; align-items: flex-start; gap: 8px; }
+.panel-head .panel-titles { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.scope-line { margin: 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.close-x { flex: none; margin-left: auto; min-width: 36px; min-height: 36px; background: none; border: 0; border-radius: 8px; color: var(--muted); font-size: 15px; line-height: 1; }
+.close-x:hover, .close-x:focus-visible { background: #241f42; color: var(--ink); }
+.chat-empty { margin: 0; padding: 16px 8px 8px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* ---- people rows: two primary actions plus an overflow menu, 36px+ targets ---- */
+/* the six former ~24px buttons clipped past the narrow phone panel; the two most used
+   stay inline and the rest fold into the row menu (the .menu pattern of the status
+   menu). .who keeps a floor so the actions wrap under the name instead of squashing it. */
+.acts { position: relative; }
+.acts button { min-width: 36px; min-height: 36px; }
+.acts .more { font-size: 18px; }
+.side .who { min-width: 96px; }
+/* the menu lives permanently in the DOM (the browser suite clicks its items by
+   accessible name) and is inert while closed: display:none drops it from the
+   a11y tree and the tab order until .open */
+.row-menu { display: none; top: calc(100% + 2px); right: 0; min-width: 190px; }
+.row-menu.open { display: block; }
+.row-menu button { min-height: 36px; }
+
+/* ---- phones (<=480px): the open panel is a full-width bottom sheet ---- */
+/* the 244x527 column covered most of the map; the sheet owns the bottom band, the tab rail
+   rides its right edge (tapping the active tab still closes) and the close X sits in the
+   head. The touch pad, minimap and social controls already hide while the panel is open. */
+@media (max-width: 480px) {
+  .side.open { top: auto; left: 0; right: 0; bottom: 0; align-items: stretch; gap: 6px; padding: 0 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .side.open .panel { flex: 1 1 auto; min-width: 0; width: auto; max-height: min(72dvh, 560px); }
+  .side.open .panel.chat { height: min(72dvh, 560px); }
+  .side.open .tabs { align-content: start; }
+  /* the sheet owns the bottom band: the media bar lives at bottom 14px, under the panel —
+     its Enable/mute buttons end up covered and their boxes intersect the chat composer's
+     Send row. Hide it with the touch pad, minimap and social controls (closing the panel
+     brings it back) */
+  .side.open ~ .bar { display: none; }
+}
+
+/* ---- meeting workspace: solo state and camera-off avatar tiles ---- */
+.meeting-solo { min-height: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; }
+.meeting-solo .solo-tile { width: min(280px, 70%); }
+.solo-title { margin: 0; font-size: 17px; font-weight: 700; }
+.solo-hint { margin: 0; font-size: 13px; color: var(--muted); }
+/* a camera-off tile draws the participant's pixel avatar (local: the editor's spec,
+   remote: the roster's) inside the base .avatar-fallback frame; the caption itself is
+   pinned 30px up the tile (see .cam-note), clear of the name tag at any tile height */
+
+/* ---- room name once: while a room's meeting workspace is open, its header already ---- */
+/* carries the room name; the office header's area pill (the only topbar pill with no
+   title attribute and no modifier class) would show the same name twice. Proximity
+   conversations keep the pill — their header says "Conversation", not the area's name.
+   The pill returns the moment the workspace closes. */
+.office:has(.meeting-layer .meeting.room) .topbar .pill:not(.warn):not(.rec-pill):not([title]) { display: none; }

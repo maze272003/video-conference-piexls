@@ -28,7 +28,7 @@ func TestTranscriptBroadcastAndHook(t *testing.T) {
 	a.Name = "Alice"
 	b := h.add(2, "member", 56*16+8, 5*16+8) // Aurora room
 	b.Name = "Bob"
-	out := h.add(3, "member", 20*16, 28*16)  // outside Aurora
+	out := h.add(3, "member", 20*16, 28*16) // outside Aurora
 	for _, p := range []*Player{a, b, out} {
 		h.consent(p, true)
 	}

@@ -30,7 +30,12 @@ class Session {
         if (getState().meetingOpen) return; // the full meeting view locks movement (Teams semantics)
         this.socket?.send(run ? { t: "in", s: seq, x: dx, y: dy, b: true } : { t: "in", s: seq, x: dx, y: dy });
       },
-      onGoto: (x, y) => this.socket?.send({ t: "go", x, y }),
+      onGoto: (x, y) => {
+        // the full meeting workspace locks movement (Teams semantics): a stray double-click
+        // on the map behind the workspace must not walk the avatar
+        if (getState().meetingOpen) return;
+        this.socket?.send({ t: "go", x, y });
+      },
       onRun: (running) => setState({ running }),
       onArea: (name) => setState({ currentArea: name }),
       onResume: () => this.socket?.send({ t: "sync" }),
@@ -280,11 +285,19 @@ class Session {
   }
   emote(kind: number) { this.socket?.send({ t: "emo", n: kind }); }
   follow(id: number) { this.socket?.send({ t: "fol", id }); }
-  /** Run next to another person (server-side path finding). */
-  goToPerson(id: number) { this.socket?.send({ t: "go", id }); }
+  /** Run next to another person (server-side path finding). Like every other movement
+   *  send, it is refused while the meeting workspace is open (Teams semantics). */
+  goToPerson(id: number) {
+    if (getState().meetingOpen) return;
+    this.socket?.send({ t: "go", id });
+  }
   /** Sidebar room rows: walk to a tile along a server-computed path (the same message a
-   *  canvas double-click sends; the server rejects unreachable or locked targets). */
-  walkTo(x: number, y: number) { this.socket?.send({ t: "go", x, y }); }
+   *  canvas double-click sends; the server rejects unreachable or locked targets). Also
+   *  refused while the meeting workspace is open — the sidebar is never covered by it. */
+  walkTo(x: number, y: number) {
+    if (getState().meetingOpen) return;
+    this.socket?.send({ t: "go", x, y });
+  }
   wave(id: number) { this.socket?.send({ t: "wave", id }); }
   hand(up: boolean) { this.handWanted = up; this.handAskedAt = Date.now(); this.socket?.send({ t: "hand", b: up }); }
   /** H key and the hand button: invert what was last asked for, so quick presses do not repeat a raise. */

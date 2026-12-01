@@ -43,6 +43,7 @@ export function OfficeScreen() {
   const [drawer, setDrawer] = useState(false);
   const [nav, setNav] = useState(false); // mobile sidebar drawer (< 700px)
   const [inviting, setInviting] = useState(false); // lifted: must render outside the drawer (display:none when closed)
+  const menuBtn = useRef<HTMLButtonElement>(null); // the ☰ toggle: Escape returns focus to it
 
   useEffect(() => {
     if (!host.current) return;
@@ -53,7 +54,7 @@ export function OfficeScreen() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.key !== "?" || (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) || document.querySelector(".scrim, .editor")) return;
+      if (e.key !== "?" || (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) || document.querySelector(".scrim, .editor, .meeting")) return;
       setDialog("keys");
     };
     window.addEventListener("keydown", k);
@@ -66,32 +67,62 @@ export function OfficeScreen() {
     return () => clearTimeout(timer);
   }, [announcement]);
 
+  useEffect(() => {
+    if (!drawer) return;
+    // the header drawer follows the same dismissal contract as the status menu (ui-refresh #5):
+    // a pointerdown outside it (the ☰ toggle counts as inside, so its own click still toggles),
+    // Escape wherever focus is, and any dialog taking the layer (tilework:modal-open)
+    const down = (e: PointerEvent) => {
+      const el = document.getElementById("tb-drawer");
+      if (el?.contains(e.target as Node) || menuBtn.current?.contains(e.target as Node)) return;
+      setDrawer(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setDrawer(false);
+      menuBtn.current?.focus(); // focus returns to the toggle, wherever it was in the drawer
+    };
+    const modalOpen = () => setDrawer(false);
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    window.addEventListener("tilework:modal-open", modalOpen);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("tilework:modal-open", modalOpen);
+    };
+  }, [drawer]);
+
   return (
     <div className={"office" + (editing ? " editing" : "")}>
       <OfficeSidebar drawer={nav} onCloseDrawer={() => setNav(false)} onOpenSettings={() => setDialog("settings")} onOpenInvite={() => setInviting(true)} />
       {nav && <div className="nav-scrim" onClick={() => setNav(false)} aria-hidden="true" />}
-      <main className="office-main">
-        <div className="stage" ref={host} role="application" aria-label={t("map.label")} />
-        <header className="topbar">
-          <button className="btn tb-nav" aria-label={t("nav.openMenu")} aria-expanded={nav} aria-controls="office-sidebar" onClick={() => setNav(!nav)}>
-            <SidebarIcon />
-          </button>
-          <OrgSwitcher />
-          <NotificationBell />
-          <strong className="brand">{office || t("app.name")}</strong>
-          {area && <span className="pill">{area}</span>}
-          <RecordingIndicator />
-          {demo && <span className="pill" title={t("demo.reset", { time: new Date(demo.nextReset * 1000).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) })}>{t("demo.pill")}</span>}
-          {conn !== "open" && conn !== "connecting" && <span className="pill warn" role="status">{conn === "replaced" ? t("conn.replaced") : t("conn.reconnecting")}</span>}
-          <span className="spacer" />
-          <div className="tb-actions">
-            <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}>?</button>
-            <AdminButton onOpen={() => setDialog("admin")} />
-            {(role === "admin" || mapEdit) && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
-            <StatusMenu />
-          </div>
-          <button className="btn tb-menu" aria-expanded={drawer} aria-controls="tb-drawer" aria-label={t("menu.open")} onClick={() => setDrawer(!drawer)}>☰</button>
-        </header>
+      {/* The office header is an in-flow grid row above the viewport (docs/decisions/0021):
+          room name, connection, status and office actions live here in every state, so the
+          meeting workspace can never paint over or interleave with them. */}
+      <header className="topbar">
+        <button className="btn tb-nav" aria-label={t("nav.openMenu")} aria-expanded={nav} aria-controls="office-sidebar" onClick={() => setNav(!nav)}>
+          <SidebarIcon />
+        </button>
+        <OrgSwitcher />
+        <NotificationBell />
+        <strong className="brand">{office || t("app.name")}</strong>
+        {area && <span className="pill">{area}</span>}
+        <RecordingIndicator />
+        {demo && <span className="pill" title={t("demo.reset", { time: new Date(demo.nextReset * 1000).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" }) })}>{t("demo.pill")}</span>}
+        {conn !== "open" && conn !== "connecting" && <span className="pill warn" role="status">{conn === "replaced" ? t("conn.replaced") : t("conn.reconnecting")}</span>}
+        <span className="spacer" />
+        <div className="tb-actions">
+          <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}>?</button>
+          <AdminButton onOpen={() => setDialog("admin")} />
+          {(role === "admin" || mapEdit) && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
+          <StatusMenu />
+        </div>
+        <button ref={menuBtn} className="btn tb-menu" aria-expanded={drawer} aria-controls="tb-drawer" aria-label={t("menu.open")} onClick={() => setDrawer(!drawer)}>☰</button>
+        {/* The phone drawer lives INSIDE the header: position:absolute top:100% anchors it
+            below the header (correct however tall the wrapping header renders) and keeps it
+            in the header's stacking context, painting above the meeting workspace. As a
+            child of .office it resolved top:100% against the whole office and landed off-screen. */}
         <div id="tb-drawer" className={"tb-drawer" + (drawer ? " open" : "")} role="menu" aria-label={t("menu.open")}>
           <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("keys"); }}>❓ {t("keys.open")}</button>
           <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("settings"); }}>⚙ {t("settings.title")}</button>
@@ -99,6 +130,31 @@ export function OfficeScreen() {
           {(role === "admin" || mapEdit) && !editing && <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setEditing(true); }}>{t("editor.open")}</button>}
           <div className="drawer-status"><StatusMenu drawer /></div>
         </div>
+      </header>
+      <main className="office-main">
+        <div className="stage" ref={host} role="application" aria-label={t("map.label")} />
+        <SidePanel />
+        {!editing && <SocialControls />}
+        {!editing && <Minimap />}
+        {!editing && <TouchPad />}
+        {editing && <MapEditor onClose={() => setEditing(false)} />}
+        <MediaBar onEnable={() => setDialog("media")} onSettings={() => setDialog("settings")} />
+        {debug && <DebugHud />}
+      </main>
+      {/* Meeting video layer (docs/decisions/0020 + 0021): a SIBLING of the office viewport,
+          never a child of it. It shares the viewport's grid cell (row 2, strictly below the
+          in-flow header), so its box is the office viewport's box by construction — no
+          coordinate or clipping coupling with the tilemap renderer and no overlap with the
+          office header's controls. */}
+      <div className="meeting-layer">
+        <VideoDock />
+        <SpotlightDock />
+      </div>
+      {/* Transient notifications (admin announcements, recording state, toasts): a third
+          sibling in the viewport's grid cell, painted above both workspaces (z 32 < header
+          41 / drawer 40) so an open call never hides them — the same sibling-layer pattern
+          as the meeting layer, no coupling with the tilemap renderer. */}
+      <div className="office-overlays">
         {announcement && (
           <div className="announce" role="alert">
             <span aria-hidden="true">📣</span> <b>{announcement.name}</b> <span>{announcement.text}</span>
@@ -106,21 +162,7 @@ export function OfficeScreen() {
           </div>
         )}
         <RecordingBanner />
-        <SidePanel />
-        {!editing && <SocialControls />}
-        {!editing && <Minimap />}
-        {!editing && <TouchPad />}
-        {editing && <MapEditor onClose={() => setEditing(false)} />}
-        <MediaBar onEnable={() => setDialog("media")} onSettings={() => setDialog("settings")} />
         {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
-        {debug && <DebugHud />}
-      </main>
-      {/* Meeting video layer (docs/decisions/0020): a SIBLING of the office viewport, never a
-          child of it. It shares .office-main's grid cell, so its box is the office viewport's
-          box by construction — no coordinate or clipping coupling with the tilemap renderer. */}
-      <div className="meeting-layer">
-        <VideoDock />
-        <SpotlightDock />
       </div>
       {dialog === "media" && <MediaDialog onClose={() => setDialog("")} />}
       {inviting && activeOrg && <InviteMembersDialog orgSlug={activeOrg.slug} onClose={() => setInviting(false)} />}

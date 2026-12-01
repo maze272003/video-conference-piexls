@@ -55,7 +55,7 @@ export async function run(ctx) {
     await waitFor(() => u.page.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 10000, what: "dashboard" });
     // the wizard's Skip-for-now leaves the org office-less; create a workspace then enter it
     const orgSlug = (await u.page.evaluate(() => fetch("/api/me").then((r) => r.json()))).activeOrg.slug;
-    await fetch(APP.replace(/:\d+$/, "") + ":18080/api/orgs/" + orgSlug + "/workspaces", { method: "POST", headers: { "Content-Type": "application/json", Cookie: "tilework_session=" + u.cookie }, body: JSON.stringify({ name: "Main Office", access: "org" }) }).catch(() => {});
+    await fetch(APP + "/api/orgs/" + orgSlug + "/workspaces", { method: "POST", headers: { "Content-Type": "application/json", Cookie: "tilework_session=" + u.cookie }, body: JSON.stringify({ name: "Main Office", access: "org" }) }).catch(() => {});
     await u.page.reload({ waitUntil: "domcontentloaded" });
     await waitFor(() => u.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => /Enter/.test(b.textContent))), { timeout: 20000, what: "enter button" });
     await u.page.evaluate(() => [...document.querySelectorAll("button")].find((b) => /^Enter/.test(b.textContent.trim()))?.click());
