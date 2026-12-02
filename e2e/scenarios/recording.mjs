@@ -95,6 +95,49 @@ export async function run(ctx) {
       && member.page.evaluate(() => window.__tilework?.state?.conv?.kind === "r"), { timeout: 25000, what: "both in the room group" });
     check("both pages are in the Aurora room group", true);
 
+    // the recordings entry is offered on a configured server (this server runs with
+    // TILEWORK_EGRESS_DIR set; meeting-layer covers the unconfigured case). The meeting
+    // view's chip needs live media tiles, which this scenario's fake-SFU mode never
+    // produces, so the sidebar entry — gated by the same server cfg.rec flag — is the
+    // real control that opens the room's dialog here.
+    await owner.page.evaluate(() => [...document.querySelectorAll(".office-sidebar .sb-item")].find((b) => b.textContent.includes("Main Office"))?.click());
+    await waitFor(() => owner.page.evaluate(() => !!document.querySelector('.office-sidebar .sb-act[aria-label^="Recordings for"]')), { what: "workspace rooms listed" });
+    check("the recordings entry is offered when recording is configured",
+      await owner.page.evaluate(() => !!document.querySelector('.office-sidebar .sb-act[aria-label^="Recordings for"]')),
+      "entry missing on a configured server");
+
+    // the dialog surfaces the server's real reason: the start POST is stubbed in the
+    // page with the exact bodies recording.go sends, so both 503 variants are covered
+    // without disturbing the real egress flow below (GETs and the /stop POST pass through)
+    await clickText(owner.page, ".sb-act", "Recordings for Aurora");
+    await waitFor(() => owner.page.evaluate(() => document.querySelector('[role=dialog]')?.getAttribute("aria-label")?.includes("Recordings") ?? false), { what: "recordings dialog" });
+    const stub = (error) => owner.page.evaluate((error) => {
+      window.__origFetch = window.__origFetch || window.fetch;
+      window.fetch = (u, o) => String(u).endsWith("/recordings") && o && o.method === "POST"
+        ? Promise.resolve(new Response(JSON.stringify({ error }), { status: 503, headers: { "Content-Type": "application/json" } }))
+        : window.__origFetch(u, o);
+    }, error);
+    const unstub = () => owner.page.evaluate(() => { if (window.__origFetch) { window.fetch = window.__origFetch; window.__origFetch = null; } });
+    const readDialogError = () => owner.page.evaluate(() => document.querySelector('[role=dialog] .error')?.textContent || "");
+    for (const [error, phrase] of [
+      ["recording backend unavailable", "unreachable"],
+      ["recording is not configured on this server", "not configured"],
+    ]) {
+      await stub(error);
+      await clickText(owner.page, "button.primary", "Start recording");
+      let text = "";
+      try {
+        text = await waitFor(async () => {
+          const s = await readDialogError();
+          return s.toLowerCase().includes(phrase) ? s : false;
+        }, { timeout: 5000, what: "dialog error: " + phrase });
+      } catch {
+        text = await readDialogError(); // report what the dialog actually said
+      }
+      check("the dialog shows the server's reason (" + error + ")", text.toLowerCase().includes(phrase), text);
+      await unstub();
+    }
+
     // owner starts the recording through the API; consent reaches the room group
     const started = await fetch(API + base + "/recordings", { method: "POST", headers: H(owner.cookie) }).then((r) => r.json());
     check("the moderator starts the recording", typeof started.id === "number" && started.status === "running", JSON.stringify(started));

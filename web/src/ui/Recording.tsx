@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { setState, useStore } from "../store";
 import { t } from "../i18n";
+import { recordingErrorKey } from "./recordingErrors";
 import { Modal } from "./Modal";
 
 /** Recording awareness UI (roadmap §2.1): consent banner, live indicator and the
@@ -113,7 +114,12 @@ export function RoomRecordingsDialog(props: { orgSlug: string; wsSlug: string; r
       if (kind === "start") r = await fetch(base, { method: "POST" });
       else if (kind === "stop") r = await fetch(`${base}/${id}/stop`, { method: "POST" });
       else r = await fetch(`/api/orgs/${orgSlug}/recordings/${id}`, { method: "DELETE" });
-      if (!r.ok) setErr(t("rec.actionFailed"));
+      if (!r.ok) {
+        // the server sends its reason as {"error": "..."} — show it instead of one
+        // generic sentence; unmapped bodies and parse failures keep the generic text
+        const body: unknown = await r.json().catch(() => null);
+        setErr(t(recordingErrorKey(body) ?? "rec.actionFailed"));
+      }
     } catch {
       setErr(t("rec.actionFailed"));
     }
