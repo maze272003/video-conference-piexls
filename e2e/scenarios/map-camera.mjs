@@ -119,6 +119,12 @@ export async function run(ctx) {
       return Math.max(Math.min(ox, stepCss - ox), Math.min(oy, stepCss - oy));
     }));
     check("camera: while walking, the camera stays on the art grid (no pixel wobble)", aligned < 0.02, `worst offset ${aligned.toFixed(3)} px of a ${stepCss.toFixed(2)} px art pixel`);
+    const cell = await z.page.evaluate(() => {
+      const v = window.__tilework.view;
+      const spr = v.ents.get(v.meId)?.spr;
+      return { w: spr?.texture.width ?? 0, h: spr?.texture.height ?? 0 };
+    });
+    check("art: avatar cells are 36x52 art px", cell.w === 36 && cell.h === 52, JSON.stringify(cell));
     try { await z.page.close(); } catch { /* already gone */ }
     try { await z.ctx.close(); } catch { /* already gone */ }
 

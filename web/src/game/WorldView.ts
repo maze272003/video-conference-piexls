@@ -667,6 +667,8 @@ export class WorldView {
     const frames = avatarFrames(p?.av ?? DEFAULT_AV);
     const spr = new Sprite(frames[0][0]);
     spr.anchor.set(0.5, FEET_Y / CELL_H);
+    // the sheet is painted at ART px per world px: draw it back down at world scale
+    spr.scale.set(1 / ART);
     this.entLayer.addChild(spr);
     const label = new Container();
     const dot = new Graphics();
@@ -988,7 +990,7 @@ export class WorldView {
       e.spr.texture = tex;
       e.spr.position.set(px, py);
       e.spr.zIndex = e.y;
-      const ly = sy - (CELL_H - 2) * S * 0.9;
+      const ly = sy - (CELL_H / ART - 2) * S * 0.9;
       if (e.label.x !== sx || e.label.y !== ly) changed = true; // name tags move in screen pixels
       e.label.position.set(sx, ly);
       if (e.drawnStatus !== e.status || e.drawnConv !== e.inConv || e.drawnShare !== e.sharing) this.drawDot(e);
@@ -1005,7 +1007,7 @@ export class WorldView {
       const e = this.ents.get(id);
       if (!e || now >= bubble.until) { bubble.text.destroy(); this.emotes.delete(id); changed = true; continue; }
       bubble.text.visible = e.label.visible;
-      bubble.text.position.set(e.x * S + this.camX, e.y * S + this.camY - CELL_H * S - 28);
+      bubble.text.position.set(e.x * S + this.camX, e.y * S + this.camY - (CELL_H / ART) * S - 28);
     }
 
     // area labels
