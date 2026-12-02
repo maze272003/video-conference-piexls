@@ -6,6 +6,7 @@ import { avatarFrames, FEET_Y, CELL_H, type AvatarFrames } from "./avatars";
 import { petFrames, PET_FEET_Y, PET_H, type PetFrames } from "./pets";
 import { followOwner, newPet, type PetState } from "./petFollow";
 import { bakeMap } from "./mapArt";
+import { ART } from "./art/pixel";
 
 const T = 16;
 // Reference view in world pixels. A 240x160 handheld screen would be 15x10 tiles; an office wants a little more room.
@@ -742,7 +743,7 @@ export class WorldView {
     const idleHop = !s.moving && now - s.restSince > 1500 && now % 2600 < 140; // a little hop now and then
     const ph = s.moving ? [1, 0, 2, 0][Math.floor((now / 1000) * 10) & 3] : idleHop ? 1 : 0;
     const tex = e.petFrames![s.dir]?.[ph] ?? e.petFrames![0][0];
-    const px = Math.round(s.px), py = Math.round(s.py) - (idleHop ? 1 : 0);
+    const px = Math.round(s.px * ART) / ART, py = Math.round((s.py - (idleHop ? 1 : 0)) * ART) / ART;
     const changed = tex !== pet.texture || px !== pet.x || py !== pet.y;
     pet.texture = tex;
     pet.position.set(px, py);
@@ -886,8 +887,18 @@ export class WorldView {
     this.dirty = true;
     if (!this.app) return;
     const { width, height } = this.app.screen;
-    // integer zoom keeps pixel art crisp; the reference view is a handheld-style screen scaled by whole numbers
-    this.S = Math.max(2, Math.min(6, Math.floor(Math.min(width / VIEW_REF_W, height / VIEW_REF_H))));
+    // One art pixel must cover a whole number of backing-store pixels, or pixel widths wobble
+    // while walking (a 1.25x display made art pixels 6.25 device px wide). k = device px per
+    // art pixel. Bounds: at least the reference view (upper), never a view whose half-extents
+    // pass the server's area of interest (Chebyshev 256 world px: view width = Wdev/(2k) so
+    // k >= Wdev/1024), never absurdly large (6). If the bounds cross, AOI safety wins.
+    const r = this.app.renderer.resolution;
+    const Wdev = width * r, Hdev = height * r;
+    const AOI = 256; // server world.go: AOICells (2) * CellPx (128)
+    const upper = Math.floor(Math.min(Wdev / (VIEW_REF_W * ART), Hdev / (VIEW_REF_H * ART)));
+    const lower = Math.ceil(Math.max(Wdev, Hdev) / (AOI * 4));
+    const k = Math.max(1, Math.min(6, Math.max(lower, upper)));
+    this.S = (k * ART) / r;
     this.world.scale.set(this.S);
   }
 
@@ -922,11 +933,14 @@ export class WorldView {
     let cx = W / 2 - rx * S, cy = H / 2 - ry * S;
     cx = mw <= W ? (W - mw) / 2 : Math.min(0, Math.max(W - mw, cx));
     cy = mh <= H ? (H - mh) / 2 : Math.min(0, Math.max(H - mh, cy));
+    // snap the camera to the art grid: pixels keep even widths while the world scrolls
+    const step = S / ART; // one art pixel in CSS px
+    const gx = Math.round(cx / step) * step, gy = Math.round(cy / step) * step;
     let changed = this.dirty;
     this.dirty = false;
-    if (Math.round(cx) !== this.camX || Math.round(cy) !== this.camY) changed = true;
-    this.camX = Math.round(cx);
-    this.camY = Math.round(cy);
+    if (gx !== this.camX || gy !== this.camY) changed = true;
+    this.camX = gx;
+    this.camY = gy;
     this.world.position.set(this.camX, this.camY);
 
     const walkRate = this.eco ? 5 : 8;
@@ -969,7 +983,7 @@ export class WorldView {
         hop = beat & 1 ? -1 : 0;
       }
       const tex = e.frames[dir]?.[phase] ?? e.frames[0][0];
-      const px = Math.round(e.x), py = Math.round(e.y) + hop;
+      const px = Math.round(e.x * ART) / ART, py = Math.round((e.y + hop) * ART) / ART;
       if (tex !== e.spr.texture || px !== e.spr.x || py !== e.spr.y) changed = true;
       e.spr.texture = tex;
       e.spr.position.set(px, py);
@@ -981,7 +995,7 @@ export class WorldView {
       if (e.speaking) {
         if (!e.ring) { e.ring = new Graphics(); this.world.addChildAt(e.ring, 1); }
         e.ring.clear().ellipse(0, 0, 9, 4).stroke({ color: 0x3cc9b0, width: 1.5 });
-        e.ring.position.set(Math.round(e.x), Math.round(e.y) - 1);
+        e.ring.position.set(Math.round(e.x * ART) / ART, Math.round(e.y * ART) / ART - 1);
         e.ring.visible = true;
       }
     }

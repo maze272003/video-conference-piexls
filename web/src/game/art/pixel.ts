@@ -4,6 +4,9 @@ export type Ctx = CanvasRenderingContext2D;
 
 export const OUT = "#1a1526"; // shared outline colour (a deep violet-black, never pure black)
 
+/** Art pixels per world pixel. Painters draw at this density; sprites scale back by 1/ART. */
+export const ART = 2;
+
 export function rgb(c: string): [number, number, number] {
   const n = parseInt(c.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];

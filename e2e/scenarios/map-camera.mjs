@@ -1,5 +1,5 @@
 // Phase 12 verification: map hide/show state preservation + camera drag within its container.
-import { check, summary, resetChecks, launch, waitFor, APP, walkTo } from "../lib.mjs";
+import { check, summary, resetChecks, launch, waitFor, APP, walkTo, joinAs } from "../lib.mjs";
 
 const clickText = (page, sel, text) => page.evaluate((sel, text) => {
   const b = [...document.querySelectorAll(sel)].find((x) => x.textContent.includes(text));
@@ -84,6 +84,43 @@ export async function run(ctx) {
       return { label: document.querySelector(".map-toggle")?.getAttribute("aria-label") ?? "", same: !!cv, w: cv ? cv.offsetWidth : -1 };
     });
     check("Show Map restores the same live minimap (no re-init)", shown.label && /hide/i.test(shown.label) && shown.same && shown.w > 50, JSON.stringify(shown));
+
+    // --- HD art round: zoom is device-pixel exact and never reaches past the AOI ---
+    const z = await joinAs(browser, "Zoom" + stamp, { viewport: { width: 2560, height: 800, deviceScaleFactor: 1.25 } });
+    const zoom = await z.page.evaluate(() => {
+      const v = window.__tilework.view;
+      return { S: v.S, r: v.app.renderer.resolution, W: v.app.screen.width, H: v.app.screen.height };
+    });
+    const kDev = (zoom.S * zoom.r) / 2; // device px per art pixel (ART = 2)
+    check("zoom: one art pixel is a whole number of device pixels", Math.abs(kDev - Math.round(kDev)) < 0.02, `S=${zoom.S} r=${zoom.r} -> ${kDev} device px per art px`);
+    const halfW = zoom.W / zoom.S / 2, halfH = zoom.H / zoom.S / 2;
+    check("zoom: the view never reaches past the server's 256px area of interest", halfW <= 256.5 && halfH <= 256.5, `half-extents ${halfW.toFixed(0)}x${halfH.toFixed(0)} world px`);
+    // The spawn sits in the camera's clamped top-left corner, so a walk from there never pans
+    // the camera (the check would pass despite the bug). Walk to the open desks floor first:
+    // from there a rightward walk pans the camera on every zoom this window can pick.
+    await walkTo(z, 32 * 16 + 8, 7 * 16 + 8);
+    const cam = await z.page.evaluate(() => new Promise((resolve) => {
+      const v = window.__tilework.view;
+      const out = [];
+      const t0 = performance.now();
+      const tick = () => {
+        out.push([v.camX, v.camY]);
+        if (performance.now() - t0 < 1200) requestAnimationFrame(tick);
+        else { v.setDirection(0, 0); resolve(out); }
+      };
+      v.setDirection(1, 0);
+      requestAnimationFrame(tick);
+    }));
+    const stepCss = zoom.S / 2; // one art pixel in CSS px
+    // worst offset across samples and axes (Math.max on both: one aligned axis or one aligned
+    // frame must not mask the wobble on the other)
+    const aligned = Math.max(...cam.map(([x, y]) => {
+      const ox = Math.abs(((x % stepCss) + stepCss) % stepCss), oy = Math.abs(((y % stepCss) + stepCss) % stepCss);
+      return Math.max(Math.min(ox, stepCss - ox), Math.min(oy, stepCss - oy));
+    }));
+    check("camera: while walking, the camera stays on the art grid (no pixel wobble)", aligned < 0.02, `worst offset ${aligned.toFixed(3)} px of a ${stepCss.toFixed(2)} px art pixel`);
+    try { await z.page.close(); } catch { /* already gone */ }
+    try { await z.ctx.close(); } catch { /* already gone */ }
 
     // --- camera drag: two users, cameras on, drag B's tile by its name tag ---
     const b1 = await register(browser, "cam1" + stamp + "@example.com");
