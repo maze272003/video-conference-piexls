@@ -123,11 +123,6 @@ export function JoinScreen() {
               <button className="primary" disabled={busy || !name.trim()} aria-describedby={!name.trim() ? "join-enter-hint" : undefined}>{t("join.enter")}</button>
               {!name.trim() && <p className="join-hint" id="join-enter-hint">{t("join.nameHint")}</p>}
             </div>
-            {!authed && (
-              <p className="auth-links">
-                <button type="button" className="link" onClick={() => setState({ phase: "auth" })}>{t("auth.tab.login")}</button>
-              </p>
-            )}
           </div>
           <div className="join-customize">
             <button type="button" className="join-disclosure" aria-expanded={customOpen} aria-controls="join-avatar-panel" onClick={() => setCustomOpen(!customOpen)}>

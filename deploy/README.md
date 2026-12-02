@@ -63,10 +63,13 @@ Nothing here is billed while you stay inside the Always Free limits. The micro V
 
 Room moderators can record meetings (audio-only MP4). The stack runs a `redis` service and an `egress` container: livekit-server dispatches egress jobs over Redis (one shared DB, mandatory) and the egress container writes files into the shared `egress-data` volume, which the app server reads for playback and the retention janitor cleans after `RECORDING_RETENTION_DAYS` (default 30).
 
-- **One-time volume init:** the named volume starts root-owned; both containers run as uid/gid 65532. Initialize it once after `docker compose up -d`: `docker compose run --rm --user 0 redis chown -R 65532:65532 /egress` (the redis image has the tool; the distroless app image does not).
-- **Version pinning:** `EGRESS_IMAGE` (default `livekit/egress:v1.13.7`) must be bumped in lockstep with the livekit-server pin. Re-run the e2e suite after bumping.
+- **One-time volume init:** the named volume starts root-owned. Initialize it once after `docker compose up -d` (the redis service mounts the volume only so this command can reach it; the app image has no shell):
+  `docker compose run --rm --user 0 redis sh -c 'chown -R 1001:65532 /egress && chmod -R 2775 /egress'`
+  Identities: the egress container runs as the image's own `egress` user (uid 1001 — overriding it breaks its entrypoint and pulse-audio), the app image runs as uid/gid 65532. The directory is group-owned by 65532 with the setgid bit, so files the egress writes land group-65532 and the app can read and delete them.
+- **Version pinning:** `EGRESS_IMAGE` (default `livekit/egress:v1.13.0`) must be bumped in lockstep with the livekit-server pin — the egress image publishes minor tags only (`v1.13.0`, not `v1.13.x` patches), so match the minor version. Re-run the e2e suite after bumping.
 - **Capacity (targets until measured on your hardware, see the honesty rules):** expect the egress container to add roughly 0.3–0.5 CPU cores per concurrent audio-only recording and ~1.5 GB resident (the image ships Chrome and GStreamer even though audio-only composites skip the browser); disk grows at roughly 14 MB per recording hour (24 kbps Opus inside MP4, measured bitrate to be confirmed). The compose bring-up spike (ADR 0019) replaces these estimates with measurements.
-- **Disabling recording:** remove `TILEWORK_EGRESS_DIR` from the app service; the API then answers 503 and the UI hides the controls.
+- **Disabling recording:** remove `TILEWORK_EGRESS_DIR` from the app service; the API then answers 503. The recordings dialog keeps its controls and shows its generic "The recording action failed. Try again." text — it does not surface the server's reason.
+- **Local stack:** the local evaluation compose (`docker-compose.local.yml`) has no recording backend (its LiveKit runs `--dev` without redis, and egress dispatch requires redis). To record on a plain localhost stack add the override: `docker compose -f deploy/docker-compose.local.yml -f deploy/docker-compose.local.recording.yml up -d --build`, run the one-time volume init above against the same file pair, and verify with the standalone browser check `e2e/verify-compose-recording.mjs` (see its header for usage).
 
 ### Operations
 

@@ -30,6 +30,15 @@ type rig struct {
 
 func newRig(t *testing.T, mutate func(*config.Config)) *rig {
 	t.Helper()
+	return newRigMedia(t, mutate, media.New(media.Config{}, slog.New(slog.NewTextHandler(io.Discard, nil))))
+}
+
+// newRigMedia is newRig with the SFU client injected. Tests that need a specific media
+// client (the recording rig's fake SFU) must pass it here instead of overwriting
+// rig.srv.media after New: the background goroutines spawned by New read that field,
+// and a post-hoc swap is a data race (found by go test -race on the Windows host).
+func newRigMedia(t *testing.T, mutate func(*config.Config), md *media.Client) *rig {
+	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +56,7 @@ func newRig(t *testing.T, mutate func(*config.Config)) *rig {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	srv := New(ctx, cfg, log, st, media.New(media.Config{}, log))
+	srv := New(ctx, cfg, log, st, md)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	return &rig{t: t, ts: ts, st: st, cfg: cfg, srv: srv}

@@ -74,6 +74,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .join-form { width: min(680px, 100%); }
   .join-main { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 20px; align-items: start; }
 }
+/* iPhone-SE-class widths (320x568): the frame and card paddings pushed the page one line
+   past the viewport (576 vs 568, ux critic) — tighten them so Enter stays reachable with
+   zero scroll there too; the 390px contract is untouched above this width */
+@media (max-width: 360px) {
+  .join { padding: 10px; }
+  .join-card { padding: 18px; gap: 10px; }
+}
 .run-toggle.on { outline: 2px solid var(--amber); }
 .tile .vol { position: absolute; top: 4px; right: 4px; background: #000a; color: #fff; border: 0; border-radius: 6px; font-size: 13px; line-height: 1; padding: 3px 4px; opacity: .8; }
 .tile .vol:hover, .tile .vol:focus-visible { opacity: 1; }
@@ -296,6 +303,28 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
    panel offset no longer depends on width); the map editor's paint layer stays on top of it
    while editing */
 @media (max-width: 900px) { .panel { width: 250px; } .dock { width: 46vw; } .side { top: 12px; z-index: 7; } .office.editing .side { z-index: auto; } .social-controls.open { z-index: 8; } }
+/* The dock never runs under the open people/chat panel. The width rules above were
+   written when the dock overlayed the whole viewport; since the meeting layer moved into
+   the office-main grid cell (ADR 0021) the dock's right edge reaches into .side's column
+   at mid widths, and the open panel (z-index 7) swallows clicks meant for the dock's
+   share controls — the rooms e2e scenario caught the Expand chip exactly so at the CI
+   viewport 800x450 (probe: elementFromPoint at the chip returned the panel's <li>, a DOM
+   click on the chip still expanded the share). Cap the dock to the space left of .side
+   while a panel is open. The reserve counts the dock's own 12px left offset plus
+   everything .side stacks in the cell's right band: the panel (250px at/below 900,
+   300px above), the flex gap and the collapsed tab rail. The first version reserved only
+   the panel width and left a constant 42px dock/panel overlap across 701-968 with the
+   dock's minimize toggle under the panel (ux critic, measured; the rooms e2e check now
+   probes both the toggle and the share controls). Wherever the cell has room the caps
+   keep the previous width, so wide desktops and the phone bottom sheet (<=480: the panel
+   owns no horizontal band) are untouched. 481-700 with a user-opened panel stays a known
+   limitation: the sidebar (280px) plus the panel (262px) leave no honest dock width there. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .office:has(.side.open) .dock { width: min(46vw, calc(100% - 328px)); }
+}
+@media (min-width: 901px) {
+  .office:has(.side.open) .dock { width: min(360px, 40vw, calc(100% - 378px)); }
+}
 .reaction-toggle[aria-expanded="true"] { outline: 2px solid var(--amber); }
 
 /* map editor */
@@ -378,6 +407,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
     z-index: 7;
   }
   .office:has(.dock) .social-controls .reaction-row { flex-wrap: wrap; max-width: 100%; }
+}
+/* The 200px floor above keeps the wrapped tray readable, but below 808px of viewport
+   (cell 528: floor + panel band do not both fit) the floored tray's right chips reached
+   under the open panel and stole roster-row clicks (ux critic: 10,914px² at 701, the row
+   body hit-tested to the reaction row). Same trade as the phone band: while a call's dock
+   is up and the panel is open the tray hides (a wave-card still shows — incoming waves
+   must stay answerable); close the panel to react. */
+@media (min-width: 701px) and (max-width: 807px) {
+  .office:has(.dock) .side.open ~ .social-controls:not(:has(.wave-card)) { display: none; }
 }
 .follow-hint { background: #fff; padding: 4px 8px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
 .object-note { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -739,6 +777,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* tiles without a published camera: initials + an honest caption, never a bare void */
 .avatar-fallback { display: grid; place-items: center; gap: 2px; padding: 0 6px 34px; font-size: 34px; font-weight: 700; color: var(--amber); } /* 34px bottom padding keeps the initials out of the tag band */
 .avatar-fallback .cam-note { font-size: 11px; font-weight: 400; color: #b7b3d1; white-space: nowrap; position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; } /* pinned to the tile, 30px up: the name tag lives at bottom 6px and is ~19px tall, so the caption never enters its band — at any tile height (the fallback box itself is height:auto and overflows short rail tiles) */
+/* a toast owns the top-center band while it is up (wave answers, admin notices): the
+   emote row yields below it until the toast clears, or its chips sit under the toast
+   and a real click on them lands on the toast instead (the presence audit caught the
+   Raise-hand chip exactly so). Guarded to the no-dock state: with a live dock the tray
+   already stacks below it, and this equal-specificity rule (later in source than the
+   dock-stacking rule) would otherwise drop the tray onto the dock for every toast
+   during a call — the meeting-layer e2e check measured 33,660px² of live video covered
+   at desktop, and on phones the tray slides under the dock, unclickable (ux critic) */
+.office:has(.toast):not(:has(.dock)) .social-controls { top: 68px; }
 
 /* narrow workspaces: the participant panel becomes a drawer over the stage; the head and
    the control bar wrap instead of overflowing */
@@ -769,9 +816,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .acts button { min-width: 36px; min-height: 36px; }
 .acts .more { font-size: 18px; }
 .side .who { min-width: 96px; }
-/* the menu lives permanently in the DOM (the browser suite clicks its items by
-   accessible name) and is inert while closed: display:none drops it from the
-   a11y tree and the tab order until .open */
+/* the menu lives permanently in the DOM and is inert while closed: display:none drops
+   it from the a11y tree and the tab order until .open — the browser suite opens it
+   through its real button (presence.mjs) before clicking any item */
 .row-menu { display: none; top: calc(100% + 2px); right: 0; min-width: 190px; }
 .row-menu.open { display: block; }
 .row-menu button { min-height: 36px; }
@@ -807,3 +854,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
    conversations keep the pill — their header says "Conversation", not the area's name.
    The pill returns the moment the workspace closes. */
 .office:has(.meeting-layer .meeting.room) .topbar .pill:not(.warn):not(.rec-pill):not([title]) { display: none; }
+

@@ -1,0 +1,89 @@
+# LOCAL / EVALUATION ONLY. Adds the meeting-recording backend (redis + livekit/egress
+# and the shared egress volume) to docker-compose.local.yml, so room recording works on
+# a plain localhost stack. The production compose already includes these services; this
+# override exists because the local stack runs LiveKit in --dev mode without redis, and
+# egress dispatch requires redis.
+#
+#   docker compose -f deploy/docker-compose.local.yml -f deploy/docker-compose.local.recording.yml up -d --build
+#
+# One-time init (the named volume starts root-owned; the redis service mounts the
+# volume only so this command can reach it):
+#   docker compose -f deploy/docker-compose.local.yml -f deploy/docker-compose.local.recording.yml run --rm --user 0 redis sh -c 'chown -R 1001:65532 /egress && chmod -R 2775 /egress'
+# Identities: the egress image's own user is uid 1001; the app runs as uid/gid 65532
+# and reads the files through the setgid directory group. See deploy/README.md.
+#
+# EGRESS_IMAGE must stay in lockstep with the livekit-server pin (see deploy/README.md
+# "Meeting recording"). Same warnings as the base file: never expose this stack.
+name: tilework-local
+services:
+  tilework:
+    environment:
+      # Shared with the egress container (same mount point).
+      TILEWORK_EGRESS_DIR: /egress
+      # Pinned because compose auto-loads the repository root .env, whose relative
+      # TILEWORK_DB would land inside the read-only container filesystem.
+      TILEWORK_DB: /data/tilework.db
+      # Sign-in providers (optional; the repository root .env is picked up automatically
+      # when compose runs from the repository root).
+      TILEWORK_PUBLIC_URL: "${TILEWORK_PUBLIC_URL:-http://127.0.0.1:8080}"
+      TILEWORK_OAUTH_GITHUB_CLIENT_ID: "${TILEWORK_OAUTH_GITHUB_CLIENT_ID:-}"
+      TILEWORK_OAUTH_GITHUB_CLIENT_SECRET: "${TILEWORK_OAUTH_GITHUB_CLIENT_SECRET:-}"
+      TILEWORK_OAUTH_GOOGLE_CLIENT_ID: "${TILEWORK_OAUTH_GOOGLE_CLIENT_ID:-}"
+      TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET: "${TILEWORK_OAUTH_GOOGLE_CLIENT_SECRET:-}"
+    volumes: ["egress-data:/egress"]
+
+  livekit:
+    # Drop --dev: egress dispatch requires redis, so the dev key pair is pinned via
+    # LIVEKIT_KEYS and the redis address via the config (same shape as production).
+    command: ["--bind", "0.0.0.0", "--node-ip", "127.0.0.1"]
+    environment:
+      LIVEKIT_KEYS: "devkey: secret"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        redis:
+          address: redis:6379
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: false
+
+  egress:
+    image: "${EGRESS_IMAGE:-livekit/egress:v1.13.0}"
+    restart: unless-stopped
+    init: true
+    # Egress reads its settings from a YAML file (EGRESS_CONFIG_FILE); the plain
+    # REDIS_ADDRESS/API_KEY env vars of older images no longer exist, so the config
+    # is generated here from the same env vars at container start.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        printf 'api_key: %s\napi_secret: %s\nws_url: %s\ninsecure: %s\nredis:\n  address: %s\n' "$$API_KEY" "$$API_SECRET" "$$WS_URL" "$$INSECURE" "$$REDIS_ADDRESS" > /tmp/egress.yaml && exec /entrypoint.sh
+    # Chrome inside the egress image needs a writable /dev/shm and its sandbox needs
+    # SYS_ADMIN (audio-only composites skip the browser, video later will not).
+    # No user override: the image ships its own `egress` user (uid 1001) whose home
+    # and pulse-audio setup the entrypoint needs; the shared volume's group (65532,
+    # see the one-time init in the README) is what lets the app read the files.
+    shm_size: "1gb"
+    cap_add: [SYS_ADMIN]
+    environment:
+      EGRESS_CONFIG_FILE: /tmp/egress.yaml
+      REDIS_ADDRESS: "redis:6379"
+      API_KEY: devkey
+      API_SECRET: secret
+      WS_URL: "ws://livekit:7880"
+      INSECURE: "true"
+      LOG_LEVEL: "info"
+    volumes: ["egress-data:/egress"]
+    depends_on: [livekit, redis]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # dispatch state only: no persistence needed
+    volumes: ["egress-data:/egress"] # only so the one-time chown init can reach the volume
+
+volumes:
+  egress-data:
+    name: "${TILEWORK_EGRESS_VOLUME:-tilework-local_egress-data}"

@@ -116,7 +116,11 @@ export async function run(ctx) {
     // Leave the shared office as we found it so later scenarios do not depend on this one.
     const restore = await put(ctx.adminCookie, map);
     check("the original map can be restored by the administrator", restore.status === 200);
-    const errs = [admin, mem, again].flatMap((u) => u.logs).filter((l) => !/WebSocket|ERR_|net::|closed/.test(l));
+    // Only the exact teardown noise of the mid-scenario restart is ignored (our own
+  // socket's reconnect attempts while the app server is down, and the interrupted
+  // handshake); anything else — any other "closed", any other failure — fails the check.
+  const restartNoise = /WebSocket connection to 'ws:\/\/127\.0\.0\.1:\d+\/ws' failed: (WebSocket is closed before the connection is established|Error in connection establishment: net::ERR_CONNECTION_REFUSED)/;
+  const errs = [admin, mem, again].flatMap((u) => u.logs).filter((l) => !restartNoise.test(l));
     check("no unexpected console errors", errs.length === 0, errs.slice(0, 2).join(" | "));
   } finally {
     await browser.close();

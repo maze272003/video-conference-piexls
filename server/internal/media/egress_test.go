@@ -77,8 +77,8 @@ func TestFakeEgressLifecycle(t *testing.T) {
 // The real client must send the exact shapes LiveKit's Twirp routes expect and map the
 // status enum faithfully.
 func TestEgressTwirpShapes(t *testing.T) {
-	var startBody, stopBody, getBody map[string]any
-	var startAuth, getAuth string
+	var startBody, stopBody, listBody map[string]any
+	var startAuth, listAuth string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		switch r.URL.Path {
@@ -89,15 +89,19 @@ func TestEgressTwirpShapes(t *testing.T) {
 		case "/twirp/livekit.Egress/StopEgress":
 			json.Unmarshal(b, &stopBody)
 			writeJSONEgress(w, map[string]any{"egress_id": "EG123", "status": "EGRESS_ENDING"})
-		case "/twirp/livekit.Egress/GetEgress":
-			getAuth = r.Header.Get("Authorization")
-			json.Unmarshal(b, &getBody)
-			if getBody["egress_id"] != "EG123" {
-				http.NotFound(w, r)
+		case "/twirp/livekit.Egress/ListEgress":
+			// livekit v1.13 replaced GetEgress with ListEgress; an unknown id is an
+			// empty list (HTTP 200), not an error
+			listAuth = r.Header.Get("Authorization")
+			json.Unmarshal(b, &listBody)
+			if listBody["egress_id"] != "EG123" {
+				writeJSONEgress(w, map[string]any{"items": []any{}})
 				return
 			}
-			writeJSONEgress(w, map[string]any{"egress_id": "EG123", "status": "EGRESS_COMPLETE",
-				"file_results": []map[string]any{{"filename": "/out/rec.mp4", "size": 42}}})
+			writeJSONEgress(w, map[string]any{"items": []any{map[string]any{
+				"egress_id": "EG123", "status": "EGRESS_COMPLETE",
+				// proto3 JSON renders int64 fields as strings, exactly like livekit does
+				"file_results": []map[string]any{{"filename": "/out/rec.mp4", "size": "42"}}}}})
 		default:
 			http.NotFound(w, r)
 		}
@@ -131,17 +135,19 @@ func TestEgressTwirpShapes(t *testing.T) {
 	if err != nil || info.Status != EgressComplete || len(info.Files) != 1 || info.Files[0].Size != 42 {
 		t.Fatalf("get: %v %+v", err, info)
 	}
-	if getBody["egress_id"] != "EG123" {
-		t.Fatalf("get body: %v", getBody)
+	if listBody["egress_id"] != "EG123" {
+		t.Fatalf("list body: %v", listBody)
 	}
-	if getAuth == "" {
-		t.Fatal("get must carry a bearer token")
+	if listAuth == "" {
+		t.Fatal("list must carry a bearer token")
 	}
 
-	// an unknown egress id maps to a distinguishable not-found error
+	// an unknown egress id (livekit answers with an empty list) must normalize to a
+	// not-found status
 	c2 := New(Config{PublicURL: "ws://x", APIURL: ts.URL, Key: "k", Secret: strings.Repeat("s", 32), TokenTTL: 30e9}, discLogger())
-	if _, err := c2.GetEgress(ctx, "r", "nope"); !IsEgressNotFound(err) {
-		t.Fatalf("404 must map to not-found: %v", err)
+	info2, err := c2.GetEgress(ctx, "r", "nope")
+	if err != nil || info2.Status != EgressNotFound {
+		t.Fatalf("unknown id must be a not-found status: %v %+v", err, info2)
 	}
 }
 

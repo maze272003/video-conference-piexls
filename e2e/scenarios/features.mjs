@@ -119,7 +119,11 @@ export async function run(ctx) {
     check("whiteboard survives graceful restart without waiting for debounce", true);
     const fullMap = await (await fetch(API + "/api/admin/map", { headers: { Cookie: "tilework_session=" + cookie } })).json();
     check("interactive note edits persist across restart", fullMap.props.find((p) => p.t === "note" && p.x === 4 && p.y === 5).data === "A saved team note");
-    const errs = [a, b].flatMap((u) => u.logs).filter((l) => !/WebSocket|ERR_|net::|closed/.test(l));
+    // Only the exact teardown noise of the mid-scenario restart is ignored (our own
+  // socket's reconnect attempts while the app server is down, and the interrupted
+  // handshake); anything else — any other "closed", any other failure — fails the check.
+  const restartNoise = /WebSocket connection to 'ws:\/\/127\.0\.0\.1:\d+\/ws' failed: (WebSocket is closed before the connection is established|Error in connection establishment: net::ERR_CONNECTION_REFUSED)/;
+  const errs = [a, b].flatMap((u) => u.logs).filter((l) => !restartNoise.test(l));
     check("new flows have no browser runtime errors", errs.length === 0, errs.slice(0, 2).join(" | "));
     return summary();
   } finally { await browser.close(); }

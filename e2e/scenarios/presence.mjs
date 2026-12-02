@@ -8,6 +8,22 @@ const click = (u, text, selector = "button") => u.page.evaluate((text, selector)
 }, text, selector);
 const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 const toast = (u) => read(u, () => document.querySelector(".toast")?.textContent ?? "");
+// The row's "..." overflow menu is a real control surface: a real click on the visible
+// button must open a real, visible menu (aria-expanded, rendered) before any item is
+// used, and Escape must close it again. The old flow clicked the hidden menuitem
+// programmatically, which passed even when the menu could never open.
+const moreSel = (name) => `.people .acts button[aria-label="More actions for ${name}"]`;
+const menuIsOpen = (u, name) => read(u, (n) => {
+  const m = [...document.querySelectorAll(".people .row-menu.open")].find((x) => x.getAttribute("aria-label") === `More actions for ${n}`);
+  const b = [...document.querySelectorAll(".people .acts button")].find((x) => x.getAttribute("aria-label") === `More actions for ${n}`);
+  return !!m && b?.getAttribute("aria-expanded") === "true" && m.offsetParent !== null;
+}, name);
+const waveThroughMenu = async (u, name) => {
+  await u.page.click(moreSel(name));
+  await waitFor(() => menuIsOpen(u, name), { what: "row overflow menu opens" });
+  await click(u, "Wave at " + name, ".people button");
+  await waitFor(() => read(u, () => !document.querySelector(".people .row-menu.open")), { what: "menu closed by its action" });
+};
 
 export async function run(ctx) {
   resetChecks();
@@ -19,8 +35,15 @@ export async function run(ctx) {
     await walkTo(a, 8 * 16 + 8, 28 * 16 + 8); // social area
     await walkTo(b, 9 * 16 + 8, 6 * 16 + 8); // reception, behind a wall and out of a's area of interest
 
-    // ---- wave, answered by walking over ----
-    await click(a, "Wave at " + b.name, ".people button");
+    // ---- wave, answered by walking over (through the row's overflow menu) ----
+    await a.page.click(moreSel(b.name));
+    await waitFor(() => menuIsOpen(a, b.name), { what: "row overflow menu opens" });
+    check("the row's overflow menu really opens (visible, expanded) before its items are used", true);
+    await a.page.keyboard.press("Escape");
+    await waitFor(() => read(a, () => !document.querySelector(".people .row-menu.open")), { what: "menu dismissed by Escape" });
+    check("Escape dismisses the row's overflow menu", true);
+    await waveThroughMenu(a, b.name);
+    check("choosing an action from the menu closes it again", true);
     await waitFor(() => read(b, () => !!document.querySelector(".wave-card")), { what: "wave card" });
     check("a wave reaches somebody anywhere in the office", (await read(b, () => document.querySelector(".wave-card").textContent)).includes(a.name));
     await waitFor(async () => (await toast(a)).includes("You waved at"), { what: "wave confirmation" });
@@ -30,7 +53,7 @@ export async function run(ctx) {
     check("Walk to them runs to the person who waved", true);
     await read(b, () => window.__tilework.session.setStatus("busy"));
     await sleep(2200); // wave cooldown
-    await click(a, "Wave at " + b.name, ".people button");
+    await waveThroughMenu(a, b.name);
     await waitFor(async () => (await toast(a)).includes("busy"), { what: "busy answer" });
     check("busy people are not disturbed and the sender learns why", !(await read(b, () => !!document.querySelector(".wave-card"))));
     await read(b, () => window.__tilework.session.setStatus("available"));
@@ -54,9 +77,20 @@ export async function run(ctx) {
     await a.page.click('.reaction-row button[aria-label^="Lower hand"]');
     await waitFor(() => read(b, (id) => !window.__tilework.state.roster.get(id)?.h, a.id), { what: "hand lowered by the button" });
     check("the hand button raises and lowers the hand for others", true);
-    await a.page.click(".status-menu > .btn");
+    // The status menu sits in the topbar's action cluster above 900px and collapses into
+    // the ☰ drawer below it (phase 12 responsiveness): at the CI viewport the drawer owns
+    // the status controls and the topbar trigger has no box, so a click on the hidden
+    // trigger dies. Open the menu through its real control at the current viewport.
+    const wide = await read(a, () => window.innerWidth > 900);
+    if (wide) {
+      await a.page.click(".status-menu > .btn");
+    } else {
+      await a.page.click(".tb-menu");
+      await waitFor(() => a.page.$(".tb-drawer.open .note-form"), { what: "drawer status form" });
+    }
     await a.page.type(".note-form input", "Deep work until 4");
     await a.page.click(".note-form button[type=submit]");
+    if (!wide) await a.page.click(".tb-menu"); // close the drawer again for the steps below
     await waitFor(() => read(b, (n) => [...document.querySelectorAll(".people .note")].some((el) => el.textContent === n), "Deep work until 4"), { what: "note in people panel" });
     check("a status note set in the status menu shows in everyone's people panel", true);
 

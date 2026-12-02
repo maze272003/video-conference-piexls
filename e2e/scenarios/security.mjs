@@ -26,7 +26,6 @@ export async function run(ctx) {
     const issued = Date.now();
 
     // Everyone leaves the group; the server revokes A's access.
-    const before = await metrics();
     await walkTo(b, 34 * 16 + 8, 30 * 16 + 8);
     await waitFor(async () => (await st(a)).conv === null, { timeout: 15000, what: "conversation ends" });
     await waitFor(async () => (await lkParticipants(room)).length === 0, { timeout: 8000, what: "SFU room empty" });
@@ -52,16 +51,42 @@ export async function run(ctx) {
       }
     }, tokenTweak);
 
+    // Attack 1 measures a race, so it is built on server-side observables only. The headless
+    // browser's ICE/DTLS sometimes dies right after connect() resolves; LiveKit then drops the
+    // attacker on its own, the room reads empty, the reconciler has nothing to remove and the
+    // counter stays flat (a full-suite run hit exactly this: the eviction "passed" in ~0 s while
+    // tilework_media_reconcile_removals_total stayed flat). So the clock starts only once the
+    // attacker is provably listed in the SFU room, the wait targets the reconciler's own
+    // observable (the removal counter), room-empty is only corroboration, and an attempt whose
+    // attacker vanished unmeasured is retried. An attacker that stays listed but is never
+    // removed is a reconciler bug and fails without retry.
+    const removals = async () => (await metrics()).tilework_media_reconcile_removals_total ?? 0;
+    const base = await removals();
     let replay = await attack("none");
     // "could not establish pc connection" is an ICE/DTLS setup flake of the headless browser, not a token verdict
     // (a rejected token fails at the signal step). Retry it once so the check measures the token.
-    if (/pc connection/.test(replay)) replay = await attack("none");
+    if (replay !== "connected" && /pc connection|Failed to fetch/.test(replay)) replay = await attack("none");
     check("a replayed token can still connect inside its validity window (known, bounded)", replay === "connected", replay);
-    const t0 = Date.now();
-    const evicted = await waitFor(async () => (await lkParticipants(room)).length === 0, { timeout: 15000, every: 250, what: "attacker evicted" }).then(() => true).catch(() => false);
+    let counted = false, stuck = false, unmeasured = 0, t0 = 0;
+    for (let attempt = 0; replay === "connected" && attempt < 3 && !counted && !stuck; attempt++) {
+      if (attempt > 0) { // the last attempt vanished unmeasured: reconnect with the same stale token
+        await a.page.evaluate(() => window.__attacker?.disconnect());
+        await sleep(1500);
+        await attack("none");
+      }
+      t0 = Date.now();
+      const seen = await waitFor(async () => (await lkParticipants(room)).length > 0 || (await removals()) > base, { timeout: 6000, every: 250, what: "attacker listed in the SFU room" }).then(() => true).catch(() => false);
+      if (!seen) { unmeasured++; continue; } // never appeared: the pc died before join — unmeasurable
+      if ((await removals()) > base) { counted = true; break; } // the reconciler was faster than the listing poll
+      const fate = await waitFor(async () => ((await removals()) > base) ? "removed" : (((await lkParticipants(room)).length === 0) ? "vanished" : false), { timeout: 15000, every: 300, what: "the reconciler to remove the listed attacker" }).catch(() => "stuck");
+      if (fate === "removed") counted = true;
+      else if (fate === "vanished") unmeasured++; // LiveKit dropped it first: unmeasurable, retry
+      else stuck = true;
+    }
+    const evicted = (await lkParticipants(room)).length === 0;
     const rm = await metrics();
-    check("the reconciler evicts the replayed connection within seconds", evicted, ((Date.now() - t0) / 1000).toFixed(1) + " s");
-    check("the eviction is counted (tilework_media_reconcile_removals_total)", rm.tilework_media_reconcile_removals_total > (before.tilework_media_reconcile_removals_total ?? 0));
+    check("the reconciler evicts the replayed connection within seconds", counted && evicted, counted ? ((Date.now() - t0) / 1000).toFixed(1) + " s" : "no measurement: replay=" + replay + ", unmeasured attempts=" + unmeasured + (stuck ? ", attacker stuck listed (reconciler bug)" : ""));
+    check("the eviction is counted (tilework_media_reconcile_removals_total)", rm.tilework_media_reconcile_removals_total > base, "removals " + base + " -> " + rm.tilework_media_reconcile_removals_total);
     await a.page.evaluate(() => window.__attacker?.disconnect());
 
     // Attack 2: change the room inside the token (private room) without the signing secret.

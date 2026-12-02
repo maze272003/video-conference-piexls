@@ -93,7 +93,11 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
 
   const restore = (m: MapData) => {
     draft.current = m;
-    pendingSnap.current = null;
+    // Mid-gesture undo (Ctrl+Z during a wall drag: the keyboard stays free while the
+    // pointer is captured): the ongoing drag's next setWall would mutate the restored
+    // map with apply() pushing no history entry — invisible edits. Re-arm the snapshot
+    // so the rest of the gesture is one undoable step against the restored state.
+    pendingSnap.current = drag.current ? cloneMap(m) : null;
     session.view?.previewMap(m);
     setDirty(!sameMap(m, saved.current));
     setContent(null); // prop indexes may have shifted

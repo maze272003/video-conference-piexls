@@ -19,10 +19,11 @@ import (
 // real EGRESS_DIR, so the FakeEgress lifecycle (start -> stop -> poll -> file) runs.
 func recordingRig(t *testing.T) (*rig, *user, string, string) {
 	t.Helper()
-	r := newRig(t, func(c *config.Config) { c.EgressDir = t.TempDir() })
+	// the fake SFU is injected through the constructor: overwriting rig.srv.media after
+	// New() races the background reconcile goroutine (found by go test -race)
+	r := newRigMedia(t, func(c *config.Config) { c.EgressDir = t.TempDir() }, media.NewFake(slog.New(slog.NewTextHandler(io.Discard, nil))))
 	noAuthLimit(r)
 	noOrgLimit(r)
-	r.srv.media = media.NewFake(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	r.srv.recLim = newLimiter(1000, 1000)
 	owner := signedIn(t, r, "owner@example.com")
 	code, org := postJSON(t, owner, r.ts.URL, "/api/orgs", map[string]any{"name": "Acme"})

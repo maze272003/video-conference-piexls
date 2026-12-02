@@ -72,15 +72,26 @@ services:
   # shared /egress volume. Pin EGRESS_IMAGE in lockstep with the livekit-server
   # version (see deploy/README.md "Meeting recording").
   egress:
-    image: "${EGRESS_IMAGE:-livekit/egress:v1.13.7}"
+    image: "${EGRESS_IMAGE:-livekit/egress:v1.13.0}"
     restart: unless-stopped
-    user: "65532:65532"
     init: true
+    # Egress reads its settings from a YAML file (EGRESS_CONFIG_FILE); the plain
+    # REDIS_ADDRESS/API_KEY env vars of older images no longer exist, so the config
+    # is generated here from the same env vars at container start.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        printf 'api_key: %s\napi_secret: %s\nws_url: %s\ninsecure: %s\nredis:\n  address: %s\n' "$$API_KEY" "$$API_SECRET" "$$WS_URL" "$$INSECURE" "$$REDIS_ADDRESS" > /tmp/egress.yaml && exec /entrypoint.sh
     # Chrome inside the egress image needs a writable /dev/shm and its sandbox needs
     # SYS_ADMIN (audio-only composites skip the browser, video later will not).
+    # No user override: the image ships its own `egress` user (uid 1001) whose home
+    # and pulse-audio setup the entrypoint needs; the shared volume's group (65532,
+    # see the one-time init in the README) is what lets the app read the files.
     shm_size: "1gb"
     cap_add: [SYS_ADMIN]
     environment:
+      EGRESS_CONFIG_FILE: /tmp/egress.yaml
       REDIS_ADDRESS: "redis:6379"
       API_KEY: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY}"
       API_SECRET: "${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET (>= 32 chars)}"
@@ -94,6 +105,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"] # dispatch state only: no persistence needed
+    volumes: ["egress-data:/egress"] # only so the documented one-time volume init (run --user 0 redis) can reach it
 
   caddy:
     image: caddy:2

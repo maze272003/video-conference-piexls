@@ -92,7 +92,14 @@ check in `meeting-layer.mjs`:
    from the phone-320 audit) — and adds a tall-phone exception: at sheet widths
    on viewports at least 720px high, the sheet owns only the bottom band and the
    controls keep the top band of the office main area, so both stay usable
-   (390x844: sheet top ~236px vs controls bottom ~139px). Two defects
+   (390x844: sheet top ~236px vs controls bottom ~139px). `presence` — the
+   last scenario tail no recorded run had reached — exposed the same class
+   once more: the wave-answer toast renders exactly over the emote row's band
+   (both anchor top-center at 12px), so a real coordinate click on the
+   Raise-hand chip landed on the toast and the hand never rose (probe
+   evidence: elementFromPoint returned the toast; the control click with no
+   toast on screen raised the hand). The row now yields below the toast band
+   while one is up — the same yield the video dock already applies. Two defects
    the round itself introduced and the audit caught: anchoring the drawer with
    `top: 100%` while
    it stayed a child of `.office` resolved the offset against the office, not

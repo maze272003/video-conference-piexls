@@ -461,8 +461,11 @@ func (s *Server) pollEgressOnce(ctx context.Context) {
 				file, size = filepath.Base(info.Files[0].Filename), info.Files[0].Size
 			}
 			s.finalizeRecording(ctx, rec, store.RecCompleted, file, size, "")
-		case media.EgressFailed, media.EgressNotFound:
-			msg := "egress " + info.Status
+		case media.EgressNotFound:
+			// the SFU no longer knows this egress (restart, redis flush): fail the row
+			s.finalizeRecording(ctx, rec, store.RecFailed, "", 0, "egress no longer known to the media server")
+		case media.EgressFailed:
+			msg := "egress failed"
 			if info.Error != "" {
 				msg = info.Error
 			}

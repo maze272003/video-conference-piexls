@@ -222,6 +222,17 @@ async function officeAudit(ctx, browser, vp, { walk }) {
   check(`${vp.name}: the on-screen touch pad renders for touch input`, await page.evaluate(() => document.querySelectorAll(".touchpad button").length === 5), "");
 
   await audit(page, vp, "office (map only)");
+  // The people-panel audit must be real: this round's phone run passed it with an empty
+  // roster (no other member was online, so no row's Locate/Message/More buttons existed
+  // to measure — the ux critic caught the vacuous pass). Join a second member through
+  // the guest form and keep them online for every office surface below.
+  const peerBc = await browser.newContext({ viewport: { width: 390, height: 700 } });
+  const peer = await peerBc.newPage();
+  await peer.goto(APP + "/", { waitUntil: "domcontentloaded" });
+  await peer.waitForSelector("input");
+  await peer.fill("input", "Peer " + (Date.now() % 1000));
+  await peer.click("button.primary");
+  await waitFor(() => peer.evaluate(() => window.__tilework?.state?.conn === "open"), { timeout: 30000, what: "peer connected (" + vp.name + ")" });
   await step("people panel", async () => {
     await click(page, ".tabs button[role=tab] >> nth=0");
     await waitFor(() => page.locator(".panel").count(), { what: "people panel" });
@@ -308,7 +319,7 @@ async function officeAudit(ctx, browser, vp, { walk }) {
     await closeModal(page);
   });
 
-  if (!walk) { done = true; await bc.close(); return logs; }
+  if (!walk) { done = true; await peerBc.close(); await bc.close(); return logs; }
 
   const u = { page, name: "Admin" };
   await step("the interactive note dialog", async () => {
@@ -321,7 +332,16 @@ async function officeAudit(ctx, browser, vp, { walk }) {
   });
 
   await step("the whiteboard dialog", async () => {
-    await walkTo(u, 49 * 16 + 8, 16 * 16 + 8);
+    // Stand ON the board tile, not the tile below it: the tile below leaves only 8 px
+    // of the server's 20 px use-reach (the board box ends at y=256, the tile centre is
+    // y=264), and the client's stopping coast — it predicts its own motion while the
+    // in-flight input keeps the authoritative position moving up to ~14 px past the
+    // release — could push the resting position past the reach while the stale
+    // prediction still showed the hint, so the press was silently dropped (the
+    // 2026-12-02 green run hit exactly that). On the board tile the distance is 0 in
+    // every coast direction, and the server now also tolerates the coast
+    // (TestUseToleratesTheStoppingCoast).
+    await walkTo(u, 49 * 16 + 8, 15 * 16 + 8);
     await waitFor(() => page.evaluate(() => window.__tilework?.state?.nearby?.t === "whiteboard"), { what: "nearby whiteboard" });
     await page.keyboard.press("x");
     await waitFor(() => page.locator("canvas.whiteboard").count(), { what: "whiteboard" });
@@ -339,6 +359,7 @@ async function officeAudit(ctx, browser, vp, { walk }) {
     await page.waitForFunction(() => !document.querySelector(".editor"), null, { timeout: 8000 });
   });
   done = true;
+  await peerBc.close();
   await bc.close();
   return logs;
 }
@@ -348,8 +369,25 @@ async function anonAudit(browser, vp) {
   const bc = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, isMobile: true, hasTouch: true });
   const page = await bc.newPage();
   await page.goto(APP + "/", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".join-card", { timeout: 15000 });
   await audit(page, vp, "the join screen");
+  // exactly one Sign-in control in the join card's tab order: this round shipped two
+  // identical "Sign in" links (the keyboard order reached it twice around the name
+  // field) — the ux critic caught it; guard it so the duplicate cannot return
+  const signIns = await page.evaluate(() =>
+    [...document.querySelectorAll(".join-card button, .join-card a")]
+      .filter((el) => ((el.getAttribute("aria-label") || el.textContent || "")).trim() === "Sign in").length);
+  check(`${vp.name}: the join card offers exactly one Sign-in control`, signIns === 1, signIns + " found");
+  // zero vertical scroll on the join page at phone heights too: the <=360px shim keeps
+  // Enter reachable (the critic measured 8px of scroll at 320x568; the scroller is .join
+  // itself, so measure it, not the document)
+  const joinScroll = await page.evaluate(() => {
+    const j = document.querySelector(".join");
+    return Math.max(
+      (document.scrollingElement?.scrollHeight ?? 0) - (document.scrollingElement?.clientHeight ?? 0),
+      j ? j.scrollHeight - j.clientHeight : 0,
+    );
+  });
+  check(`${vp.name}: the join screen fits without vertical scroll`, joinScroll <= 0, joinScroll + " px of scroll");
   await click(page, "button.link", "Sign in");
   await waitFor(() => page.evaluate(() => document.querySelector("h1")?.textContent === "Sign in to Tilework"), { what: "account screen" });
   await audit(page, vp, "the sign-in screen");

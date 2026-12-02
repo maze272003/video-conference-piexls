@@ -348,6 +348,35 @@ export async function run() {
     check("the dock stays inside the office viewport region (left of it: the sidebar)", boxInside(s.dockBox, s.officeBox), JSON.stringify({ dock: s.dockBox, office: s.officeBox }));
     await a.page.screenshot({ path: path.join(shots, "03-dock-after-closing-meeting.png") });
 
+    // --- 10b. a toast while the dock is mounted (the wave's confirmation toast): the toast
+    // band owns the top-center only — with a live dock the emote tray keeps stacking BELOW
+    // the dock (ui-refresh #11) and the dock's own upper band stays clickable. Measured with
+    // the roster panel closed: the panel-open rule is more specific and would mask the plain
+    // dock rule that the toast-yield rule used to beat on source order.
+    await a.page.click(`.people .acts button[aria-label="More actions for ${b.name}"]`);
+    await waitFor(() => a.page.evaluate((n) => {
+      const m = [...document.querySelectorAll(".row-menu.open")].find((x) => x.getAttribute("aria-label") === `More actions for ${n}`);
+      return m ? m.offsetParent !== null : false;
+    }, b.name), { what: "row menu opens for the wave" });
+    await a.page.evaluate((n) => {
+      const item = [...document.querySelectorAll(".row-menu button")].find((x) => x.getAttribute("aria-label") === `Wave at ${n}`);
+      item?.click();
+    }, b.name);
+    await a.page.click('.side .close-x');
+    await waitFor(() => a.page.evaluate(() => !document.querySelector('.side .panel')), { what: "roster panel closed" });
+    const clash = await waitFor(() => a.page.evaluate(() => {
+      if (!document.querySelector(".toast") || !document.querySelector(".dock")) return false;
+      const tray = document.querySelector(".social-controls")?.getBoundingClientRect();
+      const dock = document.querySelector(".dock")?.getBoundingClientRect();
+      if (!tray || !dock) return false;
+      const w = Math.max(0, Math.min(tray.right, dock.right) - Math.max(tray.left, dock.left));
+      const h = Math.max(0, Math.min(tray.bottom, dock.bottom) - Math.max(tray.top, dock.top));
+      const probe = document.elementFromPoint(dock.left + 40, Math.min(dock.top + 90, dock.bottom - 8));
+      return { area: Math.round(w * h), probe: probe?.closest(".dock") ? "dock" : String(probe?.className ?? probe?.tagName ?? "?").slice(0, 40) };
+    }), { what: "toast up while the dock is mounted" });
+    check("a toast during a live call never drops the emote tray onto the dock", clash.area === 0 && clash.probe === "dock", JSON.stringify(clash));
+    await a.page.locator('.side .tabs [role="tab"]').first().click(); // back to the original panel state
+
     // --- 11. moving the avatar (and with it the world camera) never moves the video dock.
     // Held bursts of 20 frames walk the avatar ~24 px left and right (the room is wider
     // than the excursion) so the camera genuinely follows while the dock must not move.

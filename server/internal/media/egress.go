@@ -128,6 +128,10 @@ func (c *Client) StopEgress(ctx context.Context, room, id string) error {
 }
 
 // GetEgress reports the current state of one egress.
+//
+// livekit v1.13 removed the GetEgress Twirp route: ListEgress filtered by egress id
+// is the supported read, and an unknown id comes back as an empty list (HTTP 200),
+// not an error — so an empty list is normalized to EgressNotFound here.
 func (c *Client) GetEgress(ctx context.Context, room, id string) (EgressInfo, error) {
 	if !c.Enabled() {
 		return EgressInfo{}, ErrEgressDisabled
@@ -149,22 +153,30 @@ func (c *Client) GetEgress(ctx context.Context, room, id string) (EgressInfo, er
 		return EgressInfo{ID: id, Status: EgressComplete, Files: []EgressFile{{Filename: fe.filepath, Size: sz}}}, nil
 	}
 	var out struct {
-		EgressID string `json:"egress_id"`
-		Status   string `json:"status"`
-		Error    string `json:"error"`
-		Results  []struct {
-			Filename string `json:"filename"`
-			Size     int64  `json:"size"`
-		} `json:"file_results"`
+		Items []struct {
+			EgressID string `json:"egress_id"`
+			Status   string `json:"status"`
+			Error    string `json:"error"`
+			Results  []struct {
+				Filename string `json:"filename"`
+				// proto3 JSON renders int64 fields as strings ("size":"36277")
+				Size string `json:"size"`
+			} `json:"file_results"`
+		} `json:"items"`
 	}
-	if err := c.twirpEgress(ctx, "GetEgress", room, map[string]any{"egress_id": id}, &out); err != nil {
+	if err := c.twirpEgress(ctx, "ListEgress", room, map[string]any{"egress_id": id}, &out); err != nil {
 		return EgressInfo{}, err
 	}
-	info := EgressInfo{ID: out.EgressID, Error: out.Error}
-	for _, f := range out.Results {
-		info.Files = append(info.Files, EgressFile{Filename: f.Filename, Size: f.Size})
+	if len(out.Items) == 0 {
+		return EgressInfo{ID: id, Status: EgressNotFound}, nil
 	}
-	switch out.Status {
+	item := out.Items[0]
+	info := EgressInfo{ID: item.EgressID, Error: item.Error}
+	for _, f := range item.Results {
+		size, _ := strconv.ParseInt(f.Size, 10, 64)
+		info.Files = append(info.Files, EgressFile{Filename: f.Filename, Size: size})
+	}
+	switch item.Status {
 	case "EGRESS_COMPLETE":
 		info.Status = EgressComplete
 	case "EGRESS_ABORTED", "EGRESS_FAILED", "EGRESS_LIMIT_REACHED":

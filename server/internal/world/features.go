@@ -19,6 +19,15 @@ const (
 	maxFollowers  = 64   // bounds the path-finding work per tick
 	leadCooldown  = 3 * time.Second
 	pathEvery     = 400 * time.Millisecond
+	// useCoast is stopping slack for the use check: the client predicts its own motion
+	// and reconciles on server acks, so at a stop the in-flight input keeps the
+	// authoritative position moving for up to one input period plus one tick (72 px/s
+	// over ~0.2 s ~= 14 px) past the point where the client's useReach hint already
+	// fired. Accepting a use from inside that window keeps the affordance the player
+	// saw from dropping silently (the phone audit's whiteboard press hit exactly that);
+	// the client keeps its own useReach gate, so a player who is actually standing
+	// still gains no reach.
+	useCoast = 14.4 // px = speed 72 px/s * (100 ms input period + 100 ms tick)
 )
 
 func itoa(n uint32) string { return strconv.FormatUint(uint64(n), 10) }
@@ -72,7 +81,7 @@ func (w *World) doUse(p *Player, x, y int, now time.Time) {
 			continue
 		}
 		pw, ph := pr.Size()
-		if rectDist(p.X, p.Y, float64(pr.X*gamemap.TilePx), float64(pr.Y*gamemap.TilePx), float64(pw*gamemap.TilePx), float64(ph*gamemap.TilePx)) > useReach {
+		if rectDist(p.X, p.Y, float64(pr.X*gamemap.TilePx), float64(pr.Y*gamemap.TilePx), float64(pw*gamemap.TilePx), float64(ph*gamemap.TilePx)) > useReach+useCoast {
 			return
 		}
 		if ai := w.m.AreaIndexAt(pr.X, pr.Y); ai != p.area && !w.canEnterArea(p, ai) {

@@ -35,17 +35,20 @@ if (!process.env.SKIP_BUILD && !EXTERNAL) {
   execFileSync("go", ["build", "-o", exe, "./cmd/tilework"], { cwd: path.join(root, "server"), stdio: "inherit" });
 }
 
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tilework-e2e-"));
+console.log("# harness dir", dir);
+
 if (!EXTERNAL && !(await portOpen(7880))) {
   console.log("# starting livekit-server --dev");
-  const lk = spawn("livekit-server", ["--dev", "--bind", "127.0.0.1"], { stdio: "ignore" });
+  // keep its output: the SFU log records who joined and who removed a participant — the
+  // evidence when a media check misbehaves (was it the app server's reconciler or LiveKit
+  // dropping a participant whose peer connection died?)
+  const lk = spawn("livekit-server", ["--dev", "--bind", "127.0.0.1"], { stdio: ["ignore", fs.openSync(path.join(dir, "livekit.log"), "a"), fs.openSync(path.join(dir, "livekit.log"), "a")] });
   // media scenarios need the SFU; scenarios that do not (auth, admin) still run without it
   lk.on("error", (e) => console.log("# livekit-server unavailable (" + e.code + "): media scenarios will fail"));
   children.push(lk);
   for (let i = 0; i < 50 && !(await portOpen(7880)); i++) await sleep(200);
 }
-
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tilework-e2e-"));
-console.log("# harness dir", dir);
 const ctx = { dir, server: null, async startServer() {
   const child = spawn(exe, [], {
     env: { ...process.env, TILEWORK_ENV: "dev", TILEWORK_ADDR: `127.0.0.1:${PORT}`, TILEWORK_DB: path.join(dir, "e2e.db"), TILEWORK_STATIC_DIR: path.join(root, "web/dist"),
@@ -60,14 +63,21 @@ const ctx = { dir, server: null, async startServer() {
 }, async stopServer() {
   if (!ctx.server) return;
   const c = ctx.server; ctx.server = null;
-  const done = new Promise((r) => c.once("exit", r));
+  // An exit event that fired before this listener is lost forever: a child that already
+  // died (port fight, spawn failure with SKIP_BUILD, a mid-suite panic) would hang this
+  // await forever, and the LiveKit child below only dies after it — the exact
+  // environmental poison that killed the first full run. Resolve at once for a dead
+  // child, and force-kill one that ignores the graceful stop.
+  const done = new Promise((r) => { c.once("exit", r); if (c.exitCode !== null || c.signalCode) r(0); });
   // Windows has no deliverable signals: Node's kill("SIGTERM") is a hard terminate there,
   // so the server's graceful final flush (debounced whiteboards/notes) never ran and a
   // restart lost the last seconds of board content. The server shuts down gracefully when
   // its stdin closes (TILEWORK_STDIN_STOP=1) — the same path a Unix SIGTERM takes. Unix
   // keeps the real signal.
   if (process.platform === "win32") c.stdin.end(); else c.kill("SIGTERM");
+  const force = setTimeout(() => { try { c.kill("SIGKILL"); } catch {} }, 15000);
   await done;
+  clearTimeout(force);
 } };
 if (!EXTERNAL) await ctx.startServer();
 console.log("# server logs:", path.join(dir, "server.log"));

@@ -82,8 +82,9 @@ function People({ onClose, onDm }: { onClose: () => void; onDm: (id: number) => 
                   onClick={() => setMenu(menu === p.id ? null : p.id)}>…</button>
                 {/* the menu items stay in the DOM and are toggled with a class (display:none
                     removes them from the a11y tree and the tab order until opened, so the
-                    closed menu is inert for keyboard and screen-reader users) — the browser
-                    suite drives these actions by accessible name through .people button */}
+                    closed menu is inert for keyboard and screen-reader users) — the
+                    browser suite opens the menu through its real button before clicking
+                    an item (a programmatic click on the hidden item proves nothing) */}
                 <ul className={"menu row-menu" + (menu === p.id ? " open" : "")} id={"row-menu-" + p.id} role="menu" aria-label={t("people.more", { name: p.n })}
                   onKeyDown={(e) => {
                     if (e.key !== "Escape") return;

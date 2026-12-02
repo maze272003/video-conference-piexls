@@ -69,6 +69,23 @@ export async function run(ctx) {
     if (shared) {
       // The viewer's dock offers view controls; expanding grows the video to the stage, Escape shrinks it back.
       await waitFor(() => m2.page.$(".share-tools"), { what: "share view controls" });
+      // The dock must stay fully hittable while the roster panel is open: at the CI
+      // viewport the first cap version under-reserved .side's tab rail, and the open
+      // panel (z-index 7 up to 900px) covered the dock's right band — the minimize
+      // toggle's center hit-tested to .side, so a real click did nothing (ux critic,
+      // measured: a constant 42px overlap across 800–968), and the share controls sit
+      // in the same band. The width cap reserves the rail too; this guards both.
+      const dockHits = await m2.page.evaluate(() => {
+        const probe = (sel, owner) => {
+          const el = document.querySelector(sel);
+          if (!el) return { sel, found: false };
+          const r = el.getBoundingClientRect();
+          const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return { sel, found: true, mine: !!at?.closest(owner), hit: at?.closest(".side, .meeting-people")?.className ?? at?.tagName };
+        };
+        return [probe('.share-tools [aria-label="Expand the shared screen"]', ".share-tools"), probe(".dock .dock-toggle", ".dock")];
+      });
+      check("the dock's controls stay hittable with the roster panel open (the cap reserves the tab rail)", dockHits.every((h) => h.found && h.mine), JSON.stringify(dockHits));
       const small = await m2.page.$eval(".share .tile", (el) => el.getBoundingClientRect().width);
       await m2.page.click('.share-tools [aria-label="Expand the shared screen"]');
       await waitFor(() => m2.page.$(".share.focus"), { what: "expanded share" });

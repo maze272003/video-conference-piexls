@@ -82,6 +82,32 @@ func TestObjectContentIsHiddenFromTheMapAndServedOnlyNextToTheObject(t *testing.
 	}
 }
 
+func TestUseToleratesTheStoppingCoast(t *testing.T) {
+	h := newHarness(t)
+	// The client predicts its own movement and reconciles on server acks; at a stop the
+	// in-flight input keeps the authoritative position moving for up to one input period
+	// plus one tick (72 px/s over ~0.2 s ~= 14 px) past the moment the client's useReach
+	// hint already fired. A use from inside that coast must still serve the object; a
+	// use from beyond it keeps being refused. The welcome note sits at tile (4,5), its
+	// box spanning y 80..96, and both players stand in its column (dx 0).
+	for _, tc := range []struct {
+		name string
+		id   uint32
+		y    float64
+		want bool
+	}{
+		{"feet just past the reach but inside the stop coast", 1, 6*16 + 8 + 14, true},
+		{"feet beyond the stop coast", 2, 6*16 + 8 + 32, false},
+	} {
+		p := h.add(tc.id, "member", 4*16+8, tc.y)
+		drain(p)
+		h.send(p, ev{kind: evUse, x: 4, y: 5})
+		if got := strings.Contains(frames(p), `"t":"obj"`); got != tc.want {
+			t.Fatalf("%s: content served=%v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestFollowWalksAroundWallsAndStopsOnInput(t *testing.T) {
 	h := newHarness(t)
 	leader := h.add(1, "member", 9*16+8, 6*16+8)    // reception
