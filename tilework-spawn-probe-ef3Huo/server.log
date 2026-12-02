@@ -1,2 +1,0 @@
-{"time":"2026-12-02T17:44:07.573357+08:00","level":"INFO","msg":"listening","addr":"127.0.0.1:18099","env":"dev","office":"default","media":true}
-{"time":"2026-12-02T17:44:10.8219387+08:00","level":"INFO","msg":"stdin closed: shutting down gracefully"}

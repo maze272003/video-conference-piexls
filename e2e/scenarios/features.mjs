@@ -110,9 +110,22 @@ export async function run(ctx) {
     const cookie = (await a.ctx.cookies()).find((c) => c.name === "tilework_session").value;
     await close(a); await close(b);
     check("Escape closes both boards", !(await a.page.$("canvas.whiteboard")) && !(await b.page.$("canvas.whiteboard")));
+    // The restart window is delimited by log indexes so the final silence check stays
+    // strict outside it: the pages stay open while the app server is deliberately down,
+    // and whatever request is in flight then — a poll, the socket handshake — is refused
+    // by the OS. That refusal noise is expected teardown of OUR restart (it races the
+    // window: a default-viewport run can miss it entirely); a refusal before or after
+    // the window, or any other error inside it, still fails the check.
+    const cut = new Map([[a, a.logs.length], [b, b.logs.length]]);
+    const refused = /net::ERR_CONNECTION_REFUSED/;
     await ctx.stopServer(); await ctx.startServer();
     await a.page.reload();
     await waitFor(() => read(a, () => window.__tilework?.state?.conn === "open"), { what: "reconnected after restart" });
+    await sleep(800); // pages that stayed open fire their first post-restart polls now
+    for (const [u, i] of cut) {
+      const kept = u.logs.slice(0, i).concat(u.logs.slice(i).filter((l) => !refused.test(l)));
+      u.logs.splice(0, u.logs.length, ...kept); // in place: the console collector holds this array
+    }
     await walkTo(a, 49 * 16 + 8, 16 * 16 + 8);
     await a.page.keyboard.press("x");
     await waitFor(() => read(a, () => window.__tilework.boardModel.strokes.some((s) => s.tx === "Saved across restart")), { what: "whiteboard restores after restart" });

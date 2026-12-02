@@ -235,6 +235,12 @@ export async function run() {
     check("...and others see it touching the wall too", Math.abs(seenAtWall - wall.after) < 0.5, "observer y " + seenAtWall.toFixed(2));
 
     await walkTo(a, 4 * 16 + 8, 27 * 16 + 8);
+    // The roster panel is open by default above 700px; at mid widths (the CI viewport is
+    // 800x450) it overlays the right half of the map and its rows swallow map clicks —
+    // a member closes it to double-click the map. Same through the panel's real tab
+    // toggle; at wide viewports the panel sits clear of the map and this only keeps it
+    // closed for the two walk checks below.
+    await a.page.evaluate(() => document.querySelector(".side button[role='tab'][aria-selected='true']")?.click());
     const target = { tx: 12, ty: 29 };
     const box = await read(a, (t) => {
       const v = window.__tilework.view, r = v.app.canvas.getBoundingClientRect();
@@ -246,6 +252,7 @@ export async function run() {
     check("double-clicking the map runs there along a server path and stops", await read(a, () => window.__tilework.view.dx === 0 && window.__tilework.view.dy === 0 && !window.__tilework.view.guided));
 
     // ---- walk to a person, across the wall into the reception ----
+    await a.page.evaluate(() => document.querySelectorAll(".side .tabs button[role='tab']")[0]?.click()); // reopen the roster
     await walkTo(b, 9 * 16 + 8, 6 * 16 + 8);
     const t0 = Date.now();
     await click(a, "Walk to " + b.name, ".people button");

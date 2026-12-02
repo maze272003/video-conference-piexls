@@ -124,7 +124,12 @@ room, and "CURRENT OFFICE — OFFICE" duplicated copy in the sidebar.
   expands 234 → 760 px), and the whole 33-scenario browser suite green — 506/506 checks,
   `.gauntlet/green-run-18081.log`, run on the private port 18081 (the first full run on
   the shared port 18080, `.gauntlet/green-run-final.log`, was killed mid-suite by a
-  concurrent stack's port collision; environmental). This round also made the gauntlet
+  concurrent stack's port collision; environmental). The round's final suite record is
+  the CI-viewport rerun after the tail fixes: 33/33 scenarios — 519/519 checks —
+  `.gauntlet/green-run-18081-ci.log`, with the runner's SFU on its own port set
+  (`LIVEKIT_PORT`; the two tail fixes it records: the roster overlay that swallowed the
+  double-click walk at 800×450, and the restart-window refusal noise in `features`).
+  This round also made the gauntlet
   itself runnable on this Windows host (the race gate through a user-scope MinGW-w64
   toolchain, the e2e runner spawning pnpm through a shell and building its own
   `tilework-e2e.exe` so a running dev server can no longer lock the build, a `sha1sum`
