@@ -157,6 +157,9 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
   const roster = useStore((s) => s.roster);
   const live = conv.state === "live";
   const err = useStore((s) => s.deviceError);
+  // the server said at join time whether recording exists at all (hello cfg.rec): an
+  // unconfigured server never offers the chip — the sidebar entry is gated the same way
+  const recAvailable = useStore((s) => s.recAvailable);
   const transcript = useStore((s) => s.transcript);
   // which second surface the body shows next to the stage: the participant panel (default),
   // the live transcript, or neither. The control bar toggles both.
@@ -329,7 +332,7 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
       <header className="meeting-head">
         <span className="meeting-live" role="status"><span className="rec-dot" aria-hidden="true" /> {label}</span>
         <span className={"pill meeting-state" + (live ? " ok" : conv.state === "failed" ? " bad" : "")} role="status">{t(stateKey)}</span>
-        <button className="chip" onClick={() => void openRecordings()} aria-label={t("rec.open", { room: label })} title={t("rec.open", { room: label })}>⏺</button>
+        {recAvailable && <button className="chip" onClick={() => void openRecordings()} aria-label={t("rec.open", { room: label })} title={t("rec.open", { room: label })}>⏺</button>}
         <div className="meeting-layouts" role="group" aria-label={t("media.layout")}>
           {(["media.layout.speaker", "media.layout.grid", "media.layout.focus"] as const).map((key) => (
             <button key={key} className={"chip" + (renderedLayout === key.slice(13) ? " on" : "")} aria-pressed={renderedLayout === key.slice(13)} onClick={() => setLayout(key.slice(13) as Layout)} aria-label={t(key)} title={t(key)}>{t(key)}</button>

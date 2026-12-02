@@ -209,6 +209,12 @@ export async function run() {
     s = await audit(a);
     check("meeting view videos flow at full size (not clipped)", s.videos.length >= 2 && s.videos.every((v) => v.vw > 0 && v.w > 40), JSON.stringify(s.videos));
 
+    // the recordings chip is server-gated (hello cfg.rec): this suite's server runs
+    // without TILEWORK_EGRESS_DIR, so the meeting view must not offer recording at all
+    check("the recordings chip is hidden when the server has no recording configured",
+      await a.page.evaluate(() => !document.querySelector('.meeting-head button.chip[aria-label^="Recordings for"]')),
+      "chip rendered without a configured recording backend");
+
     // --- workspace structure (docs/decisions/0021): the office header is an in-flow strip
     // ABOVE the viewport row, so the workspace can never interleave with it (the old view
     // painted its control chips between the topbar's); and the workspace renders header /
