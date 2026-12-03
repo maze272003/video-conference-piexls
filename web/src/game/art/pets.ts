@@ -83,9 +83,9 @@ function quadFront(r: R, q: Quad, frame: number, back: boolean) {
       r(4, 0, 4, 2, q.body); r(20, 0, 4, 2, q.body);
       if (!back) { r(6, 4, 2, 2, q.inner); r(20, 4, 2, 2, q.inner); }
       break;
-    case "long":
-      r(6, -2, 4, 10, q.body); r(18, -2, 4, 10, q.body);
-      if (!back) { r(8, 0, 2, 6, q.inner); r(18, 0, 2, 6, q.inner); }
+    case "long": // bunny ears start at content y=0 so the 2px rim above them survives
+      r(6, 0, 4, 10, q.body); r(18, 0, 4, 10, q.body);
+      if (!back) { r(8, 2, 2, 6, q.inner); r(18, 2, 2, 6, q.inner); }
       break;
     case "flop":
       break;
@@ -130,14 +130,15 @@ function quadSide(r: R, q: Quad, frame: number) {
   r(10, 14, 10, 2, light(q.body, 0.2));
   // ears
   if (q.ear === "point") { r(6, 0, 6, 6, q.body); r(8, 2, 2, 2, q.inner); }
-  if (q.ear === "long") { r(8, -2, 4, 8, q.body); r(8, 0, 2, 4, q.inner); }
+  if (q.ear === "long") { r(8, 0, 4, 8, q.body); r(8, 2, 2, 4, q.inner); }
   // head (facing left)
   r(2, 4, 12, 2, q.body);
   r(0, 6, 14, 8, q.body);
   r(2, 14, 12, 2, dark(q.body, 0.12));
   r(4, 6, 6, 2, light(q.body, 0.22));
   if (q.ear === "flop") { r(8, 6, 4, 8, q.accent); r(9, 8, 2, 4, light(q.accent, 0.2)); }
-  if (q.muzzle) { r(-2, 10, 6, 4, q.belly); r(-2, 10, 2, 2, q.nose); r(-2, 12, 6, 1, dark(q.belly, 0.15)); }
+  // muzzle at the head's left edge (x=0) so the 2px rim outside the profile survives
+  if (q.muzzle) { r(0, 10, 6, 4, q.belly); r(0, 10, 2, 2, q.nose); r(0, 12, 6, 1, dark(q.belly, 0.15)); }
   else r(0, 10, 2, 2, q.nose);
   r(4, 8, 2, 4, EYE);
   r(5, 9, 1, 1, "#ffffff"); // eye highlight

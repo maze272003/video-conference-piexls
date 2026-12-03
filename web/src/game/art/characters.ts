@@ -419,9 +419,9 @@ function accessoryFront(R: P, k: Look) {
   } else if (k.accessory === 2) { // headphones: cups with outlines
     const h = k.hair, c = dark(h, 0.45);
     R(2, 8, 6, 16, h);
-    R(28, 8, 6, 16, h);
+    R(24, 8, 6, 16, h); // x24..29 mirrors the left cup x2..7, rim survives at x30..33
     R(3, 9, 4, 1, c); R(3, 22, 4, 1, c); R(3, 9, 1, 14, c); R(6, 9, 1, 14, c);
-    R(29, 9, 4, 1, c); R(29, 22, 4, 1, c); R(29, 9, 1, 14, c); R(32, 9, 1, 14, c);
+    R(25, 9, 4, 1, c); R(25, 22, 4, 1, c); R(25, 9, 1, 14, c); R(28, 9, 1, 14, c);
   } else if (k.accessory === 3) { // headband
     R(6, 4, 20, 2, "#e86878");
     R(6, 6, 20, 2, dark("#e86878", 0.3));
@@ -459,9 +459,9 @@ function accessoryBack(R: P, k: Look) {
   if (k.accessory === 2) { // headphones seen from behind
     const h = k.hair, c = dark(h, 0.45);
     R(2, 8, 6, 16, h);
-    R(28, 8, 6, 16, h);
+    R(24, 8, 6, 16, h); // x24..29 mirrors the left cup x2..7, rim survives at x30..33
     R(3, 9, 4, 1, c); R(3, 22, 4, 1, c); R(3, 9, 1, 14, c); R(6, 9, 1, 14, c);
-    R(29, 9, 4, 1, c); R(29, 22, 4, 1, c); R(29, 9, 1, 14, c); R(32, 9, 1, 14, c);
+    R(25, 9, 4, 1, c); R(25, 22, 4, 1, c); R(25, 9, 1, 14, c); R(28, 9, 1, 14, c);
     R(6, 4, 24, 2, h); // the band over the crown
   } else if (k.accessory === 3) { // headband
     R(6, 4, 20, 2, "#e86878");
