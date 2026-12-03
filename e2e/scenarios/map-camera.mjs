@@ -137,8 +137,39 @@ export async function run(ctx) {
       return { w: spr?.texture.width ?? 0, h: spr?.texture.height ?? 0 };
     });
     check("art: avatar cells are 36x52 art px", cell.w === 36 && cell.h === 52, JSON.stringify(cell));
+    const baked = await z.page.evaluate(() => {
+      const v = window.__tilework.view;
+      const img = v.mapImage(), m = v.currentMap();
+      return { w: img?.width ?? 0, h: img?.height ?? 0, tw: m?.w ?? 0, th: m?.h ?? 0 };
+    });
+    check("art: map bakes at 32 art px per tile", baked.w === baked.tw * 32 && baked.h === baked.th * 32, JSON.stringify(baked));
     try { await z.page.close(); } catch { /* already gone */ }
     try { await z.ctx.close(); } catch { /* already gone */ }
+
+    // --- UI polish: bigger type and touch targets (drive the real chat panel) ---
+    await a.page.evaluate(() => {
+      // the live chat tab carries its accessible name in `title` today (no aria-label attr yet)
+      const tab = [...document.querySelectorAll(".tabs button")].find((b) => /chat/i.test((b.getAttribute("aria-label") ?? "") + " " + (b.getAttribute("title") ?? "")));
+      tab?.click();
+    });
+    await a.page.waitForSelector(".composer input", { timeout: 10000 });
+    await a.page.type(".composer input", "ui size probe");
+    await a.page.keyboard.press("Enter");
+    await a.page.waitForSelector(".msg", { timeout: 10000 });
+    const ui = await a.page.evaluate(() => {
+      const px = (v) => parseFloat(v) || 0;
+      const tab = document.querySelector(".tabs button");
+      const input = document.querySelector(".composer input");
+      const msg = document.querySelector(".msg");
+      return {
+        tabH: tab ? px(getComputedStyle(tab).height) : 0,
+        inputH: input ? px(getComputedStyle(input).height) : 0,
+        msgFont: msg ? px(getComputedStyle(msg).fontSize) : 0,
+      };
+    });
+    check("ui: tab buttons are at least 52px tall", ui.tabH >= 52, JSON.stringify(ui));
+    check("ui: the composer input is at least 46px tall", ui.inputH >= 46, JSON.stringify(ui));
+    check("ui: chat body text is at least 15px", ui.msgFont >= 15, JSON.stringify(ui));
 
     // --- camera drag: two users, cameras on, drag B's tile by its name tag ---
     const b1 = await register(browser, "cam1" + stamp + "@example.com");
