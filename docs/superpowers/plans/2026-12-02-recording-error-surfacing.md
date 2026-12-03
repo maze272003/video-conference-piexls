@@ -35,7 +35,7 @@
 - Consumes: nothing new.
 - Produces: `recordingErrorKey(body: unknown): Key | null` exported from `web/src/ui/recordingErrors.ts` (Task 2 imports it); i18n keys `rec.err.notConfigured`, `rec.err.backend`, `rec.err.noMeeting`, `rec.err.already`, `rec.err.moderator` (type `Key` comes from `web/src/i18n.ts`).
 
-- [ ] **Step 1: Write the gauntlet brief (repo rule: before touching code)**
+- [x] **Step 1: Write the gauntlet brief (repo rule: before touching code)**
 
 Create `.gauntlet/recording-error-surfacing.md` with exactly:
 
@@ -65,7 +65,7 @@ Acceptance criteria (observable):
 
 Fill `Baseline:` with the real `git rev-parse HEAD` output (the spec commit).
 
-- [ ] **Step 2: Write the failing unit test**
+- [x] **Step 2: Write the failing unit test**
 
 Create `web/test/recordingError.test.ts`:
 
@@ -99,12 +99,12 @@ test("unrecognized and malformed bodies map to null (the dialog keeps its generi
 });
 ```
 
-- [ ] **Step 3: Run it and verify it fails**
+- [x] **Step 3: Run it and verify it fails**
 
 Run (repo root, PowerShell): `node --test web/test/recordingError.test.ts`
 Expected: FAIL — `Cannot find module '...\web\src\ui\recordingErrors.ts'` (import error), non-zero exit.
 
-- [ ] **Step 4: Add the i18n keys**
+- [x] **Step 4: Add the i18n keys**
 
 In `web/src/i18n.ts`, directly after the line `"rec.actionFailed": "The recording action failed. Try again.",` insert:
 
@@ -116,7 +116,7 @@ In `web/src/i18n.ts`, directly after the line `"rec.actionFailed": "The recordin
   "rec.err.moderator": "Only a room moderator can do that.",
 ```
 
-- [ ] **Step 5: Create the mapping module**
+- [x] **Step 5: Create the mapping module**
 
 Create `web/src/ui/recordingErrors.ts`:
 
@@ -142,7 +142,7 @@ export function recordingErrorKey(body: unknown): Key | null {
 }
 ```
 
-- [ ] **Step 6: Extend the test tsconfig**
+- [x] **Step 6: Extend the test tsconfig**
 
 In `web/tsconfig.test.json`, change the include to:
 
@@ -150,7 +150,7 @@ In `web/tsconfig.test.json`, change the include to:
   "include": ["src/game/petFollow.ts", "src/ui/recordingErrors.ts", "src/i18n.ts", "test"]
 ```
 
-- [ ] **Step 7: Run the tests and typechecks**
+- [x] **Step 7: Run the tests and typechecks**
 
 Run: `node --test web/test/recordingError.test.ts`
 Expected: PASS — both tests, 0 fail.
@@ -159,7 +159,7 @@ Expected: no output, exit 0.
 Run: `cd web; pnpm exec tsc --noEmit`
 Expected: no output, exit 0.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add web/src/ui/recordingErrors.ts web/test/recordingError.test.ts web/src/i18n.ts web/tsconfig.test.json
@@ -178,7 +178,7 @@ git commit -m "recording: map the server's error strings to dialog messages (uni
 - Consumes: `recordingErrorKey` from `web/src/ui/recordingErrors.ts` (Task 1).
 - Produces: nothing later tasks depend on.
 
-- [ ] **Step 1: Add the red e2e checks**
+- [x] **Step 1: Add the red e2e checks**
 
 In `e2e/scenarios/recording.mjs`, directly after the line `check("both pages are in the Aurora room group", true);` insert:
 
@@ -222,7 +222,7 @@ In `e2e/scenarios/recording.mjs`, directly after the line `check("both pages are
     }
 ```
 
-- [ ] **Step 2: Run the scenario and verify the new checks are red**
+- [x] **Step 2: Run the scenario and verify the new checks are red**
 
 Run (repo root, PowerShell — the scenario needs its own server mode; the harness builds web+server and reuses the Compose livekit on 7880):
 
@@ -233,7 +233,7 @@ Remove-Item Env:TILEWORK_FAKE_SFU, Env:TILEWORK_EGRESS_DIR -ErrorAction Silently
 
 Expected: FAIL lines `FAIL the dialog shows the server's reason (recording backend unavailable) — The recording action failed. Try again.` and the same for `recording is not configured on this server`; every other check passes (16 of 18); non-zero exit. This is the red baseline: the dialog shows the generic sentence today.
 
-- [ ] **Step 3: Wire the dialog**
+- [x] **Step 3: Wire the dialog**
 
 In `web/src/ui/Recording.tsx`, add the import next to the existing `import { t } from "../i18n";`:
 
@@ -252,11 +252,11 @@ Replace the failure branch inside `act()` — the line `if (!r.ok) setErr(t("rec
       }
 ```
 
-- [ ] **Step 4: Run the scenario again and verify green**
+- [x] **Step 4: Run the scenario again and verify green**
 
 Same command as Step 2. Expected: `PASS the dialog shows the server's reason (recording backend unavailable)` and `PASS the dialog shows the server's reason (recording is not configured on this server)`; 18/18 checks passed; exit 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add e2e/scenarios/recording.mjs web/src/ui/Recording.tsx
@@ -275,7 +275,7 @@ git commit -m "recording: the dialog shows the server's reason, not one generic 
 - Consumes: store flag `recAvailable: boolean` (already exists: `web/src/store.ts` default `false`, set from the join payload's `cfg.rec` in `web/src/session.ts`).
 - Produces: nothing later tasks depend on.
 
-- [ ] **Step 1: Add the red check**
+- [x] **Step 1: Add the red check**
 
 In `e2e/scenarios/meeting-layer.mjs`, directly after the check `"meeting view videos flow at full size (not clipped)"` (the block ending with `JSON.stringify(s.videos));`), insert:
 
@@ -287,12 +287,12 @@ In `e2e/scenarios/meeting-layer.mjs`, directly after the check `"meeting view vi
       "chip rendered without a configured recording backend");
 ```
 
-- [ ] **Step 2: Run meeting-layer and verify the check is red**
+- [x] **Step 2: Run meeting-layer and verify the check is red**
 
 Run (repo root, PowerShell): `cd e2e; node run.mjs meeting-layer; cd ..`
 Expected: FAIL `the recordings chip is hidden when the server has no recording configured — chip rendered without a configured recording backend`; all other checks pass (22 of 23); non-zero exit. (The default e2e server sets no `TILEWORK_EGRESS_DIR`, so `cfg.rec` is false — but today's chip renders regardless.)
 
-- [ ] **Step 3: Gate the chip**
+- [x] **Step 3: Gate the chip**
 
 In `web/src/ui/VideoDock.tsx`, inside `MeetingWorkspace`, directly after the line `const err = useStore((s) => s.deviceError);` insert:
 
@@ -314,14 +314,14 @@ with:
         {recAvailable && <button className="chip" onClick={() => void openRecordings()} aria-label={t("rec.open", { room: label })} title={t("rec.open", { room: label })}>⏺</button>}
 ```
 
-- [ ] **Step 4: Run both scenarios and verify green**
+- [x] **Step 4: Run both scenarios and verify green**
 
 Run: `cd e2e; node run.mjs meeting-layer; cd ..`
 Expected: 23/23 checks passed, exit 0 (chip absent on the unconfigured server).
 Run the Task 2 Step 2 command again.
 Expected: 18/18 checks passed, exit 0 — including `the recordings chip is offered when recording is configured` (guards against over-hiding on the configured fake-SFU server).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add e2e/scenarios/meeting-layer.mjs web/src/ui/VideoDock.tsx
@@ -341,7 +341,7 @@ git commit -m "meeting view: offer the recordings chip only when the server adve
 - Consumes: all previous tasks' behaviour.
 - Produces: the repo's required documentation and evidence trail.
 
-- [ ] **Step 1: Update deploy/README.md**
+- [x] **Step 1: Update deploy/README.md**
 
 In `deploy/README.md`, replace the bullet starting `- **Disabling recording:** remove \`TILEWORK_EGRESS_DIR\`…` (which ends `…it does not surface the server's reason.`) with:
 
@@ -355,7 +355,7 @@ Then, directly after the `- **Local stack:** …` bullet, add:
 - **Meetings work but recording says the backend is unreachable:** the app calls the egress API through the compose-internal `livekit` service while browsers connect to the published port — a stale local `livekit-server` holding host port 7880 keeps the compose `livekit` container from starting, while meetings still work through the stale process (it accepts the same dev key pair). Run `docker compose -f deploy/docker-compose.local.yml -f deploy/docker-compose.local.recording.yml ps`: if `livekit` is not Up, free port 7880 (on Windows: `netstat -ano | findstr :7880`, then stop the owning process) and start the stack again.
 ```
 
-- [ ] **Step 2: Add the status entry and README row**
+- [x] **Step 2: Add the status entry and README row**
 
 In `docs/status.md`, after the paragraph starting `Also corrected: \`deploy/README.md\` claimed the UI hides recording controls…` (the last paragraph of the 2026-12-02 recording entry), insert:
 
@@ -369,14 +369,14 @@ In `README.md`, after the `| Meeting recording (2026-12-02): …` status-table r
 | Recording error honesty (2026-12-02): a failed recording action in the dialog shows the server's real reason (backend unreachable, not configured, no live meeting, already recording, moderator only) instead of one generic sentence, and the meeting view's recordings chip hides when the server does not advertise recording; the mapping is unit-checked and driven through the real dialog with stubbed 503 bodies. The triggering report was a stale local livekit-server holding port 7880 — the Compose livekit container never started while meetings kept working through the stale process; recorded as a Self-hosting troubleshooting note | **pass**: fake-SFU `recording` 18/18, `meeting-layer` 23/23, `web/test/recordingError.test.ts`, whole-suite gauntlet; see [Status](docs/status.md) |
 ```
 
-- [ ] **Step 3: Run the full gauntlet**
+- [x] **Step 3: Run the full gauntlet**
 
 Run (Git Bash, repo root): `bash scripts/gauntlet.sh`
 Expected final line: `GATES GREEN` (gofmt, go-vet, go-test-race, tsc, tsc-tests, vite-build, web-lint, web-unit, site-build, dep checks, and the whole default browser suite including `meeting-layer`).
 If exactly the `go-test-race` gate fails with a cgo/C compiler error (host limitation already recorded in earlier status entries), run every other gate exactly as `scripts/gauntlet.sh` defines them (lines 40–53) plus `cd e2e && CI=1 node run.mjs` and record `go test -race not executed (no cgo on this host)` in the status entry. Any other failure is a real defect: fix it and re-run.
 Then adjust the status entry and README row from Step 2 to exactly what ran (honesty rules); the recorded check counts must match the actual output.
 
-- [ ] **Step 4: Re-verify the real-egress happy path on the Compose stack**
+- [x] **Step 4: Re-verify the real-egress happy path on the Compose stack**
 
 Rebuild the running stack with the new client, then re-run the standalone verification:
 
@@ -388,11 +388,11 @@ Remove-Item Env:TILEWORK_APP, Env:TILEWORK_API, Env:TILEWORK_SHARED_OFFICE -Erro
 
 Expected: `8/8 checks passed` (running row, consent pill, ~20 s record, stop, completed with file, Range playback, no dialog error). If Docker Desktop is not running at execution time, mark this step "not run" in the status entry instead of claiming it.
 
-- [ ] **Step 5: Critics round (repo gauntlet)**
+- [x] **Step 5: Critics round (repo gauntlet)**
 
 Follow `.agents/skills/gauntlet/SKILL.md` steps 4–5 with the brief from Task 1: dispatch the three critics (`critics/ux.md`, `critics/invariants.md`, `critics/regression.md`) as fresh-context subagents, each receiving the brief, the baseline (the `git rev-parse HEAD` recorded in the brief), `git diff <baseline>`, and `.gauntlet/last-gates.log`. Triage findings (blocker/major/minor); fix blockers and majors with new red checks and re-run the gates; list unfixed minors in the brief. Without subagents, run three separate labeled self-review passes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add deploy/README.md docs/status.md README.md
@@ -406,3 +406,30 @@ git commit -m "recording: docs for error surfacing and the stale-livekit port tr
 - Spec coverage: the five i18n keys and the fallback (Task 1), the dialog mapping via real controls with both 503 bodies (Task 2), the chip gating both directions — presence on the configured fake-SFU server (Task 2's recording check) and absence on the unconfigured default server (Task 3's meeting-layer check) — plus the docs/status/README/deploy updates and the full gauntlet with critics (Task 4). The compose happy path is re-verified (Task 4 Step 4).
 - No placeholders: every code step carries the exact code; every run step carries the exact command and expected result.
 - Type consistency: `recordingErrorKey(body: unknown): Key | null` is defined in Task 1 and consumed verbatim in Task 2; the store flag `recAvailable` already exists (consumed in Task 3); the i18n keys are created before any `t()` call uses them.
+
+---
+
+## Execution notes (2026-12-03, orchestrator)
+
+Executed by parallel subagents (Tasks 1+2, 3, 4) with per-task review, then the critics
+round. Every step above ran; three deviations from the letter of the plan:
+
+- **Task 2's chip-presence check became a sidebar-entry check.** Under
+  `TILEWORK_FAKE_SFU=1` the meeting view never mounts (fake tokens never connect), so
+  the chip cannot render there; the sidebar entry is gated by the same server
+  `cfg.rec` flag. Chip presence on a real configured server is proven by the Compose
+  verification (8/8, chip-clicked) and the UX critic's independent real-SFU run (chip
+  present at all three sizes, chip-opened dialog shows the mapped reason).
+- **Task 4 Step 3's whole-suite GATES GREEN is not achievable on this shared host.**
+  A concurrent workflow's live edits fail the tree-integrity gate; the isolated
+  worktree run (pinned `24339ab`: 11/11 static gates PASS, 20/33 default scenarios
+  green, `meeting-layer` 45/45 with real media) exposed a pre-existing Windows gap in
+  `e2e/scenarios/access.mjs` (it spawns `bin/tilework`, which `run.mjs` never builds on
+  Windows) that aborts the last 12 scenarios. Recorded with a suggested fix in
+  `docs/status.md`, deliberately not applied — runner infrastructure was being actively
+  changed by the concurrent workflow.
+- **The critics round found and fixed one major.** `6bd9e28`: the plain-object lookup
+  let a prototype-key body hand React a non-string child and unmount the whole UI
+  (no error boundary); fixed with an own-keys lookup, unit and scenario red→green
+  (19/19). Unfixed minors and pre-existing items are listed in `docs/status.md` and
+  the brief's round outcome.
