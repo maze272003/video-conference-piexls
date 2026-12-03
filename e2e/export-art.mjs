@@ -19,7 +19,9 @@ if (art.sizes.cell[0] !== 36 || art.sizes.cell[1] !== 52)
   throw new Error("avatar sheet cells must be 36x52, got " + JSON.stringify(art.sizes.cell));
 if (art.sizes.pet[0] !== 32 || art.sizes.pet[1] !== 32)
   throw new Error("pet cells must be 32x32, got " + JSON.stringify(art.sizes.pet));
-// the map size assertion lands with the map task (tiles.ts bakes 2x there)
+const tilesW = art.sizes.map[0] / 32;
+if (!Number.isInteger(tilesW) || tilesW < 10)
+  throw new Error("map must bake at 32 px per tile, got " + JSON.stringify(art.sizes.map));
 const save = (name, url) => fs.writeFileSync(path.join(OUT, name), Buffer.from(url.split(",")[1], "base64"));
 for (const [name, url] of Object.entries(art.sheets)) save("sheet-" + name + ".png", url);
 save("map.png", art.map);
