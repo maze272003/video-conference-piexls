@@ -115,7 +115,14 @@ export async function run(ctx) {
     await clickText(page, "button", "Enter workspace");
     await waitFor(() => page.evaluate(() => document.querySelector(".office-sidebar") !== null && document.querySelector(".org-page") === null), { timeout: 30000, what: "Enter returns to the office" });
 
-    // member search: expand MEMBERS, filter to nothing, expect the no-results note
+    // member search: expand MEMBERS, filter to nothing, expect the no-results note.
+    // TRAP (regression critic M2): this matcher is dead code today — the section button's
+    // textContent begins with the "▾" disclosure glyph, so startsWith("Members") never
+    // matches, the ?.click() is a no-op and the members section is simply expanded by
+    // default. Converting the ▾/▸ text glyphs to aria-hidden icons would REVIVE the
+    // matcher, click the already-expanded section closed, and time out the .sb-search
+    // wait below. If that conversion happens, match the label span or click only when
+    // the section is collapsed.
     await page.evaluate(() => [...document.querySelectorAll(".office-sidebar .sb-sec-btn")].find((b) => b.textContent.trim().startsWith("Members"))?.click());
     await page.waitForSelector(".sb-search", { timeout: 5000 });
     await typeIn(page, ".sb-search", "zzzz-nobody");

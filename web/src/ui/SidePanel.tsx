@@ -8,8 +8,10 @@ import { StatusDot } from "./StatusDot";
 
 type Scope = { sc: "o" | "g" } | { sc: "d"; peer: number };
 
-/** Gutter timestamp (render-only: ChatMsg.ts has carried `ts` since the protocol round). */
-const hm = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+/** Gutter timestamp (render-only: ChatMsg.ts has carried `ts` since the protocol round).
+ *  Pinned "en-GB" for a deterministic 24h "14:03": a host-locale 12h form ("02:05 PM")
+ *  overflows the 44px gutter and locale drift would shuffle the screenshots (UX m2/m4). */
+const hm = (ts: number) => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 export function SidePanel() {
   // phones start with the map visible; the panel opens from its tab
@@ -171,7 +173,7 @@ function Chat({ scope, setScope, onClose }: { scope: Scope; setScope: (s: Scope)
           const acts = m.from !== me && roster.get(m.from);
           return (
             <div key={m.id} className={"msg" + (m.from === me ? " mine" : "") + (cont ? " cont" : " group-start")}>
-              <time>{hm(m.ts)}</time>
+              <time dateTime={new Date(m.ts).toISOString()}>{hm(m.ts)}</time>
               <div className="msg-body">
                 {!cont && <b>{name}</b>}
                 <span>{m.text}</span>

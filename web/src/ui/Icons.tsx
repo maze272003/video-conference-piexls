@@ -107,9 +107,11 @@ export const RecIcon = () => (
 );
 
 /* ---- Discord-round icon set (audit §3.1 / §4.4) -----------------------------------------
-   Hand-written Lucide-style stroke icons for the DOM emoji/Unicode glyphs the shell used
-   to render. Each takes the standard size prop (16/18/20, default 20). Every svg is
-   aria-hidden: the surrounding control keeps its accessible name (aria-label/title). */
+   Stroke icons for the DOM emoji/Unicode glyphs the shell used to render. The path data
+   is Lucide's, copied verbatim — ISC Licence, the only third-party geometry in the app
+   (provenance and licence note live in ADR 0025). Each takes the standard size prop
+   (16/18/20, default 20). Every svg is aria-hidden: the surrounding control keeps its
+   accessible name (aria-label/title). */
 export const MenuIcon = ({ size = 20 }: { size?: number }) => (
   <I size={size}>
     <path d="M4 6h16M4 12h16M4 18h16" />
