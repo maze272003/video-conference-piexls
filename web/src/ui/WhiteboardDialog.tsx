@@ -89,21 +89,28 @@ export function WhiteboardDialog({ onClose }: { onClose: () => void }) {
     if (g.points.length < 100) { g.points.push(...p); g.count += 2; g.last = p; }
   };
   const up = () => { clearTimeout(flushTimer.current); flush(); clearTimeout(flushTimer.current); gesture.current = null; };
-  return <Modal title={t("board.title")} onClose={() => { up(); onClose(); }} wide>
-    <div className="chips board-tools">
-      {(["pen", "text", "eraser"] as const).map((k) => <button key={k} className={"chip" + (tool === k ? " on" : "")} aria-pressed={tool === k} onClick={() => { up(); setTool(k); }}>{t(`board.${k}`)}</button>)}
-      <button className="btn" onClick={() => send("undo")}>{t("board.undo")}</button>
-      {role === "admin" && <button className="btn" onClick={() => { if (confirm) { send("clear"); setConfirm(false); } else setConfirm(true); }}>{t(confirm ? "board.confirmClear" : "board.clear")}</button>}
+  // Same game-grid contract as the object dialog: .modal-body (scrollable row 2) and
+  // .modal-foot (row 3, always laid out) — the canvas otherwise auto-places into the
+  // auto column at its intrinsic 800px and collapses the palette's 1fr column.
+  return <Modal title={t("board.title")} onClose={() => { up(); onClose(); }} wide variant="game">
+    <div className="modal-body">
+      <div className="chips board-tools">
+        {(["pen", "text", "eraser"] as const).map((k) => <button key={k} className={"chip" + (tool === k ? " on" : "")} aria-pressed={tool === k} onClick={() => { up(); setTool(k); }}>{t(`board.${k}`)}</button>)}
+        <button className="btn" onClick={() => send("undo")}>{t("board.undo")}</button>
+        {role === "admin" && <button className="btn" onClick={() => { if (confirm) { send("clear"); setConfirm(false); } else setConfirm(true); }}>{t(confirm ? "board.confirmClear" : "board.clear")}</button>}
+      </div>
+      <div className="board-palette">
+        {COLORS.map((c, i) => <button key={c} className={"sw" + (color === i ? " on" : "")} aria-label={t("board.color", { number: i + 1 })} aria-pressed={color === i} style={{ background: c }} onClick={() => { up(); setColor(i); }} />)}
+        <label className="field"><span>{t("board.width")}</span><input type="range" min={0} max={3} value={width} onChange={(e) => { up(); setWidth(Number(e.target.value)); }} /></label>
+      </div>
+      {tool === "text" && <label className="field"><span>{t("board.textHint")}</span><input maxLength={80} value={text} onChange={(e) => setText(e.target.value)} /><button className="btn" onClick={() => putText([400, 300])}>{t("board.placeText")}</button></label>}
+      <canvas ref={canvas} className="whiteboard" width={boardModel.width} height={boardModel.height} aria-label={t("board.canvas")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      <small className="muted">{t("board.accessHint")}</small>
     </div>
-    <div className="board-palette">
-      {COLORS.map((c, i) => <button key={c} className={"sw" + (color === i ? " on" : "")} aria-label={t("board.color", { number: i + 1 })} aria-pressed={color === i} style={{ background: c }} onClick={() => { up(); setColor(i); }} />)}
-      <label className="field"><span>{t("board.width")}</span><input type="range" min={0} max={3} value={width} onChange={(e) => { up(); setWidth(Number(e.target.value)); }} /></label>
+    <div className="modal-foot">
+      <div className="modal-actions"><button className="btn" onClick={() => {
+        const a = document.createElement("a"); a.download = "whiteboard.png"; a.href = canvas.current!.toDataURL("image/png"); a.click();
+      }}>{t("board.export")}</button><button className="primary" onClick={() => { up(); onClose(); }}>{t("settings.close")}</button></div>
     </div>
-    {tool === "text" && <label className="field"><span>{t("board.textHint")}</span><input maxLength={80} value={text} onChange={(e) => setText(e.target.value)} /><button className="btn" onClick={() => putText([400, 300])}>{t("board.placeText")}</button></label>}
-    <canvas ref={canvas} className="whiteboard" width={boardModel.width} height={boardModel.height} aria-label={t("board.canvas")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-    <small className="muted">{t("board.accessHint")}</small>
-    <div className="modal-actions"><button className="btn" onClick={() => {
-      const a = document.createElement("a"); a.download = "whiteboard.png"; a.href = canvas.current!.toDataURL("image/png"); a.click();
-    }}>{t("board.export")}</button><button className="primary" onClick={() => { up(); onClose(); }}>{t("settings.close")}</button></div>
   </Modal>;
 }

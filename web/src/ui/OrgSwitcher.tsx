@@ -2,6 +2,7 @@ import { useState } from "react";
 import { setDashNav, useStore, type OrgSummary } from "../store";
 import { refreshMe, signOut } from "./App";
 import { t, type Key } from "../i18n";
+import { ChevronDownIcon, PlusIcon } from "./Icons";
 
 const previewSlug = (name: string, slug: string) => {
   const base = (slug || name).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -37,13 +38,13 @@ export function OrgSwitcher() {
       <button className="org-switcher-btn" aria-haspopup="menu" aria-expanded={open}
         aria-label={t("org.switch")} onClick={() => setOpen(!open)}>
         <span className="org-avatar" aria-hidden="true">
-          {activeOrg ? activeOrg.name.slice(0, 2).toUpperCase() : "+"}
+          {activeOrg ? activeOrg.name.slice(0, 2).toUpperCase() : <PlusIcon size={16} />}
         </span>
         <span className="org-switcher-name">
           {activeOrg ? activeOrg.name : t("org.none")}
           {activeOrg && <small className="muted">{t(roleKey(activeOrg.myRole) ?? "on.memberRole")}</small>}
         </span>
-        <span aria-hidden="true">▾</span>
+        <ChevronDownIcon size={16} />
       </button>
       {open && (
         <div className="org-menu" role="menu">
@@ -52,7 +53,7 @@ export function OrgSwitcher() {
               roleKey={roleKey(o.myRole)} onPick={() => void switchTo(o.slug, i)} />
           ))}
           <button role="menuitem" className="org-row create" onClick={() => { setOpen(false); setCreating(true); }}>
-            + {t("org.create")}
+            <PlusIcon size={16} /> {t("org.create")}
           </button>
           <button role="menuitem" className="org-row" onClick={() => { setOpen(false); void signOut(); }}>
             {t("auth.signout")}
@@ -72,7 +73,7 @@ function OrgRow(props: { org: OrgSummary; active: boolean; busy: boolean; roleKe
         {props.org.name}
         <small className="muted">{t(props.roleKey ?? "on.memberRole")}</small>
       </span>
-      {props.active && <span aria-label={t("org.active")}>●</span>}
+      {props.active && <span className="vh">{t("org.active")}</span>}
     </button>
   );
 }

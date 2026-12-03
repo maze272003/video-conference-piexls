@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { t, type Key } from "../i18n";
+import { StatusDot } from "./StatusDot";
+import type { PublicStatus } from "../net/protocol";
 
 type Group = "online" | "away" | "offline";
 type Row = { id: number; name: string; role?: string; group: Group; status: string; workspace?: string };
@@ -75,7 +77,7 @@ export function MemberDirectory({ orgSlug, onRetry }: { orgSlug: string; onRetry
                   <span className="sb-label">
                     <span className="mb-name">{m.name}{m.id === meId && <em> ({t("hud.you")})</em>}</span>
                     <span className="mb-meta">
-                      <i className={`dot ${m.group}`} aria-hidden="true" />
+                      <StatusDot status={m.status as PublicStatus} />
                       {t(statusKey(m.status))}
                       {m.workspace ? ` · ${m.workspace}` : ""}
                       {(m.role === "owner" || m.role === "admin") ? ` · ${t(m.role === "owner" ? "on.ownerRole" : "on.adminRole")}` : ""}

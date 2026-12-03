@@ -1,20 +1,33 @@
 /*
- * Handheld-RPG skin. Loaded after styles.css and only overrides it (colours, frames, font),
- * so layout rules stay in one place. The conventions follow 2000s handheld RPG menus: white
- * message frames with a coloured ring and dark lines on both sides, cream panels with an orange
- * header tab, blue message bars, teal scanline backgrounds and a black triangle cursor.
- * Every pixel here is original CSS. Font: the DOM UI uses the app's sans stack; Pixelify Sans (SIL
- * Open Font License 1.1, see assets/fonts/PixelifySans-OFL.txt) is reserved for the in-canvas
- * world text painted by PixiJS (WorldView FONT) and any decorative use.
+ * Handheld-RPG skin, rescoped to the game surfaces (Discord-shell round).
+ *
+ * styles.css owns the dark shell: its token layer and shared primitives now paint
+ * auth, onboarding, join, the org pages, the office chrome (topbar, sidebar, drawer,
+ * menus, status menu), the people/chat side panel, the media bar, the video dock, the
+ * meeting workspace and the system dialogs. This file only paints the surfaces that
+ * belong to the pixel world: the game window (.modal.game — settings, shortcuts and
+ * the other dialogs that opt in), the map-editor palette (.editor), the toast, the
+ * conversation line, the avatar-editor swatches and the meeting Pixelify titles.
+ * Those surfaces still read the base rules from styles.css; here we re-point the
+ * legacy aliases on them and re-skin the shared primitives inside them, so the base
+ * layer keeps a single state contract and the handheld look survives unchanged.
+ *
+ * The conventions still follow 2000s handheld RPG menus: white message frames with a
+ * coloured ring and dark lines on both sides, cream panels with an orange header tab,
+ * blue message bars and a coral focus ring. Every pixel here is original CSS. Font:
+ * the DOM UI uses the app's sans stack; Pixelify Sans (SIL Open Font License 1.1, see
+ * assets/fonts/PixelifySans-OFL.txt) is reserved for the in-canvas world text painted
+ * by PixiJS (WorldView FONT) and the decorative meeting titles below.
  */
 @font-face { font-family: "Pixelify Sans"; font-weight: 400; font-display: swap; src: url("./assets/fonts/pixelify-sans-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Pixelify Sans"; font-weight: 700; font-display: swap; src: url("./assets/fonts/pixelify-sans-latin-700-normal.woff2") format("woff2"); }
 
+/* ---- GBA palette constants --------------------------------------------------------------
+   No name clashes with the styles.css token layer, so these stay global: every scoped
+   rule below (and the meeting titles, which sit outside the token scope) reads them. */
 :root {
-  --dark: #383438; --ink: #484850; --muted: #7a7c8c; --shade: #c8ccd4;
-  --coral: #e8583c; --orange: #f0a038; --cream: #fff8c8; --cream2: #ffeca0; --blue: #2c62c8; --blue-hi: #a8c8f8; --lav: #a0a8e8;
-  --bg: #1b1830; --bg2: #ffffff; --panel: #ffffff; --panel2: #eef0f8; --line: var(--dark);
-  --amber: #f0a038; --teal: #1d8f7c; --red: #e04a3c; --green: #3c9c4c;
+  --dark: #383438; --shade: #c8ccd4;
+  --coral: #e8583c; --orange: #f0a038; --cream: #fff8c8; --blue: #2c62c8; --blue-hi: #a8c8f8;
   /* frame(ring colour): dark outside line, coloured ring (the border), dark inside line, light-grey inner shade */
   --f-out: 0 0 0 2px var(--dark), 3px 5px 0 2px rgba(20, 16, 40, .35);
   --f-in: inset 0 0 0 2px var(--dark), inset -4px -4px 0 0 var(--shade);
@@ -22,42 +35,41 @@
 html, body, button, input, select, textarea { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { font-size: 16px; letter-spacing: .2px; color: var(--ink); }
 h1, h2, h3 { font-weight: 700; }
-:focus-visible { outline: 3px solid var(--coral); outline-offset: 1px; }
-.brand, .pill, .panel, .modal, .join-card, .menu, .toast, .msg, .btn, .chip, .round, .tabs button, .primary, .field input, .field select, .search, .composer input, .search input { text-shadow: 1px 1px 0 rgba(120, 124, 150, .25); }
+
+/* ---- game-surface token scope -----------------------------------------------------------
+   The light handheld surfaces re-point the legacy shell aliases, so the base styles.css
+   rules that paint .editor / .modal.game / .toast / .convline from those aliases keep
+   the paper look (the .editor white body and amber border, the modal-foot rule, the
+   field label colour). The scope also re-declares the handheld ink: body ink is the
+   shell's light ink now, and an inherited color never re-resolves a custom property,
+   so every light game surface must set its own. */
+.modal.game, .toast, .editor, .convline {
+  --panel: #ffffff; --line: var(--dark);
+  --ink: #484850; --muted: #7a7c8c;
+  --amber: var(--orange); --teal: #1d8f7c; --red: #e04a3c; --green: #3c9c4c;
+  color: var(--ink);
+}
+/* the handheld focus ring stays coral on the game surfaces; the shell keeps the
+   tokenised --focus-ring from styles.css */
+.modal.game :focus-visible, .editor :focus-visible, .reaction-row :focus-visible, .wave-card :focus-visible {
+  outline: 3px solid var(--coral); outline-offset: 1px;
+}
+/* error text keeps the darker handheld red on the light surfaces — the shell red is
+   tuned for dark backgrounds and loses contrast on white/cream */
+.modal.game .error, .editor .error { color: #c02c20; }
 
 /* message frames: white body, coloured ring */
-.brand, .pill, .toast, .status-menu .btn, .menu {
-  background: #fff; color: var(--ink); border: 4px solid var(--coral); border-radius: 6px; box-shadow: var(--f-out), var(--f-in);
-}
-.brand { font-weight: 700; }
-.pill.warn { background: #fff0c8; }
-.menu { border-color: var(--orange); }
+.toast { background: #fff; color: var(--ink); border: 4px solid var(--coral); border-radius: 6px; box-shadow: var(--f-out), var(--f-in); }
 
-/* cream panels with an orange header tab */
-.panel { background: var(--cream); color: var(--ink); border: 4px solid var(--orange); border-radius: 6px; box-shadow: var(--f-out), inset 0 0 0 2px var(--dark), inset 0 0 0 4px #fff6a8; }
-.panel h2 { background: var(--orange); color: #3a2400; border: 3px solid var(--dark); border-radius: 6px; padding: 2px 10px; width: max-content; text-shadow: none; margin: -2px 0 2px; }
-.panel h2 small { color: #6a4a10; }
-.people li:hover { background: #fff; }
-.st, .muted { color: var(--muted); } .nm em { color: var(--muted); }
-
-/* modals and the join card: blue / teal rings */
-.modal { background: #fff; border: 4px solid #3c78d8; border-radius: 8px; box-shadow: var(--f-out), var(--f-in); color: var(--ink); }
-.join-card { background: #fff; border: 4px solid var(--coral); border-radius: 8px; box-shadow: var(--f-out), var(--f-in); color: var(--ink); }
-.scrim { background: rgba(16, 12, 32, .6); }
-
-/* ---- two intentional window styles (ui-refresh round) ----
-   .modal.game — "game window": the cream office-panel treatment (orange frame + orange
-   title tab) for the dialogs that belong to the pixel world: settings (with the profile
-   section) and keyboard shortcuts. The title row / scrolling body / footer row layout
-   lives in styles.css; only the skin is defined here.
-   .modal.system — "system window": the clean white paper panel with a blue ring for
-   account/auth surfaces. The join card keeps its own coral ring above. */
-.modal.game { background: var(--cream); border-color: var(--orange); box-shadow: var(--f-out), inset 0 0 0 2px var(--dark), inset 0 0 0 4px #fff6a8; }
+/* ---- game window (.modal.game): the cream office-panel treatment ------------------------
+   (orange frame + orange title tab) for the dialogs that belong to the pixel world.
+   The title row / scrolling body / footer row layout lives in styles.css; only the
+   skin is defined here. */
+.modal.game { background: var(--cream); border: 4px solid var(--orange); border-radius: 8px; box-shadow: var(--f-out), inset 0 0 0 2px var(--dark), inset 0 0 0 4px #fff6a8; color: var(--ink); }
 .modal.game h2 { background: var(--orange); color: #3a2400; border: 3px solid var(--dark); border-radius: 6px; padding: 2px 10px; width: max-content; max-width: 100%; text-shadow: none; }
 .modal.game > .modal-foot { border-top: 3px solid var(--dark); }
 .modal.game .modal-x { background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 999px; box-shadow: 0 2px 0 var(--dark); }
 .modal.game .modal-x:hover { background: var(--cream); }
-.modal.system { background: #fff; border-color: #3c78d8; box-shadow: var(--f-out), var(--f-in); }
 /* settings sections on cream: dark headings and dark rules, like the office panels */
 .modal.game .settings-sec h3 { color: var(--ink); }
 .modal.game .settings-sec + .settings-sec { border-top: 2px solid var(--dark); }
@@ -65,88 +77,46 @@ h1, h2, h3 { font-weight: 700; }
 .modal.game .check input[type="checkbox"] { border-color: var(--ink); }
 .modal.game .check input[type="checkbox"]:checked { background-color: var(--orange); border-color: var(--orange); }
 
-/* buttons: pills with a hard shadow; the primary one is a blue selection pill */
-.btn, .chip, .round, .tabs button { background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 999px; box-shadow: 0 3px 0 var(--dark); }
-.tabs button { border-radius: 10px; width: 46px; height: 46px; }
-.btn:hover, .round:hover:not(:disabled), .chip:hover, .tabs button:hover { background: var(--cream); }
-.btn:active, .round:active, .chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); }
-.primary { background: var(--blue); color: #fff; text-shadow: 1px 1px 0 #142860; border: 3px solid var(--dark); border-radius: 999px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 4px 0 var(--dark); font-weight: 700; letter-spacing: .5px; }
-.primary:hover { background: #3c74dc; } .primary:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 1px 0 var(--dark); }
-.chip { padding: 2px 12px; font-size: 14px; box-shadow: 0 2px 0 var(--dark); }
-.chip.on, .tabs button.on { background: var(--orange); color: #3a2400; }
-.badge { background: var(--coral); border: 2px solid var(--dark); color: #fff; }
-.round.off { background: var(--coral); color: #fff; } .round.on { background: #6ed07c; color: #12401c; }
-.round.danger { color: #b02418; } .round.ghost { background: #fff; }
-.composer button { background: var(--blue); color: #fff; border: 3px solid var(--dark); border-radius: 999px; }
-.field input, .field select, .search, .composer input, .search input, .note-form input { background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 6px; box-shadow: inset 2px 2px 0 rgba(20, 16, 40, .12); }
-.note-form input::placeholder { color: #5f6170; }
-.menu .note-form .btn { width: auto; background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 999px; padding: 2px 10px; }
-.field { color: var(--muted); }
-.error { color: #c02c20; }
+/* ---- shared primitives inside the game surfaces -------------------------------------------
+   The state contract lives in styles.css (hover / :focus-visible / :active / :disabled);
+   these scoped rules carry one more class than the base ones, so they win on purpose
+   and restate the handheld behaviour: cream hover, a 2px press drop, dimmed disabled,
+   blue selection pill for .primary. The .editor palette is game skin, so it shares the
+   scope; without it the editor's buttons and fields would flip to the dark shell on a
+   white card. */
+.modal.game .btn, .modal.game .chip, .editor .btn, .editor .chip { background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 999px; box-shadow: 0 3px 0 var(--dark); text-shadow: 1px 1px 0 rgba(120, 124, 150, .25); }
+.modal.game .chip, .editor .chip { padding: 3px 12px; font-size: 14px; box-shadow: 0 2px 0 var(--dark); }
+.modal.game .btn:hover, .modal.game .chip:hover, .editor .btn:hover, .editor .chip:hover { background: var(--cream); }
+.modal.game .btn:active, .modal.game .chip:active, .editor .btn:active, .editor .chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--dark); }
+.modal.game .btn:disabled, .editor .btn:disabled { opacity: .55; }
+/* the danger fill survives the scope: same specificity as the scoped .btn rule, later
+   in source, so destructive actions stay red inside the game surfaces too */
+.modal.game .btn.danger, .editor .btn.danger { background: #b3261e; color: #fff; }
+.modal.game .chip.on, .editor .chip.on { background: var(--orange); color: #3a2400; }
+.modal.game .primary, .editor .primary { background: var(--blue); color: #fff; text-shadow: 1px 1px 0 #142860; border: 3px solid var(--dark); border-radius: 999px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 4px 0 var(--dark); font-weight: 700; letter-spacing: .5px; }
+.modal.game .primary:hover, .editor .primary:hover { background: #3c74dc; }
+.modal.game .primary:active, .editor .primary:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .28), 0 1px 0 var(--dark); }
+/* field labels: the scoped game muted (#7a7c8c) measures 3.83:1 on the cream and 4.13:1
+   on the editor white — both under the 4.5:1 AA floor at the 13px label size, so the
+   light-surface labels take the handheld ink (8.4:1 on cream) */
+.modal.game .field, .editor .field { color: var(--ink); }
+.modal.game .field input, .modal.game .field select, .editor .field input, .editor .field select { background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 6px; box-shadow: inset 2px 2px 0 rgba(20, 16, 40, .12); text-shadow: 1px 1px 0 rgba(120, 124, 150, .25); }
 
-/* the bottom bar: blue message strips with white text, like a dialogue line */
-.bar-row { background: var(--cream); border: 4px solid var(--orange); border-radius: 999px; box-shadow: var(--f-out), inset 0 0 0 2px var(--dark); }
-.convline, .bar-error {
-  background: var(--blue); color: #fff; text-shadow: 1px 1px 0 #142860; border: 3px solid var(--blue-hi); border-radius: 6px; box-shadow: 0 0 0 2px #182468, 3px 4px 0 2px rgba(20, 16, 40, .3);
-}
-.bar-error { background: #c8402c; border-color: #f8b8a8; text-shadow: 1px 1px 0 #601408; }
-.convline { font-size: 14px; }
-.hint { color: #fff; text-shadow: 0 2px 0 rgba(20, 16, 40, .85); }
-.rec { background: #ff5a4a; }
+/* ---- conversation line: the blue dialogue strip ------------------------------------------- */
+.convline { background: var(--blue); color: #fff; text-shadow: 1px 1px 0 #142860; border: 3px solid var(--blue-hi); border-radius: 6px; box-shadow: 0 0 0 2px #182468, 3px 4px 0 2px rgba(20, 16, 40, .3); font-size: 14px; }
 
-/* menu cursor: a black triangle */
-.menu button { color: var(--ink); border-radius: 4px; }
-.menu button:hover, .menu button[aria-pressed="true"] { background: var(--cream); }
-.menu button:hover::before, .menu button[aria-pressed="true"]::before {
-  content: ""; border-left: 8px solid var(--dark); border-top: 5px solid transparent; border-bottom: 5px solid transparent; margin-right: 6px; margin-left: -6px;
-}
-.acts button { color: var(--muted); } .acts button:hover { background: #fff; color: var(--ink); }
-
-/* chat bubbles */
-.msg { background: #fff; color: var(--ink); border: 2px solid var(--dark); border-radius: 8px; }
-.msg b { color: #2a5ed0; } .msg.mine { background: #fff6c0; } .msg.mine b { color: #d03c28; }
-
-/* video tiles */
-.tile { background: #1c2030; border: 4px solid var(--dark); border-radius: 6px; box-shadow: 3px 4px 0 2px rgba(20, 16, 40, .3); }
-.tile.speaking { border-color: #48d088; box-shadow: 0 0 0 3px #48d08880; }
-.tag { color: #fff; background: rgba(20, 16, 40, .78); text-shadow: none; }
-.avatar-fallback { color: var(--orange); }
-.preview { background: #1c2030; border: 3px solid var(--dark); border-radius: 6px; }
-.meter { background: #fff; border: 2px solid var(--dark); } .meter i { background: #48c060; }
-
-/* join screen: teal scanlines, like a menu background */
-.join { background: repeating-linear-gradient(0deg, #5cbcac 0 2px, #50aa9c 2px 4px); }
-.join-card h1 { letter-spacing: 1px; }
+/* ---- avatar-editor swatches: game skin, even on the shell's join card --------------------- */
+/* (.ae-label keeps the base muted colour: the join card is a dark shell surface now,
+   and the old #7a7c8c handheld muted failed contrast on the dark card) */
 .ae-preview { background: repeating-conic-gradient(#f4ecc0 0% 25%, #ece0ac 0% 50%) 0 0 / 16px 16px; border: 3px solid var(--dark); border-radius: 6px; }
 .sw { border: 3px solid var(--dark); border-radius: 4px; }
 .sw.on { border-color: var(--coral); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--dark); }
-.ae-label { color: var(--muted); }
 
 .debug { font-family: ui-monospace, Menlo, monospace; text-shadow: none; }
 
-/* administration table controls follow the same window skin as the other fields */
-.admin-table select { background: #fff; color: var(--ink); border: 3px solid var(--dark); border-radius: 6px; padding: 4px 6px; font: inherit; }
-.admin-table th { color: var(--ink); }
-
-/* ---- meeting workspace ---- */
-/* The meeting layer joins the handheld skin: a warm dark stage instead of the cold
-   violet-black (which read like a different app next to the cream office), cream
-   furniture, orange accents, and Pixelify Sans for the meeting title and the solo
-   waiting line (decorative use, per the font note at the top of this file). The base
-   app tokens keep --ink dark here, so the layer sets its own light ink. */
-.meeting { background: #251c15; border: 3px solid var(--dark); border-radius: 10px; color: #f5ecd8; box-shadow: 0 6px 0 2px rgba(20, 16, 40, .35); }
-.meeting .tile, .dock .tile { background: #1f1710; }
+/* ---- meeting workspace: Pixelify titles (decorative, per the font note above) --------------
+   The warm dark stage, the participant rail and the transcript lines are painted by
+   styles.css's base rules; only the title typography stays handheld. */
 .meeting-live { color: var(--cream); font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: .5px; text-shadow: 2px 2px 0 rgba(20, 16, 40, .85); }
-.meeting .muted { color: #d8c890; }
-.meeting-state { background: var(--cream); color: #6a4a10; border: 3px solid var(--dark); box-shadow: 0 2px 0 var(--dark); text-shadow: none; }
-.meeting-state.ok { color: #0d5f4e; border-color: var(--dark); }
-.meeting-state.bad { color: #b02418; border-color: var(--dark); }
-.meeting-people { background: rgba(37, 28, 21, .92); border: 3px solid var(--dark); border-radius: 8px; }
-.meeting-people h3 { color: #d8c890; }
-.mp-row { background: rgba(56, 52, 56, .5); }
-.mp-name em { color: #d8c890; }
-.tr-list { background: rgba(37, 28, 21, .92); border: 3px solid var(--dark); }
-.tr-line { background: rgba(56, 52, 56, .5); }
 .meeting-solo .solo-title { color: var(--cream); font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-size: 20px; letter-spacing: .5px; text-shadow: 2px 2px 0 rgba(20, 16, 40, .85); }
 .meeting-solo .solo-hint { color: #d8c890; }
-.avatar-fallback .cam-note { color: #d8c890; }

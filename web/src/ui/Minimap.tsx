@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { session } from "../session";
 import { getState, saveSettings, useStore } from "../store";
 import { t } from "../i18n";
+import { MapIcon, MapOffIcon } from "./Icons";
 
 // css px. Phones cap the map (122 + the 3px frame on each side = 128px, inside the 130px
 // budget of ui-refresh #7); wider viewports keep the comfortable 200px overview. Measured on
@@ -97,7 +98,7 @@ export function Minimap() {
   };
   return (
     <section className="minimap" aria-label={t("minimap.title")}>
-      <button className="map-toggle" aria-expanded={enabled} aria-controls="minimap" aria-label={enabled ? t("map.hide") : t("map.show")} title={enabled ? t("map.hide") : t("map.show")} onClick={() => saveSettings({ minimap: !getState().settings.minimap })}>{enabled ? "🗺" : "🚫"}</button>
+      <button className="map-toggle" aria-expanded={enabled} aria-controls="minimap" aria-label={enabled ? t("map.hide") : t("map.show")} title={enabled ? t("map.hide") : t("map.show")} onClick={() => saveSettings({ minimap: !getState().settings.minimap })}>{enabled ? <MapIcon /> : <MapOffIcon />}</button>
       <canvas id="minimap" ref={ref} className={enabled ? "" : "hidden"} style={{ width: miniWidth() }} onClick={click} role="img" aria-label={t("minimap.hint")} title={t("minimap.hint")} />
     </section>
   );

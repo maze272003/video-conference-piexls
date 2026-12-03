@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { clearDashNav } from "../store";
 import { refreshMe } from "./App";
 import { t } from "../i18n";
+import { LockIcon } from "./Icons";
 
 const roleKey = (role: string) => role === "owner" ? "team.role.owner" : role === "admin" ? "team.role.admin" : "team.role.member";
 interface Member { userId: number; name: string; email?: string; role: string; joinedAt?: number; orgRole?: string }
@@ -222,7 +223,7 @@ export function WorkspacePage({ orgSlug, teamSlug, wsSlug }: { orgSlug: string; 
           <li key={rm.id} className="dept-row">
             <span>{rm.name} <small className="muted">/{rm.id}{rm.capacity ? ` · ${rm.capacity}` : ""}</small>
               {typeof rm.occupancy === "number" && rm.occupancy > 0 && <span className="pill">{t("room.occupancy", { n: rm.occupancy })}</span>}
-              {rm.myPerms && !rm.myPerms.view && <span className="pill" role="img" aria-label={t("room.locked")}>🔒</span>}
+              {rm.myPerms && !rm.myPerms.view && <span className="pill" role="img" aria-label={t("room.locked")}><LockIcon size={16} /></span>}
               {rm.myPerms?.moderate && !canManage && <span className="pill">{t("room.moderatorBadge")}</span>}</span>
             {rm.archived && <span className="pill">{t("room.archived")}</span>}
             {!rm.archived && <button className="btn" onClick={() => { setMembersRoom(rm.id); setMembers(null); }}>{t("room.members")}</button>}

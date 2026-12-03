@@ -44,7 +44,7 @@ export function InviteMembersDialog({ orgSlug, onClose, onCreated }: { orgSlug: 
   };
 
   return (
-    <Modal title={t("invite.create")} onClose={onClose}>
+    <Modal title={t("invite.create")} onClose={onClose} variant="system">
       <form className="dept-form" onSubmit={create}>
         <label className="field"><span>{t("invite.email")}</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="field"><span>{t("invite.role")}</span>

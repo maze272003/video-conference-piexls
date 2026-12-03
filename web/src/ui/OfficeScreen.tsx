@@ -21,7 +21,7 @@ import { TouchPad } from "./TouchPad";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { OfficeSidebar } from "./OfficeSidebar";
 import { InviteMembersDialog } from "./InviteMembersDialog";
-import { SidebarIcon } from "./Icons";
+import { SidebarIcon, MenuIcon, HelpIcon, SettingsIcon, BellIcon, XIcon } from "./Icons";
 import { RecordingBanner, RecordingIndicator } from "./Recording";
 
 export function OfficeScreen() {
@@ -113,19 +113,19 @@ export function OfficeScreen() {
         {conn !== "open" && conn !== "connecting" && <span className="pill warn" role="status">{conn === "replaced" ? t("conn.replaced") : t("conn.reconnecting")}</span>}
         <span className="spacer" />
         <div className="tb-actions">
-          <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}>?</button>
+          <button className="btn" onClick={() => setDialog("keys")} aria-label={t("keys.open")} title={t("keys.open")}><HelpIcon size={18} /></button>
           <AdminButton onOpen={() => setDialog("admin")} />
           {(role === "admin" || mapEdit) && !editing && <button className="btn" onClick={() => setEditing(true)}>{t("editor.open")}</button>}
           <StatusMenu />
         </div>
-        <button ref={menuBtn} className="btn tb-menu" aria-expanded={drawer} aria-controls="tb-drawer" aria-label={t("menu.open")} onClick={() => setDrawer(!drawer)}>☰</button>
+        <button ref={menuBtn} className="btn tb-menu" aria-expanded={drawer} aria-controls="tb-drawer" aria-label={t("menu.open")} onClick={() => setDrawer(!drawer)}><MenuIcon /></button>
         {/* The phone drawer lives INSIDE the header: position:absolute top:100% anchors it
             below the header (correct however tall the wrapping header renders) and keeps it
             in the header's stacking context, painting above the meeting workspace. As a
             child of .office it resolved top:100% against the whole office and landed off-screen. */}
         <div id="tb-drawer" className={"tb-drawer" + (drawer ? " open" : "")} role="menu" aria-label={t("menu.open")}>
-          <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("keys"); }}>❓ {t("keys.open")}</button>
-          <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("settings"); }}>⚙ {t("settings.title")}</button>
+          <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("keys"); }}><HelpIcon size={18} /> {t("keys.open")}</button>
+          <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setDialog("settings"); }}><SettingsIcon size={18} /> {t("settings.title")}</button>
           <AdminButton drawer onOpen={() => { setDrawer(false); setDialog("admin"); }} />
           {(role === "admin" || mapEdit) && !editing && <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setEditing(true); }}>{t("editor.open")}</button>}
           <div className="drawer-status"><StatusMenu drawer /></div>
@@ -157,8 +157,8 @@ export function OfficeScreen() {
       <div className="office-overlays">
         {announcement && (
           <div className="announce" role="alert">
-            <span aria-hidden="true">📣</span> <b>{announcement.name}</b> <span>{announcement.text}</span>
-            <button className="btn" onClick={() => setState({ announcement: null })} aria-label={t("announce.dismiss")} title={t("announce.dismiss")}>×</button>
+            <span aria-hidden="true"><BellIcon size={16} /></span> <b>{announcement.name}</b> <span>{announcement.text}</span>
+            <button className="btn" onClick={() => setState({ announcement: null })} aria-label={t("announce.dismiss")} title={t("announce.dismiss")}><XIcon size={18} /></button>
           </div>
         )}
         <RecordingBanner />

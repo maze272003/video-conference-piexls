@@ -6,7 +6,7 @@ import { t, type Key } from "../i18n";
 import { OrgSwitcher } from "./OrgSwitcher";
 import { loadRooms, loadTeamMembers, useOrgDirectory } from "./useOrgDirectory";
 import { MemberDirectory } from "./MemberDirectory";
-import { BuildingIcon, DoorIcon, GearIcon, MailIcon, RecIcon, UsersIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, BuildingIcon, DoorIcon, GearIcon, LockIcon, MailIcon, RecIcon, UsersIcon } from "./Icons";
 import { RoomRecordingsDialog } from "./Recording";
 import type { DirRoom } from "../store";
 
@@ -94,7 +94,7 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
                   <span className="mb-name">{a.name}</span>
                   <span className="mb-meta">
                     {count > 0 ? t("room.occupancy", { n: count }) : t("sidebar.empty")}
-                    {locked ? " · 🔒" : ""}
+                    {locked ? <>{" · "}<LockIcon size={16} /></> : null}
                   </span>
                 </span>
                 {current && <span className="sb-tag">{t("nav.currentTag")}</span>}
@@ -153,7 +153,7 @@ function WorkspaceBlock(props: { orgSlug: string; ws: WorkspaceSummary; isCurren
                     <span className="mb-name">{r.name}</span>
                     <span className="mb-meta">
                       {typeof r.occupancy === "number" ? (r.occupancy > 0 ? t("room.occupancy", { n: r.occupancy }) : t("sidebar.empty")) : ""}
-                      {r.myPerms && !r.myPerms.view && <span role="img" aria-label={t("room.locked")}>🔒</span>}
+                      {r.myPerms && !r.myPerms.view && <span role="img" aria-label={t("room.locked")}><LockIcon size={16} /></span>}
                       {r.myPerms?.moderate ? ` · ${t("room.moderatorBadge")}` : ""}
                     </span>
                   </span>
@@ -424,7 +424,7 @@ export function OfficeSidebar(props: { drawer: boolean; onCloseDrawer: () => voi
           onClick={() => { saveSettings({ sidebarRail: !rail }); props.onCloseDrawer(); }}
           aria-label={rail ? t("nav.expand") : t("nav.collapse")}
         >
-          <span className="sb-chev" aria-hidden="true">{rail ? "»" : "«"}</span>
+          {rail ? <ArrowRightIcon size={16} /> : <ArrowLeftIcon size={16} />}
           <span className="sb-label">{rail ? t("nav.expand") : t("nav.collapse")}</span>
         </button>
       </div>

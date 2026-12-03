@@ -47,6 +47,34 @@ export async function run(ctx) {
     await click(p, ".tabs button[aria-selected]", undefined); // toggles people off
     await p.evaluate(() => [...document.querySelectorAll(".tabs button")][1].click());
     await waitFor(() => p.$(".chat"), { what: "chat panel" });
+    // audit the chat with a row on screen: an empty log shows no timestamp and no sender
+    // name, so their contrast was invisible to this gate and a regression there would
+    // pass it silently (UX critic M2 slipped through exactly this gap)
+    await p.click(".composer input");
+    await p.keyboard.type("contrast smoke");
+    await p.keyboard.press("Enter");
+    await waitFor(() => p.evaluate(() => [...document.querySelectorAll(".msgs .msg span")].some((s) => s.textContent === "contrast smoke")), { what: "smoke message rendered" });
+    // hand the keyboard back to the world (the click() helper elsewhere is evaluate-based and
+    // never moves focus; leaving it in the composer would eat the "x" key of the note step)
+    await p.evaluate(() => document.activeElement?.blur?.());
+    // axe cannot judge contrast anywhere in the office: the absolutely-positioned world
+    // canvas geometrically overlaps every HUD element, so color-contrast returns
+    // "incomplete" (overlapped) for the whole panel — an empty chat was hiding nothing
+    // axe would have caught anyway. The timestamp the UX critic measured at 3.39:1 is
+    // checked directly from computed styles instead (WCAG relative luminance).
+    const ratio = await p.evaluate(() => {
+      const parse = (c) => { const m = c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/); return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null; };
+      const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const el = document.querySelector(".msgs .msg time");
+      if (!el) return null;
+      let bg = null;
+      for (let node = el; node && !bg; node = node.parentElement) { const q = parse(getComputedStyle(node).backgroundColor); if (q && q.a !== 0) bg = q; }
+      const fg = bg && parse(getComputedStyle(el).color);
+      if (!fg) return null;
+      const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+    });
+    check("the chat timestamp clears AA contrast against its panel", ratio !== null && ratio >= 4.5, "ratio " + ratio);
     await audit(p, "the office (chat panel)");
     await p.evaluate(() => document.querySelector(".status-menu button").click());
     await waitFor(() => p.$(".menu"), { what: "status menu" });
@@ -58,6 +86,16 @@ export async function run(ctx) {
     await p.evaluate(() => [...document.querySelectorAll("button")].find((b) => /settings/i.test(b.getAttribute("aria-label") ?? b.title ?? ""))?.click());
     await waitFor(() => p.$(".modal"), { what: "settings dialog" });
     await audit(p, "the settings dialog");
+    // the system dialogs keep their close button in the title row (top-right of the h2),
+    // not dropped below the title into the body flow (UX critic M1: .modal.system had no
+    // grid rule for .modal-x)
+    const xInTitleRow = await p.evaluate(() => {
+      const m = document.querySelector(".modal"), h = m?.querySelector("h2"), x = m?.querySelector(".modal-x");
+      if (!m || !h || !x) return null;
+      const r = h.getBoundingClientRect(), q = x.getBoundingClientRect(), w = m.getBoundingClientRect();
+      return q.top < r.bottom && r.top < q.bottom && q.left > w.left + (w.right - w.left) / 2;
+    });
+    check("the settings dialog keeps its close button in the title row", xInTitleRow === true, JSON.stringify(xInTitleRow));
     const trapped = async () => {
       for (let i = 0; i < 40; i++) {
         await p.keyboard.press("Tab");

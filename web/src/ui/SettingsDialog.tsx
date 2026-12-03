@@ -8,6 +8,7 @@ import { AvatarEditor } from "./AvatarEditor";
 import { askNotifyPermission } from "../notify";
 import { t } from "../i18n";
 import { Modal } from "./Modal";
+import { XIcon } from "./Icons";
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const s = useStore((x) => x.settings);
@@ -26,8 +27,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     toast(t("settings.profileSaved"));
   };
   return (
-    <Modal title={t("settings.title")} onClose={onClose} variant="game">
-      <button type="button" className="modal-x" aria-label={t("win.close")} onClick={onClose}>✕</button>
+    <Modal title={t("settings.title")} onClose={onClose} variant="system">
+      <button type="button" className="modal-x" aria-label={t("win.close")} onClick={onClose}><XIcon size={16} /></button>
       <div className="modal-body">
         {meId > 0 && (
           <section className="settings-sec">

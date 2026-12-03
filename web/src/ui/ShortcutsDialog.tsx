@@ -1,5 +1,6 @@
 import { t, type Key } from "../i18n";
 import { Modal } from "./Modal";
+import { XIcon } from "./Icons";
 
 const ROWS: [string[], Key][] = [
   [["W A S D", "↑ ← ↓ →"], "keys.move"],
@@ -16,8 +17,8 @@ const ROWS: [string[], Key][] = [
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title={t("keys.title")} onClose={onClose} variant="game">
-      <button type="button" className="modal-x" aria-label={t("win.close")} onClick={onClose}>✕</button>
+    <Modal title={t("keys.title")} onClose={onClose} variant="system">
+      <button type="button" className="modal-x" aria-label={t("win.close")} onClick={onClose}><XIcon size={16} /></button>
       <div className="modal-body">
         <table className="keys">
           <caption className="sr-only">{t("keys.title")}</caption>

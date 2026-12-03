@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../store";
 import { t } from "../i18n";
+import { BellIcon } from "./Icons";
 
 interface Notif { id: number; orgId?: number; kind: string; payload?: string; readAt?: number; createdAt: number }
 interface JoinReq { id: number; orgSlug?: string; orgName?: string; userId?: number; name?: string; email?: string; status: string; message?: string; createdAt: number }
@@ -55,7 +56,7 @@ export function NotificationBell() {
   return (
     <div className="nt-bell">
       <button className="btn" aria-label={t("nt.title")} onClick={() => { setOpen(!open); if (!open) void load(); }}>
-        {"\u{1F514}"}
+        <BellIcon />
         {unread > 0 && <span className="nt-badge" aria-label={t("nt.unread", { n: unread })}>{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (

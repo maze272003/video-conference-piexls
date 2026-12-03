@@ -3,10 +3,13 @@ import { session } from "../session";
 import { getState, setState, useStore } from "../store";
 import { t, type Key } from "../i18n";
 import { AvatarCanvas } from "./AvatarEditor";
-import { ChatIcon, PinIcon, SendIcon, UsersIcon } from "./Icons";
-import { statusColor } from "./StatusMenu";
+import { ChatIcon, EllipsisIcon, HandIcon, PinIcon, Pin2Icon, SendIcon, UsersIcon, XIcon } from "./Icons";
+import { StatusDot } from "./StatusDot";
 
 type Scope = { sc: "o" | "g" } | { sc: "d"; peer: number };
+
+/** Gutter timestamp (render-only: ChatMsg.ts has carried `ts` since the protocol round). */
+const hm = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function SidePanel() {
   // phones start with the map visible; the panel opens from its tab
@@ -62,16 +65,16 @@ function People({ onClose, onDm }: { onClose: () => void; onDm: (id: number) => 
         <div className="panel-titles">
           <h2>{t("roster.title")} <small>{online}</small></h2>
         </div>
-        <button className="close-x" onClick={onClose} aria-label={t("people.close")} title={t("people.close")}>✕</button>
+        <button className="close-x" onClick={onClose} aria-label={t("people.close")} title={t("people.close")}><XIcon size={16} /></button>
       </header>
       <input className="search" placeholder={t("people.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("people.search")} />
       <ul className="people" tabIndex={0} aria-label={t("roster.title")}>
         {list.map((p) => (
           <li key={p.id}>
-            <AvatarCanvas av={p.av} size={2} />
+            <AvatarCanvas av={p.av} size={1} />
             <div className="who">
-              <span className="nm">{p.n}{p.id === me && <em> ({t("hud.you")})</em>}{p.h === 1 && <span role="img" aria-label={t("hand.raised")}> ✋</span>}</span>
-              <span className="st"><i className="dot" style={{ background: statusColor[p.s] }} />{t(("status." + p.s) as Key)}{p.r === "admin" ? " · admin" : ""}</span>
+              <span className="nm">{p.n}{p.id === me && <em> ({t("hud.you")})</em>}{p.h === 1 && <span role="img" aria-label={t("hand.raised")}><HandIcon size={14} /></span>}</span>
+              <span className="st"><StatusDot status={p.s} />{t(("status." + p.s) as Key)}{p.r === "admin" ? " · admin" : ""}</span>
               {p.m && <span className="note">{p.m}</span>}
             </div>
             {p.id !== me && p.s !== "offline" && (
@@ -79,7 +82,7 @@ function People({ onClose, onDm }: { onClose: () => void; onDm: (id: number) => 
                 <button title={t("roster.locate")} aria-label={`${t("roster.locate")} ${p.n}`} onClick={() => session.locate(p.id)}><PinIcon /></button>
                 <button title={t("roster.dm")} aria-label={`${t("roster.dm")} ${p.n}`} onClick={() => onDm(p.id)}><ChatIcon /></button>
                 <button className="more" aria-expanded={menu === p.id} aria-haspopup="menu" aria-controls={"row-menu-" + p.id} aria-label={t("people.more", { name: p.n })} title={t("people.more", { name: p.n })}
-                  onClick={() => setMenu(menu === p.id ? null : p.id)}>…</button>
+                  onClick={() => setMenu(menu === p.id ? null : p.id)}><EllipsisIcon size={16} /></button>
                 {/* the menu items stay in the DOM and are toggled with a class (display:none
                     removes them from the a11y tree and the tab order until opened, so the
                     closed menu is inert for keyboard and screen-reader users) — the
@@ -142,7 +145,7 @@ function Chat({ scope, setScope, onClose }: { scope: Scope; setScope: (s: Scope)
           <h2>{t("chat.title")}</h2>
           <p className="scope-line">{scopeLine}</p>
         </div>
-        <button className="close-x" onClick={onClose} aria-label={t("chat.close")} title={t("chat.close")}>✕</button>
+        <button className="close-x" onClick={onClose} aria-label={t("chat.close")} title={t("chat.close")}><XIcon size={16} /></button>
       </header>
       <div className="chips">
         <button className={"chip" + (scope.sc === "o" ? " on" : "")} onClick={() => setScope({ sc: "o" })}>{t("chat.office")}</button>
@@ -156,12 +159,32 @@ function Chat({ scope, setScope, onClose }: { scope: Scope; setScope: (s: Scope)
         {scope.sc === "g" && !conv && <p className="muted">{t("chat.noConv")}</p>}
         {/* the no-conversation hint is more specific — skip the generic empty line under it */}
         {msgs.length === 0 && !(scope.sc === "g" && !conv) && <p className="chat-empty">{t("chat.empty")}</p>}
-        {msgs.map((m) => (
-          <div key={m.id} className={"msg" + (m.from === me ? " mine" : "")}>
-            <b>{m.from === me ? t("media.you") : roster.get(m.from)?.n ?? m.n ?? "?"}</b>
-            <span>{m.text}</span>
-          </div>
-        ))}
+        {msgs.map((m, i) => {
+          // Discord-style grouping: a message continues its sender's previous message when
+          // it lands within 7 minutes of it; otherwise it starts a group that repeats the
+          // name header. Render-only — the message shape and protocol are untouched.
+          const prev = i > 0 ? msgs[i - 1] : undefined;
+          const cont = !!prev && prev.from === m.from && m.ts - prev.ts < 7 * 60_000;
+          const name = m.from === me ? t("media.you") : roster.get(m.from)?.n ?? m.n ?? "?";
+          // hover actions reuse the two affordances the panel already has: DM scope
+          // (reply-to) and goToPerson (walk-to). They need a live roster entry.
+          const acts = m.from !== me && roster.get(m.from);
+          return (
+            <div key={m.id} className={"msg" + (m.from === me ? " mine" : "") + (cont ? " cont" : " group-start")}>
+              <time>{hm(m.ts)}</time>
+              <div className="msg-body">
+                {!cont && <b>{name}</b>}
+                <span>{m.text}</span>
+              </div>
+              {acts && (
+                <div className="msg-acts">
+                  <button aria-label={`${t("roster.dm")} ${name}`} title={`${t("roster.dm")} ${name}`} onClick={() => setScope({ sc: "d", peer: m.from })}><ChatIcon /></button>
+                  <button aria-label={`${t("go.action")} ${name}`} title={`${t("go.action")} ${name}`} onClick={() => session.goToPerson(m.from)}><Pin2Icon /></button>
+                </div>
+              )}
+            </div>
+          );
+        })}
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>

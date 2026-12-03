@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast, useStore } from "../store";
 import { hasKey, t, type Key } from "../i18n";
 import { Modal } from "./Modal";
+import { ShieldIcon } from "./Icons";
 
 type Tab = "members" | "invites" | "activity" | "announce";
 interface Member { id: number; name: string; role: string; joinedAt: number; canEditMap?: boolean }
@@ -18,7 +19,7 @@ const when = (sec: number) => new Date(sec * 1000).toLocaleString("en", { dateSt
 export function AdminDialog({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("members");
   return (
-    <Modal title={t("admin.title")} onClose={onClose} wide>
+    <Modal title={t("admin.title")} onClose={onClose} wide variant="system">
       <div className="chips" role="tablist" aria-label={t("admin.title")}>
         {(["members", "invites", "activity", "announce"] as Tab[]).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} className={"chip" + (tab === k ? " on" : "")} onClick={() => setTab(k)}>{t(("admin.tab." + k) as Key)}</button>
@@ -215,5 +216,5 @@ function Activity() {
 export function AdminButton({ onOpen, drawer }: { onOpen: () => void; drawer?: boolean }) {
   const role = useStore((s) => s.role);
   if (role !== "admin") return null;
-  return <button className={drawer ? "drawer-row" : "btn"} role={drawer ? "menuitem" : undefined} onClick={onOpen}>{drawer ? "🛡 " : ""}{t("admin.open")}</button>;
+  return <button className={drawer ? "drawer-row" : "btn"} role={drawer ? "menuitem" : undefined} onClick={onOpen}>{drawer && <ShieldIcon size={16} />}{t("admin.open")}</button>;
 }

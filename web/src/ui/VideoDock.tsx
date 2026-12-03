@@ -3,7 +3,7 @@ import { media, spotlightMedia, activeMedia, canShareScreen, type MediaManager, 
 import { session } from "../session";
 import { savePrefs, setState, toast, useStore } from "../store";
 import { t } from "../i18n";
-import { CamIcon, CamOffIcon, ChatIcon, LeaveIcon, MicIcon, MicOffIcon, ScreenIcon, UsersIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, CamIcon, CamOffIcon, ChatIcon, ExpandIcon, LeaveIcon, MaximizeIcon, MicIcon, MicLinesIcon, MicOffIcon, MinimizeIcon, Pin2Icon, PipIcon, RecIcon, ScreenIcon, ShrinkIcon, StopIcon, UsersIcon, VolumeHighIcon, VolumeLowIcon, VolumeOffIcon, XIcon } from "./Icons";
 import { AvatarCanvas } from "./AvatarEditor";
 import { RoomRecordingsDialog } from "./Recording";
 
@@ -54,7 +54,7 @@ function useDrag(parentRef: React.RefObject<HTMLElement | null>, id: string, pos
   };
 }
 
-export function TileView({ tile, big, mgr = media, drag, avatarSize = 3 }: { tile: Tile; big?: boolean; mgr?: MediaManager; drag?: React.HTMLAttributes<HTMLElement>; avatarSize?: number }) {
+export function TileView({ tile, big, mgr = media, drag, avatarSize = 1.5 }: { tile: Tile; big?: boolean; mgr?: MediaManager; drag?: React.HTMLAttributes<HTMLElement>; avatarSize?: number }) {
   const roster = useStore((s) => s.roster);
   const myAvatar = useStore((s) => s.myAvatar);
   // the control bar and the participants list read the store's mic (it mirrors LiveKit's
@@ -80,7 +80,7 @@ export function TileView({ tile, big, mgr = media, drag, avatarSize = 3 }: { til
       </span>
       {!tile.local && !big && (
         <button className="vol" onClick={() => mgr.setVolume(tile.identity, nextVol)} aria-label={t("media.volumeOf", { name, level: Math.round(tile.vol * 100) })} title={t("media.volumeOf", { name, level: Math.round(tile.vol * 100) })}>
-          {tile.vol >= 1 ? "🔊" : tile.vol > 0 ? "🔉" : "🔇"}
+          {tile.vol >= 1 ? <VolumeHighIcon size={16} /> : tile.vol > 0 ? <VolumeLowIcon size={16} /> : <VolumeOffIcon size={16} />}
         </button>
       )}
     </div>
@@ -124,9 +124,9 @@ function ShareView({ tile, children }: { tile: Tile; children?: React.ReactNode 
       <TileView tile={tile} big />
       {children}
       <div className="share-tools">
-        <button className="chip" onClick={() => setFocus(!focus)} aria-pressed={focus} aria-label={focus ? t("share.shrink") : t("share.expand")} title={focus ? t("share.shrink") : t("share.expand")}>{focus ? "⤡" : "⤢"}</button>
-        <button className="chip" onClick={fullscreen} aria-label={t("share.fullscreen")} title={t("share.fullscreen")}>⛶</button>
-        {document.pictureInPictureEnabled && <button className="chip" onClick={pip} aria-label={t("share.pip")} title={t("share.pip")}>⧉</button>}
+        <button className="chip" onClick={() => setFocus(!focus)} aria-pressed={focus} aria-label={focus ? t("share.shrink") : t("share.expand")} title={focus ? t("share.shrink") : t("share.expand")}>{focus ? <ShrinkIcon size={16} /> : <ExpandIcon size={16} />}</button>
+        <button className="chip" onClick={fullscreen} aria-label={t("share.fullscreen")} title={t("share.fullscreen")}><MaximizeIcon size={16} /></button>
+        {document.pictureInPictureEnabled && <button className="chip" onClick={pip} aria-label={t("share.pip")} title={t("share.pip")}><PipIcon size={16} /></button>}
       </div>
     </div>
   );
@@ -332,13 +332,13 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
       <header className="meeting-head">
         <span className="meeting-live" role="status"><span className="rec-dot" aria-hidden="true" /> {label}</span>
         <span className={"pill meeting-state" + (live ? " ok" : conv.state === "failed" ? " bad" : "")} role="status">{t(stateKey)}</span>
-        {recAvailable && <button className="chip" onClick={() => void openRecordings()} aria-label={t("rec.open", { room: label })} title={t("rec.open", { room: label })}>⏺</button>}
+        {recAvailable && <button className="chip" onClick={() => void openRecordings()} aria-label={t("rec.open", { room: label })} title={t("rec.open", { room: label })}><RecIcon /></button>}
         <div className="meeting-layouts" role="group" aria-label={t("media.layout")}>
           {(["media.layout.speaker", "media.layout.grid", "media.layout.focus"] as const).map((key) => (
             <button key={key} className={"chip" + (renderedLayout === key.slice(13) ? " on" : "")} aria-pressed={renderedLayout === key.slice(13)} onClick={() => setLayout(key.slice(13) as Layout)} aria-label={t(key)} title={t(key)}>{t(key)}</button>
           ))}
         </div>
-        <button className="chip" onClick={onClose} aria-label={t("media.closeMeeting")} title={t("media.closeMeeting")}>✕ {t("media.closeMeeting")}</button>
+        <button className="chip" onClick={onClose} aria-label={t("media.closeMeeting")} title={t("media.closeMeeting")}><XIcon size={16} /> {t("media.closeMeeting")}</button>
       </header>
       {err && <p className="bar-error" role="alert">{err}</p>}
       {recErr && <p className="bar-error" role="alert">{recErr}</p>}
@@ -349,7 +349,7 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
               <button className={"chip" + (listening ? " on" : "")} onClick={toggleSTT} aria-pressed={listening} disabled={!supported}
                 aria-label={listening ? t("media.transcribeStop") : t("media.transcribe")}
                 title={supported ? (listening ? t("media.transcribeStop") : t("media.transcribe")) : t("media.transcribeUnsupported")}>
-                {listening ? "⏹ " + t("media.transcribeStop") : "🎙 " + t("media.transcribe")}
+                {listening ? <><StopIcon size={16} /> {t("media.transcribeStop")}</> : <><MicLinesIcon size={16} /> {t("media.transcribe")}</>}
               </button>
               {!supported && <span className="muted">{t("media.transcribeUnsupported")}</span>}
             </div>
@@ -368,7 +368,7 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
           <div className="meeting-stage">
             {solo ? (
               <div className="meeting-solo">
-                <div className="solo-tile"><TileView tile={tiles[0]} avatarSize={4} /></div>
+                <div className="solo-tile"><TileView tile={tiles[0]} avatarSize={2} /></div>
                 <p className="solo-title" role="status">{t("meeting.waiting")}</p>
                 {conv.kind === "r" && <p className="solo-hint">{t("meeting.soloHint", { room: label })}</p>}
               </div>
@@ -377,25 +377,25 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
                 {tiles.map((x) => (
                   <div className="gtile" key={x.identity}>
                     <TileView tile={x} />
-                    <button className="pin" aria-pressed={pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
+                    <button className="pin" aria-pressed={pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}><Pin2Icon size={16} /></button>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="meeting-speaker">
-                <div className="meeting-big">{big && <TileView tile={big} big={!!big.screen} avatarSize={5} />}</div>
+                <div className="meeting-big">{big && <TileView tile={big} big={!!big.screen} avatarSize={2.5} />}</div>
                 {rail.length > 0 && (
                 <div className="rail-wrap">
-                  {railPages && <button className="chip" onClick={() => page(-1)} aria-label={t("media.prevPage")}>‹</button>}
+                  {railPages && <button className="chip" onClick={() => page(-1)} aria-label={t("media.prevPage")} title={t("media.prevPage")}><ArrowLeftIcon size={16} /></button>}
                   <div className="rail" ref={railRef}>
                     {rail.map((x) => (
                       <div className="gtile" key={x.identity}>
-                        <TileView tile={x} avatarSize={2} />
-                        <button className="pin" aria-pressed={layout === "focus" && pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}>📍</button>
+                        <TileView tile={x} avatarSize={1} />
+                        <button className="pin" aria-pressed={layout === "focus" && pinned === Number(x.identity)} onClick={() => pin(Number(x.identity))} aria-label={t("media.pin")} title={t("media.pin")}><Pin2Icon size={16} /></button>
                       </div>
                     ))}
                   </div>
-                  {railPages && <button className="chip" onClick={() => page(1)} aria-label={t("media.nextPage")}>›</button>}
+                  {railPages && <button className="chip" onClick={() => page(1)} aria-label={t("media.nextPage")} title={t("media.nextPage")}><ArrowRightIcon size={16} /></button>}
                 </div>
                 )}
               </div>
@@ -537,7 +537,7 @@ export function VideoDock() {
         {minimized ? (
           <>
             <button className="chip dock-meet" aria-label={t("media.meeting")} title={t("media.meeting")}
-              onClick={() => setState({ meetingOpen: true })}>⛶</button>
+              onClick={() => setState({ meetingOpen: true })}><MaximizeIcon size={16} /></button>
             <button
               className="dock-pill"
               style={pill ? { left: pill.x, top: pill.y } : undefined}
@@ -555,13 +555,13 @@ export function VideoDock() {
           <>
             <div className="dock-head">
               <button className="chip dock-meet" aria-label={t("media.meeting")} title={t("media.meeting")}
-                onClick={() => setState({ meetingOpen: true })}>⛶ {t("media.meeting")}</button>
+                onClick={() => setState({ meetingOpen: true })}><MaximizeIcon size={16} /> {t("media.meeting")}</button>
               <button className="chip dock-toggle" aria-label={t("media.minimize")} title={t("media.minimize")}
-                onClick={() => { setPill(null); setMinimized(true); }}>—</button>
+                onClick={() => { setPill(null); setMinimized(true); }}><MinimizeIcon size={16} /></button>
             </div>
             <div className="grid">
               {others.map((x) => (
-                <TileView key={x.identity} tile={x} avatarSize={2} />
+                <TileView key={x.identity} tile={x} avatarSize={1} />
               ))}
             </div>
           </>

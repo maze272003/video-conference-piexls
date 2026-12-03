@@ -4,6 +4,7 @@ import { PET_KINDS } from "../game/art/pets";
 import { saveAvatar, setState, useStore } from "../store";
 import { t, type Key } from "../i18n";
 import { refreshMe } from "./App";
+import { ChevronDownIcon, ChevronRightIcon } from "./Icons";
 
 export function JoinScreen() {
   const av = useStore((s) => s.myAvatar);
@@ -127,13 +128,13 @@ export function JoinScreen() {
           <div className="join-customize">
             <button type="button" className="join-disclosure" aria-expanded={customOpen} aria-controls="join-avatar-panel" onClick={() => setCustomOpen(!customOpen)}>
               <span className="jd-preview" aria-hidden="true">
-                <AvatarCanvas av={av} dir={0} size={2} />
+                <AvatarCanvas av={av} dir={0} size={1} />
               </span>
               <span className="jd-text">
                 <span className="jd-title">{t("join.customize")}</span>
                 <span className="jd-sub">{t("join.customizePet", { pet: t(`pet.${PET_KINDS[av.pt ?? 0]}` as Key) })}</span>
               </span>
-              <span className="jd-arrow" aria-hidden="true">{customOpen ? "▾" : "▸"}</span>
+              <span className="jd-arrow" aria-hidden="true">{customOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}</span>
             </button>
             <div id="join-avatar-panel" className="join-editor" hidden={!customOpen}>
               <AvatarEditor value={av} onChange={saveAvatar} />

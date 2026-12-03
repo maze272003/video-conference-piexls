@@ -3,6 +3,7 @@ import { setState, useStore } from "../store";
 import { t } from "../i18n";
 import { recordingErrorKey } from "./recordingErrors";
 import { Modal } from "./Modal";
+import { XIcon } from "./Icons";
 
 /** Recording awareness UI (roadmap §2.1): consent banner, live indicator and the
  *  per-room recordings dialog. Server truth arrives as {t:"rec"} frames and the conv
@@ -71,7 +72,7 @@ export function RecordingBanner() {
         <b>{t("rec.bannerTitle", { name })}</b>
         <span>{t("rec.bannerBody")}</span>
       </span>
-      <button className="btn" onClick={() => { try { localStorage.setItem("rec-dismissed", String(rec.id)); } catch { /* private mode */ } setState({ recDismissed: rec.id }); }} aria-label={t("rec.dismiss")} title={t("rec.dismiss")}>×</button>
+      <button className="btn" onClick={() => { try { localStorage.setItem("rec-dismissed", String(rec.id)); } catch { /* private mode */ } setState({ recDismissed: rec.id }); }} aria-label={t("rec.dismiss")} title={t("rec.dismiss")}><XIcon size={16} /></button>
     </div>
   );
 }
@@ -129,7 +130,7 @@ export function RoomRecordingsDialog(props: { orgSlug: string; wsSlug: string; r
 
   const running = rows?.find((r) => r.status === "running");
   return (
-    <Modal title={t("rec.dialogTitle", { room: props.roomName })} onClose={props.onClose} wide>
+    <Modal title={t("rec.dialogTitle", { room: props.roomName })} onClose={props.onClose} wide variant="system">
       {props.canModerate && (
         <div className="rec-actions">
           {running

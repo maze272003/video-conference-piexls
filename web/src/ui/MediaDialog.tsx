@@ -92,15 +92,18 @@ export function MediaDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  // system window, not game: the device/consent surface (mic meter, hardware pickers) is a
+  // system concern, and the game cream + handheld muted pair fails WCAG AA contrast here
+  // (axe: 3.83:1 on #7a7c8c over #fff8c8 — the a11y scenario must stay at zero violations).
   return (
-    <Modal title={t("media.enable")} onClose={onClose}>
+  <Modal title={t("media.enable")} onClose={onClose} variant="system">
       <p className="muted">{t("media.consentText")}</p>
       <div className="preview">
         {/* presentational only: the pixel avatar stands in for the missing camera image;
             the consent checkboxes below still gate every getUserMedia call */}
         {(!camOn || !!err) && (
           <div className="preview-ava">
-            <span aria-hidden="true"><AvatarCanvas av={myAvatar} size={5} /></span>
+            <span aria-hidden="true"><AvatarCanvas av={myAvatar} size={2.5} /></span>
             {!camOn && <span className="ph">{t("media.cameraOff")}</span>}
           </div>
         )}

@@ -70,12 +70,12 @@ export async function run(ctx) {
     await page.setViewport({ width: phone.w, height: phone.h });
 
     // notifications drawer opens and scrolls on a phone
-    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.includes("🔔"))?.click());
+    await page.evaluate(() => document.querySelector(".nt-bell button")?.click());
     const bellOk = await page.evaluate(() => !!document.querySelector(".notif-panel, [role=dialog], .notifications"));
     check("modern-phone: the notification panel opens", bellOk, "");
     await page.evaluate(() => document.querySelector(".notif-panel, [role=dialog], .notifications")?.scrollTo?.(0, 200) ?? window.scrollTo(0, 200));
     await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
-    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => /🔔/.test(b.textContent))?.click()); // toggle closed if still open
+    await page.evaluate(() => document.querySelector(".nt-bell button")?.click()); // toggle closed if still open
 
     // office canvas container scrolls independently (scroll ownership)
     const scrollOk = await page.evaluate(() => getComputedStyle(document.body).overflowY === "hidden");

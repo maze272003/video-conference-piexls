@@ -3,9 +3,9 @@ import { session } from "../session";
 import { useStore } from "../store";
 import { t, type Key } from "../i18n";
 import type { Status } from "../net/protocol";
+import { StatusDot } from "./StatusDot";
 
 const OPTIONS: Status[] = ["available", "busy", "away", "invisible"];
-export const statusColor: Record<string, string> = { available: "#5ec26a", busy: "#e5584f", away: "#f2d14b", invisible: "#8e8e9a", offline: "#8e8e9a" };
 
 export function StatusMenu({ drawer }: { drawer?: boolean }) {
   const status = useStore((s) => s.status);
@@ -46,7 +46,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
           {OPTIONS.map((o) => (
             <li key={o}>
               <button aria-pressed={o === status} onClick={() => session.setStatus(o)}>
-                <i className="dot" style={{ background: statusColor[o] }} />
+                <StatusDot status={o} />
                 {t(("status." + o) as Key)}
               </button>
             </li>
@@ -65,7 +65,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
   return (
     <div className="status-menu" ref={root}>
       <button ref={trigger} className="btn" aria-expanded={open} aria-controls="status-menu" onClick={() => { setNote(myNote); setOpen(!open); }} title={myNote || undefined}>
-        <i className="dot" style={{ background: statusColor[status] }} />
+        <StatusDot status={status} />
         {t(("status." + status) as Key)}
       </button>
       {open && (
@@ -73,7 +73,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
           {OPTIONS.map((o) => (
             <li key={o}>
               <button aria-pressed={o === status} onClick={() => { session.setStatus(o); setOpen(false); }}>
-                <i className="dot" style={{ background: statusColor[o] }} />
+                <StatusDot status={o} />
                 {t(("status." + o) as Key)}
               </button>
             </li>

@@ -4,6 +4,7 @@ import { cloneMap, computeSolid, propSize, PROP_TYPES, toWire } from "../game/ma
 import type { MapData } from "../net/protocol";
 import { toast, useStore } from "../store";
 import { t } from "../i18n";
+import { ChevronDownIcon } from "./Icons";
 
 type Tool = "wall" | "prop" | "erase" | "room" | "unroom" | "desk" | "content";
 const INTERACTIVE = ["note", "embed", "image", "portal", "whiteboard", "spotlight"];
@@ -305,7 +306,7 @@ export function MapEditor({ onClose }: { onClose: () => void }) {
             aria-controls="editor-body"
             aria-label={collapsed ? t("editor.expandTools") : t("editor.collapseTools")}
             onClick={() => setCollapsed((c) => !c)}
-          >{collapsed ? "▴" : "▾"}</button>
+          ><ChevronDownIcon size={16} /></button>
         </div>
         <p className="muted editor-help">{t("editor.help")}</p>
         <div className="editor-body" id="editor-body">

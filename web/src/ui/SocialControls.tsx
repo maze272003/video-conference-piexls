@@ -4,6 +4,7 @@ import { setState, useStore } from "../store";
 import { t, type Key } from "../i18n";
 import { EMOTES } from "../game/emotes";
 import { Modal } from "./Modal";
+import { DanceIcon, HandIcon, RunIcon, SmileIcon, XIcon } from "./Icons";
 import { isMyOffice, isOwnedOffice } from "../net/protocol";
 
 /** Low-rate UI state only: avatar reactions themselves are drawn by Pixi, not React. */
@@ -57,12 +58,12 @@ export function SocialControls() {
   return (
     <>
       <div className={"social-controls" + (compact && open ? " open" : "")} role="region" aria-label={t("emote.title")}>
-        {compact && <button className="chip reaction-toggle" aria-expanded={open} aria-label={t("emote.title")} title={t("emote.title")} onClick={() => setOpen(!open)}>😀</button>}
+        {compact && <button className="chip reaction-toggle" aria-expanded={open} aria-label={t("emote.title")} title={t("emote.title")} onClick={() => setOpen(!open)}><SmileIcon size={16} /></button>}
         {(!compact || open) && <div className="reaction-row">
           {EMOTES.map((emoji, i) => <button key={i} className="chip" aria-label={t(`emote.${i + 1}` as Key)} title={`${i + 1} · ${t(`emote.${i + 1}` as Key)}`} onClick={() => { session.emote(i + 1); done(); }}>{emoji}</button>)}
-          <button className={"chip run-toggle" + (running ? " on" : "")} aria-pressed={running} aria-label={t("run.toggle")} title={t("run.hint")} onClick={() => { session.toggleRun(); done(); }}>🏃</button>
-          <button className="chip" aria-label={t("dance.action")} title={t("dance.action")} onClick={() => { session.emote(8); done(); }}>💃</button>
-          <button className={"chip" + (handUp ? " on" : "")} aria-pressed={handUp} aria-label={handUp ? t("hand.lower") : t("hand.raise")} title={handUp ? t("hand.lower") : t("hand.raise")} onClick={() => { session.toggleHand(); done(); }}>✋</button>
+          <button className={"chip run-toggle" + (running ? " on" : "")} aria-pressed={running} aria-label={t("run.toggle")} title={t("run.hint")} onClick={() => { session.toggleRun(); done(); }}><RunIcon size={16} /></button>
+          <button className="chip" aria-label={t("dance.action")} title={t("dance.action")} onClick={() => { session.emote(8); done(); }}><DanceIcon size={16} /></button>
+          <button className={"chip" + (handUp ? " on" : "")} aria-pressed={handUp} aria-label={handUp ? t("hand.lower") : t("hand.raise")} title={handUp ? t("hand.lower") : t("hand.raise")} onClick={() => { session.toggleHand(); done(); }}><HandIcon size={16} /></button>
         </div>}
         {wave && (
           <div className="wave-card" role="alert">
@@ -70,7 +71,7 @@ export function SocialControls() {
             <div className="modal-actions">
               <button className="btn" onClick={() => { session.wave(wave.id); setState({ wave: null }); }}>{t("wave.back")}</button>
               <button className="primary" onClick={() => { session.goToPerson(wave.id); setState({ wave: null }); }}>{t("wave.walk")}</button>
-              <button className="btn" aria-label={t("wave.dismiss")} title={t("wave.dismiss")} onClick={() => setState({ wave: null })}>×</button>
+              <button className="btn" aria-label={t("wave.dismiss")} title={t("wave.dismiss")} onClick={() => setState({ wave: null })}><XIcon size={16} /></button>
             </div>
           </div>
         )}

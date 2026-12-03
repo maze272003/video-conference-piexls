@@ -7,6 +7,8 @@ import { OrgSwitcher } from "./OrgSwitcher";
 import { InviteMembersDialog } from "./InviteMembersDialog";
 import { JoinPanel, JoinRequestsAdmin, NotificationBell } from "./Notifications";
 import { t } from "../i18n";
+import { StatusDot } from "./StatusDot";
+import type { PublicStatus } from "../net/protocol";
 
 const slugOf = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63);
 const roleKey = (role: string) => role === "owner" ? "on.ownerRole" : role === "admin" ? "on.adminRole" : role === "guest" ? "on.guestRole" : "on.memberRole";
@@ -173,7 +175,7 @@ export function OrgPage({ orgSlug }: { orgSlug: string }) {
         {online !== null && online.length === 0 && <p className="muted">{t("org.onlineEmpty")}</p>}
         <ul className="dept-list">{(online ?? []).map((o) => (
           <li key={o.userId} className="dept-row">
-            <span><i className="rec" aria-hidden="true" /> {o.name}</span>
+            <span className="nt-presence"><StatusDot status={o.status as PublicStatus} /> {o.name}</span>
             <small className="muted">{o.workspace}</small>
           </li>
         ))}</ul>

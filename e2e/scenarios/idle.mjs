@@ -83,6 +83,15 @@ export async function run() {
       requestAnimationFrame(tick);
     }));
     check("my own walk is drawn at full rate", walk.frames > 10 && walk.draws >= walk.frames * 0.8, walk.draws + " draws over " + walk.frames + " frames");
+    // The roster panel is open by default above 700px; at the CI viewport (800x450) it
+    // overlays the right half of the map and Mover's status dot lands behind its search
+    // box: the dot is drawn and rendered within a moment, the page screenshot just cannot
+    // see it. Close it through the panel's real tab toggle — the same roster-overlay
+    // pattern movement.mjs uses for map double-clicks. At wide viewports the panel sits
+    // clear of the map and this only keeps it closed for the two screenshots. The settle
+    // sleep below also lets the unmount finish before the first screenshot, so the only
+    // pixel difference between them is the dot itself.
+    await a.page.evaluate(() => document.querySelector(".side button[role='tab'][aria-selected='true']")?.click());
     await sleep(800);
     const before = await a.page.screenshot({ encoding: "base64" });
     await read(b, () => window.__tilework.session.setStatus?.("busy"));

@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { session } from "../session";
 import { useStore } from "../store";
 import { t } from "../i18n";
+import { ChevronDownIcon, ChevronRightIcon, RunIcon } from "./Icons";
 
-const DIRS: { k: "up" | "down" | "left" | "right"; dx: number; dy: number; glyph: string }[] = [
-  { k: "up", dx: 0, dy: -1, glyph: "▲" },
-  { k: "left", dx: -1, dy: 0, glyph: "◀" },
-  { k: "right", dx: 1, dy: 0, glyph: "▶" },
-  { k: "down", dx: 0, dy: 1, glyph: "▼" },
+/* The pinned icon set has no up/left arrows: the pad reuses the chevrons and turns
+   them with CSS (.tp-up svg / .tp-left svg in styles.css) — no new icon shapes. */
+const DIRS: { k: "up" | "down" | "left" | "right"; dx: number; dy: number; icon: React.ReactNode }[] = [
+  { k: "up", dx: 0, dy: -1, icon: <ChevronDownIcon /> },
+  { k: "left", dx: -1, dy: 0, icon: <ChevronRightIcon /> },
+  { k: "right", dx: 1, dy: 0, icon: <ChevronRightIcon /> },
+  { k: "down", dx: 0, dy: 1, icon: <ChevronDownIcon /> },
 ];
 
 /** On-screen pad for touch screens (no keyboard). Holding a button walks; the runner button toggles running. */
@@ -30,9 +33,9 @@ export function TouchPad() {
   return (
     <div className="touchpad" role="group" aria-label={t("touch.pad")}>
       {DIRS.map((d) => (
-        <button key={d.k} className={"tp-" + d.k} aria-label={t(`touch.${d.k}`)} onPointerDown={hold(d.dx, d.dy)} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}>{d.glyph}</button>
+        <button key={d.k} className={"tp-" + d.k} aria-label={t(`touch.${d.k}`)} onPointerDown={hold(d.dx, d.dy)} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}>{d.icon}</button>
       ))}
-      <button className={"tp-run" + (running ? " on" : "")} aria-pressed={running} aria-label={t("run.toggle")} onClick={() => session.toggleRun()}>🏃</button>
+      <button className={"tp-run" + (running ? " on" : "")} aria-pressed={running} aria-label={t("run.toggle")} onClick={() => session.toggleRun()}><RunIcon /></button>
     </div>
   );
 }
