@@ -119,23 +119,50 @@ export async function run(ctx) {
     }, error);
     const unstub = () => owner.page.evaluate(() => { if (window.__origFetch) { window.fetch = window.__origFetch; window.__origFetch = null; } });
     const readDialogError = () => owner.page.evaluate(() => document.querySelector('[role=dialog] .error')?.textContent || "");
-    for (const [error, phrase] of [
-      ["recording backend unavailable", "unreachable"],
-      ["recording is not configured on this server", "not configured"],
-    ]) {
-      await stub(error);
-      await clickText(owner.page, "button.primary", "Start recording");
-      let text = "";
-      try {
-        text = await waitFor(async () => {
-          const s = await readDialogError();
-          return s.toLowerCase().includes(phrase) ? s : false;
-        }, { timeout: 5000, what: "dialog error: " + phrase });
-      } catch {
-        text = await readDialogError(); // report what the dialog actually said
+    // every stubbed section restores window.fetch on every path, so an exception
+    // mid-stub cannot leak the override into the steps below (invariants critic)
+    try {
+      for (const [error, phrase] of [
+        ["recording backend unavailable", "unreachable"],
+        ["recording is not configured on this server", "not configured"],
+      ]) {
+        await stub(error);
+        await clickText(owner.page, "button.primary", "Start recording");
+        let text = "";
+        try {
+          text = await waitFor(async () => {
+            const s = await readDialogError();
+            return s.toLowerCase().includes(phrase) ? s : false;
+          }, { timeout: 5000, what: "dialog error: " + phrase });
+        } catch {
+          text = await readDialogError(); // report what the dialog actually said
+        }
+        check("the dialog shows the server's reason (" + error + ")", text.toLowerCase().includes(phrase), text);
+        await unstub();
       }
-      check("the dialog shows the server's reason (" + error + ")", text.toLowerCase().includes(phrase), text);
+
+      // hostile-body regression (regression + invariants critics, 2026-12-03): a
+      // prototype-key name used to resolve an inherited member of the lookup object,
+      // which React cannot render as a child — with no error boundary, one such body
+      // unmounted the whole UI. It must fall back to the generic dialog text instead.
+      await stub("__proto__");
+      await clickText(owner.page, "button.primary", "Start recording");
+      let hostile = "";
+      try {
+        hostile = await waitFor(async () => {
+          const s = await readDialogError();
+          return s.includes("The recording action failed") ? s : false;
+        }, { timeout: 5000, what: "generic fallback for a hostile body" });
+      } catch {
+        hostile = await readDialogError(); // "" when the dialog itself is gone
+      }
+      check("a hostile error body falls back to the generic text and the page survives",
+        hostile.includes("The recording action failed")
+          && await owner.page.evaluate(() => document.querySelector("#root")?.childElementCount > 0),
+        hostile || "(no alert text — the page may have crashed)");
       await unstub();
+    } finally {
+      await unstub(); // idempotent: a no-op when the override is already restored
     }
 
     // owner starts the recording through the API; consent reaches the room group

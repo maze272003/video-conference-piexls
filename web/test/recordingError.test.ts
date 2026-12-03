@@ -24,4 +24,11 @@ test("unrecognized and malformed bodies map to null (the dialog keeps its generi
   assert.equal(recordingErrorKey({}), null);
   assert.equal(recordingErrorKey(null), null);
   assert.equal(recordingErrorKey("recording backend unavailable"), null); // bare string is not the mapped shape
+  // prototype-key names must behave like any other unrecognized body: indexing a
+  // plain object with them resolves inherited members (Object.prototype, functions),
+  // and a non-string alert child would unmount the whole React tree
+  // (regression + invariants critics, 2026-12-03)
+  assert.equal(recordingErrorKey({ error: "__proto__" }), null);
+  assert.equal(recordingErrorKey({ error: "constructor" }), null);
+  assert.equal(recordingErrorKey({ error: "toString" }), null);
 });

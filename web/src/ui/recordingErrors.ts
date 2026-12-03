@@ -15,5 +15,7 @@ const REC_ERRORS: Record<string, Key> = {
 export function recordingErrorKey(body: unknown): Key | null {
   const error = (body as { error?: unknown } | null | undefined)?.error;
   if (typeof error !== "string") return null;
-  return REC_ERRORS[error] ?? null;
+  // own keys only: a plain-object lookup would also resolve prototype names
+  // ("__proto__", "constructor") to inherited members, which are not message keys
+  return Object.hasOwn(REC_ERRORS, error) ? REC_ERRORS[error] : null;
 }
