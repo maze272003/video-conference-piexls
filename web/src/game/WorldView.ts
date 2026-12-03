@@ -728,6 +728,7 @@ export class WorldView {
     if (!e.pet) {
       e.pet = new Sprite(e.petFrames[0][0]);
       e.pet.anchor.set(0.5, PET_FEET_Y / PET_H);
+      e.pet.scale.set(1 / ART); // art texture is ART x denser than world units
       this.entLayer.addChild(e.pet);
       e.ps = newPet(); // placed behind the owner on the next frame
     }

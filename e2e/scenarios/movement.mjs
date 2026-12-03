@@ -35,6 +35,7 @@ export async function run() {
     await walkTo(b, 8 * 16 + 8, 31 * 16 + 8);
     await waitFor(() => read(b, (id) => window.__tilework.view.ents.get(id)?.petKind === 2 && !!window.__tilework.view.ents.get(id)?.pet, a.id), { what: "remote pet sprite" });
     check("other people see my pet (dog) next to my avatar", true);
+    check("art: pet cells are 32x32 art px", await read(b, (id) => { const p = window.__tilework.view.ents.get(id)?.pet; return p ? p.texture.width === 32 && p.texture.height === 32 : false; }, a.id));
     // Pet feel, recorded frame by frame on the observer while the owner walks an L (right, down, left):
     // the pet walks the owner's own trail some way behind, never cuts the corner, never outruns a
     // walker, and rests behind the owner instead of on top of them.
