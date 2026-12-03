@@ -95,6 +95,18 @@ export async function run(ctx) {
     check("zoom: one art pixel is a whole number of device pixels", Math.abs(kDev - Math.round(kDev)) < 0.02, `S=${zoom.S} r=${zoom.r} -> ${kDev} device px per art px`);
     const halfW = zoom.W / zoom.S / 2, halfH = zoom.H / zoom.S / 2;
     check("zoom: the view never reaches past the server's 256px area of interest", halfW <= 256.5 && halfH <= 256.5, `half-extents ${halfW.toFixed(0)}x${halfH.toFixed(0)} world px`);
+    // F1 (R1 invariants critic): the 6x aesthetic cap must not defeat the AOI bound on giant
+    // windows. A 4000 CSS px window at dsf 2 leaves a ~3720 CSS px canvas (sidebar), so Wdev
+    // ~7440 and the AOI lower bound demands k = 8 — above the cap.
+    const wide = await joinAs(browser, "Wide" + stamp, { viewport: { width: 4000, height: 800, deviceScaleFactor: 2 } });
+    const wzoom = await wide.page.evaluate(() => {
+      const v = window.__tilework.view;
+      return { S: v.S, r: v.app.renderer.resolution, W: v.app.screen.width, H: v.app.screen.height };
+    });
+    const whalfW = wzoom.W / wzoom.S / 2, whalfH = wzoom.H / wzoom.S / 2;
+    check("zoom: the AOI bound survives the 6x cap on giant windows", whalfW <= 256.5 && whalfH <= 256.5, `half-extents ${whalfW.toFixed(0)}x${whalfH.toFixed(0)} world px at S=${wzoom.S} r=${wzoom.r}`);
+    try { await wide.page.close(); } catch { /* already gone */ }
+    try { await wide.ctx.close(); } catch { /* already gone */ }
     // The spawn sits in the camera's clamped top-left corner, so a walk from there never pans
     // the camera (the check would pass despite the bug). Walk to the open desks floor first:
     // from there a rightward walk pans the camera on every zoom this window can pick.

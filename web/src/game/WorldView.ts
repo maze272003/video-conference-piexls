@@ -893,13 +893,15 @@ export class WorldView {
     // while walking (a 1.25x display made art pixels 6.25 device px wide). k = device px per
     // art pixel. Bounds: at least the reference view (upper), never a view whose half-extents
     // pass the server's area of interest (Chebyshev 256 world px: view width = Wdev/(2k) so
-    // k >= Wdev/1024), never absurdly large (6). If the bounds cross, AOI safety wins.
+    // k >= Wdev/1024), never absurdly large (6). The AOI bound outranks everything else: on
+    // giant displays it pushes k past 6, because a too-wide view shows space the server never
+    // populates (invisible avatars are worse than a big zoom).
     const r = this.app.renderer.resolution;
     const Wdev = width * r, Hdev = height * r;
     const AOI = 256; // server world.go: AOICells (2) * CellPx (128)
     const upper = Math.floor(Math.min(Wdev / (VIEW_REF_W * ART), Hdev / (VIEW_REF_H * ART)));
     const lower = Math.ceil(Math.max(Wdev, Hdev) / (AOI * 4));
-    const k = Math.max(1, Math.min(6, Math.max(lower, upper)));
+    const k = Math.max(lower, Math.min(6, Math.max(1, upper)));
     this.S = (k * ART) / r;
     this.world.scale.set(this.S);
   }
