@@ -389,6 +389,7 @@ export class WorldView {
     const tex = bakeMap(this.app.renderer, map);
     this.baked = tex.source.resource as HTMLCanvasElement;
     this.mapSprite = new Sprite(tex);
+    this.mapSprite.scale.set(1 / ART); // the bake is ART x denser than world units
     this.world.addChildAt(this.mapSprite, 0);
     this.areaLabels.forEach((l) => l.text.destroy());
     this.areaLabels = map.areas.map((a, ai) => {
