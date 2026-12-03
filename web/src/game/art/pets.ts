@@ -266,24 +266,25 @@ function penguin(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: num
 function hamster(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
   const body = "#d4b890", belly = "#f8e8d8", cheek = "#f4a0a8";
   const stuff = frame === 2; // cheek stuffing on frame 2
+  const hop = frame === 1 ? -2 : frame === 2 ? 2 : 0; // whole-sprite hop in every direction (critic F6)
   r(6, 26, 16, 2, SHADOW);
-  r(10, 22, 2, 4, "#8a7a60"); r(16, 22, 2, 4, "#8a7a60");
-  blob(ctx, ox + 2 + 14, oy + 2 + 17, 10, 9, body, null);
-  if (dir !== 3) r(10, 16, 8, 6, belly);
-  if (dir === 3) { r(8, 16, 12, 2, dark(body, 0.2)); return; }
+  r(10, 22 + hop, 2, 4, "#8a7a60"); r(16, 22 + hop, 2, 4, "#8a7a60");
+  blob(ctx, ox + 2 + 14, oy + 2 + 17 + hop, 10, 9, body, null);
+  if (dir !== 3) r(10, 16 + hop, 8, 6, belly);
+  if (dir === 3) { r(8, 16 + hop, 12, 2, dark(body, 0.2)); return; }
   if (dir === 1) {
-    r(14, 14, 6, 6, dark(body, 0.15));
-    r(8, 12, 2, 4, EYE);
-    r(9, 13, 1, 1, "#ffffff"); // eye highlight
-    r(2, 14, 4, 2, "#8a7a60");
+    r(14, 14 + hop, 6, 6, dark(body, 0.15));
+    r(8, 12 + hop, 2, 4, EYE);
+    r(9, 13 + hop, 1, 1, "#ffffff"); // eye highlight
+    r(2, 14 + hop, 4, 2, "#8a7a60");
     return;
   }
-  r(4, 16, 4, 4, dark(body, 0.15)); r(20, 16, 4, 4, dark(body, 0.15));
-  r(10, 12, 2, 4, EYE); r(16, 12, 2, 4, EYE);
-  r(11, 13, 1, 1, "#ffffff"); r(17, 13, 1, 1, "#ffffff"); // eye highlights
-  r(12, 16, 4, 2, "#8a7a60");
-  r(12, 18, 4, 1, dark(belly, 0.3)); // mouth shade under the nose
-  if (stuff) { r(6, 14, 6, 4, cheek); r(16, 14, 6, 4, cheek); }
+  r(4, 16 + hop, 4, 4, dark(body, 0.15)); r(20, 16 + hop, 4, 4, dark(body, 0.15));
+  r(10, 12 + hop, 2, 4, EYE); r(16, 12 + hop, 2, 4, EYE);
+  r(11, 13 + hop, 1, 1, "#ffffff"); r(17, 13 + hop, 1, 1, "#ffffff"); // eye highlights
+  r(12, 16 + hop, 4, 2, "#8a7a60");
+  r(12, 18 + hop, 4, 1, dark(belly, 0.3)); // mouth shade under the nose
+  if (stuff) { r(6, 14 + hop, 6, 4, cheek); r(16, 14 + hop, 6, 4, cheek); }
 }
 
 function dragon(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number) {
@@ -300,7 +301,7 @@ function dragon(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: numb
     return;
   }
   if (dir === 1) {
-    r(14, 14, 8, 6, wing);
+    r(14, 14 + flap, 8, 6, wing);
     r(8, 12, 2, 4, EYE);
     r(9, 13, 1, 1, "#ffffff"); // eye highlight
     r(2, 14, 4, 2, "#3a5a3a");
@@ -308,7 +309,7 @@ function dragon(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: numb
     r(0, 6, 2, 2, light(horn, 0.3)); // horn highlight
     return;
   }
-  r(4, 16, 4, 4, wing); r(20, 16, 4, 4, wing);
+  r(4, 16 + flap, 4, 4, wing); r(20, 16 + flap, 4, 4, wing);
   r(10, 12, 2, 4, EYE); r(16, 12, 2, 4, EYE);
   r(11, 13, 1, 1, "#ffffff"); r(17, 13, 1, 1, "#ffffff"); // eye highlights
   r(12, 16, 4, 2, "#3a5a3a");
@@ -383,7 +384,7 @@ function bat(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number)
   blob(ctx, ox + 2 + 14, oy + 2 + 11, 8, 7, body, null);
   if (dir === 3) {
     // wings folded
-    r(6, 6, 4, 8, wing); r(22, 6, 4, 8, wing);
+    r(6, 6 + flap, 4, 8, wing); r(22, 6 + flap, 4, 8, wing);
     return;
   }
   if (dir === 1) {
@@ -395,7 +396,7 @@ function bat(r: R, ctx: Ctx, ox: number, oy: number, dir: number, frame: number)
     r(1, 5, 2, 2, light(ear, 0.3)); // inner ear
     return;
   }
-  r(4, 10, 4, 4, wing); r(20, 10, 4, 4, wing);
+  r(4, 10 + flap, 4, 4, wing); r(20, 10 + flap, 4, 4, wing);
   r(10, 8, 2, 4, EYE); r(16, 8, 2, 4, EYE);
   r(11, 9, 1, 1, "#ffffff"); r(17, 9, 1, 1, "#ffffff"); // eye highlights
   // ears
