@@ -30,8 +30,8 @@ await page.evaluate(() => {
   window.loadImg = (src) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
   window.sprite = (ctx, img, dir, frame, x, y, s) => {
     ctx.imageSmoothingEnabled = false;
-    // 25 rows only: the 26th row can hold outline pixels bled from the next sheet row
-    ctx.drawImage(img, frame * 18, dir * 26, 18, 25, x, y, 18 * s, 25 * s);
+    // 50 rows only: the last 2 rows can hold outline pixels bled from the next sheet row
+    ctx.drawImage(img, frame * 36, dir * 52, 36, 50, x, y, 36 * s, 50 * s);
   };
 });
 
@@ -39,13 +39,13 @@ await page.evaluate(() => {
 const S = 8;
 const cast = await page.evaluate(async (sheets, S) => {
   const c = document.createElement("canvas");
-  c.width = 6 * (18 * S + 24);
-  c.height = 26 * S;
+  c.width = 6 * (36 * S + 48);
+  c.height = 52 * S;
   const ctx = c.getContext("2d");
   let i = 0;
   for (const src of Object.values(sheets)) {
     const img = await window.loadImg(src);
-    window.sprite(ctx, img, 0, 0, i * (18 * S + 24) + 12, 0, S);
+    window.sprite(ctx, img, 0, 0, i * (36 * S + 48) + 24, 0, S);
     i++;
   }
   return c.toDataURL("image/png");
@@ -55,20 +55,20 @@ fs.writeFileSync(path.join(A, "cast.png"), Buffer.from(cast.split(",")[1], "base
 // ---- walk.gif: 4 directions walking, Marina ----
 const frames = fs.mkdtempSync(path.join(os.tmpdir(), "tilework-walk-"));
 const cyc = [1, 0, 2, 0];
-const W = 4 * (18 * S + 32) + 32;
+const W = 4 * (36 * S + 64) + 64;
 for (let f = 0; f < 4; f++) {
   const url = await page.evaluate(async (src, f, cyc, S, W) => {
     const c = document.createElement("canvas");
     c.width = W;
-    c.height = 26 * S + 48;
+    c.height = 52 * S + 96;
     const ctx = c.getContext("2d");
     ctx.fillStyle = "#1b1830";
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = "#d8b98a";
-    ctx.fillRect(0, c.height - 40, c.width, 40);
+    ctx.fillRect(0, c.height - 80, c.width, 80);
     const img = await window.loadImg(src);
     const order = [0, 1, 2, 3]; // down, left, right, up
-    order.forEach((d, i) => window.sprite(ctx, img, d, cyc[f], 32 + i * (18 * S + 32), 24, S));
+    order.forEach((d, i) => window.sprite(ctx, img, d, cyc[f], 64 + i * (36 * S + 64), 48, S));
     return c.toDataURL("image/png");
   }, sheets.marina, f, cyc, S, W);
   fs.writeFileSync(path.join(frames, `f${f}.png`), Buffer.from(url.split(",")[1], "base64"));
@@ -95,7 +95,7 @@ await page.evaluate(async (sheets) => {
   let i = 0;
   for (const src of Object.values(sheets)) {
     const img = await window.loadImg(src);
-    window.sprite(ctx, img, dirs[i], 0, 6 + i * 102, dy[i], 5);
+    window.sprite(ctx, img, dirs[i], 0, 6 + i * 102, dy[i], 2.5);
     i++;
   }
 }, sheets);
