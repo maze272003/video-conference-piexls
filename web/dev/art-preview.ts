@@ -34,7 +34,9 @@ for (const [name, sk, hs, hc, sh, pa] of [...CAST, ...extra]) {
   c.height = CELL_H * 4;
   drawSheet(c.getContext("2d", { willReadFrequently: true })!, { skin: SKIN[sk], hairStyle: hs, hair: HAIR[hc], shirt: SHIRT[sh], pants: PANTS[pa] });
   sheets[name] = c.toDataURL("image/png");
-  c.style.width = c.width * scale + "px";
+  // visual zoom: the sheet bakes at 2x art density, so /2 keeps ?s= a pure on-screen zoom
+  // (s=4 looks exactly like the old s=4) while the PNG exports stay 2x.
+  c.style.width = (c.width * scale) / 2 + "px";
   host.appendChild(c);
 }
 const pets: Record<string, string> = {};
@@ -45,12 +47,17 @@ for (let k = 1; k < PET_KINDS.length; k++) {
   c.className = "pet";
   drawPetSheet(c.getContext("2d", { willReadFrequently: true })!, k);
   pets[PET_KINDS[k]] = c.toDataURL("image/png");
-  c.style.width = c.width * scale + "px";
+  c.style.width = (c.width * scale) / 2 + "px";
   host.appendChild(c);
 }
 const mc = bakeMapCanvas({ ...(map as object), tile: 16, solid: [] } as never);
-mc.style.width = mc.width * (scale / 2) + "px";
+mc.style.width = (mc.width * scale) / 4 + "px";
 mc.id = "map";
 document.getElementById("map")!.replaceWith(mc);
-(window as unknown as { artExport: unknown }).artExport = { sheets, pets, map: mc.toDataURL("image/png") };
+(window as unknown as { artExport: unknown }).artExport = {
+  sheets,
+  pets,
+  map: mc.toDataURL("image/png"),
+  sizes: { cell: [CELL_W, CELL_H], pet: [PET_W, PET_H], map: [mc.width, mc.height] },
+};
 (window as unknown as { ready: boolean }).ready = true;

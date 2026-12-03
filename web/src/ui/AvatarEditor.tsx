@@ -5,7 +5,9 @@ import { HAIR, HAIR_STYLES, PANTS, SHIRT, SKIN } from "../game/palette";
 import { drawPetPreview, PET_H, PET_KINDS, PET_W } from "../game/pets";
 import { t, type Key } from "../i18n";
 
-export function AvatarCanvas({ av, dir = 0, size = 3 }: { av: AvatarSpec; dir?: number; size?: number }) {
+// `size` is in world px: the canvas backing store is CELL (2x art), the CSS box is CELL/2 * size,
+// so the on-screen size is unchanged from the 1x era while the art is twice as crisp.
+export function AvatarCanvas({ av, dir = 0, size = 1.5 }: { av: AvatarSpec; dir?: number; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (ref.current) drawAvatarPreview(ref.current, av, dir);
@@ -13,7 +15,7 @@ export function AvatarCanvas({ av, dir = 0, size = 3 }: { av: AvatarSpec; dir?: 
   return <canvas ref={ref} className="pixel" style={{ width: CELL_W * size, height: CELL_H * size }} />;
 }
 
-export function PetCanvas({ kind, dir = 0, size = 3 }: { kind: number; dir?: number; size?: number }) {
+export function PetCanvas({ kind, dir = 0, size = 1.5 }: { kind: number; dir?: number; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (ref.current) drawPetPreview(ref.current, kind, dir);
@@ -39,8 +41,8 @@ export function AvatarEditor({ value, onChange }: { value: AvatarSpec; onChange:
   return (
     <div className="avatar-editor">
       <div className="ae-preview">
-        <AvatarCanvas av={value} dir={0} size={5} />
-        {!!value.pt && <PetCanvas kind={value.pt} dir={0} size={4} />}
+        <AvatarCanvas av={value} dir={0} size={2.5} />
+        {!!value.pt && <PetCanvas kind={value.pt} dir={0} size={2} />}
       </div>
       <div className="ae-controls">
         <Swatches label={t("avatar.skin")} colors={SKIN} value={value.sk} onPick={(i) => set({ sk: i })} />
@@ -62,7 +64,7 @@ export function AvatarEditor({ value, onChange }: { value: AvatarSpec; onChange:
           <div className="chips pets" role="radiogroup" aria-labelledby="ae-pet">
             {PET_KINDS.map((n, i) => (
               <button key={n} type="button" role="radio" aria-checked={(value.pt ?? 0) === i} className={"chip pet-chip" + ((value.pt ?? 0) === i ? " on" : "")} title={t(`pet.${n}` as Key)} onClick={() => set({ pt: i })}>
-                {i > 0 && <PetCanvas kind={i} size={2} />}
+                {i > 0 && <PetCanvas kind={i} size={1} />}
                 <span>{t(`pet.${n}` as Key)}</span>
               </button>
             ))}
