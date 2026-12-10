@@ -12,10 +12,12 @@ jobs:
   server:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version: "1.26"
+          # exact pin: the govulncheck step is fatal, so CI must run the toolchain the
+          # scan expects (server/go.mod toolchain go1.27.4 is the enforced floor)
+          go-version: "1.27.4"
           cache-dependency-path: |
             server/go.sum
             bench/mediagen/go.sum
@@ -36,21 +38,33 @@ jobs:
       - name: Build the media benchmark tool
         working-directory: bench/mediagen
         run: go vet ./... && go build -o /dev/null .
+      # Mirrors the local dep-govulncheck gate; CI installs the tool, so a finding is
+      # fatal here (locally the gate honestly reports NOT EXECUTED when it is absent).
+      - name: Vulnerability scan (Go dependencies)
+        working-directory: server
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
 
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: web
+      # Mirrors the local dep-pnpm-audit gate; CI always has registry access, so
+      # advisories at severity high and above are fatal here.
+      - name: Dependency audit (pnpm, severity high and above)
+        working-directory: web
+        run: pnpm audit --audit-level high
       - run: pnpm exec tsc --noEmit
         working-directory: web
       - name: Web lint (bug classes tsc misses)
@@ -72,15 +86,16 @@ jobs:
     timeout-minutes: 25
     needs: [server, web]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version: "1.26"
+          # exact pin: matches server/go.mod toolchain go1.27.4 (the govulncheck floor)
+          go-version: "1.27.4"
           cache-dependency-path: server/go.sum
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: LiveKit server 1.13.7
@@ -89,11 +104,11 @@ jobs:
           sudo mv livekit-server /usr/local/bin/
           livekit-server --version
       - name: Chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
         id: chrome
       - run: pnpm install --frozen-lockfile
         working-directory: web
-      - run: pnpm install
+      - run: pnpm install --frozen-lockfile
         working-directory: e2e
       - name: Playwright Chromium (mobile responsiveness audit)
         run: pnpm exec playwright install --with-deps chromium

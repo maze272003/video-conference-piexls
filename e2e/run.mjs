@@ -59,11 +59,13 @@ if (!EXTERNAL && !(await portOpen(LK_PORT))) {
   children.push(lk);
   for (let i = 0; i < 50 && !(await portOpen(LK_PORT)); i++) await sleep(200);
 }
-const ctx = { dir, server: null, async startServer() {
+const ctx = { dir, exe, server: null, async startServer() {
   const child = spawn(exe, [], {
     env: { ...process.env, TILEWORK_ENV: "dev", TILEWORK_ADDR: `127.0.0.1:${PORT}`, TILEWORK_DB: path.join(dir, "e2e.db"), TILEWORK_STATIC_DIR: path.join(root, "web/dist"),
       TILEWORK_ALLOWED_ORIGINS: `127.0.0.1:${PORT}`, LIVEKIT_URL: `ws://127.0.0.1:${LK_PORT}`, LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret",
-      TILEWORK_JOIN_RATE: "5000", TILEWORK_FAKE_SFU: process.env.TILEWORK_FAKE_SFU ?? "0",
+      TILEWORK_JOIN_RATE: "5000", TILEWORK_AUTH_RATE: "5000", // journey tests, not limiter enforcement: 33 scenarios hammer auth from one IP
+      // (exactly why TILEWORK_JOIN_RATE exists). Limiter semantics are unit/handler-tested.
+      TILEWORK_FAKE_SFU: process.env.TILEWORK_FAKE_SFU ?? "0",
       TILEWORK_PLATFORM_ADMINS: process.env.TILEWORK_PLATFORM_ADMINS ?? "ops@tilework.test", TILEWORK_MEDIA_TOKEN_TTL_SECONDS: process.env.TILEWORK_MEDIA_TOKEN_TTL_SECONDS ?? "20", TILEWORK_MEDIA_RECONCILE_SECONDS: process.env.TILEWORK_MEDIA_RECONCILE_SECONDS ?? "3", TILEWORK_STDIN_STOP: "1" },
     // stdin must be a pipe: on Windows the graceful stop is "close stdin" (see stopServer)
     stdio: ["pipe", fs.openSync(path.join(dir, "server.log"), "a"), fs.openSync(path.join(dir, "server.log"), "a")],
@@ -91,26 +93,50 @@ const ctx = { dir, server: null, async startServer() {
 } };
 if (!EXTERNAL) await ctx.startServer();
 console.log("# server logs:", path.join(dir, "server.log"));
+console.log("# livekit log:", path.join(dir, "livekit.log"));
+
+// One hung scenario must fail its own gate instead of hanging the whole suite (a shell
+// timeout then kills the run with no summary at all). Default 5 min: generous for slow
+// software-rendered CI browsers, short enough to fail loudly.
+const SCENARIO_TIMEOUT = Number(process.env.TILEWORK_SCENARIO_TIMEOUT ?? 300000);
+const withTimeout = (p, name) => {
+  let timer;
+  const timedOut = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`scenario ${name} exceeded ${Math.round(SCENARIO_TIMEOUT / 1000)}s (TILEWORK_SCENARIO_TIMEOUT is ms)`)), SCENARIO_TIMEOUT);
+    timer.unref?.();
+  });
+  return Promise.race([p, timedOut]).finally(() => clearTimeout(timer));
+};
 
 let ok = true;
+const failed = [];
 try {
   // Bootstrap the office admin (the first member of an office becomes admin).
   const r = await fetch(process.env.TILEWORK_API + "/api/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Admin", avatar: { sk: 2, hs: 2, hc: 0, sh: 6, pa: 0 } }) });
   const cookie = r.headers.get("set-cookie").split(";")[0].split("=")[1];
   ctx.adminCookie = cookie;
   ctx.adminId = (await r.json()).id;
-  for (const name of wanted) {
-    console.log(`\n== ${name} ==`);
-    const mod = await import(`./scenarios/${name}.mjs`);
-    const passed = await mod.run(ctx);
-    ok = ok && passed;
-  }
 } catch (e) {
-  console.error("runner error:", e);
+  console.error("bootstrap failed — no scenario can run:", e);
   ok = false;
-} finally {
-  await ctx.stopServer();
-  for (const c of children) c.kill("SIGTERM");
 }
+for (const name of wanted) {
+  console.log(`\n== ${name} ==`);
+  const t0 = Date.now();
+  try {
+    const mod = await import(`./scenarios/${name}.mjs`);
+    const passed = await withTimeout(mod.run(ctx), name);
+    if (!passed) failed.push(name);
+    ok = ok && passed;
+  } catch (e) {
+    console.error(`scenario ${name} threw:`, e);
+    failed.push(`${name} (threw: ${String(e?.message ?? e).slice(0, 160)})`);
+    ok = false;
+  }
+  console.log(`   ${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+}
+if (failed.length) console.log("\nFAILED SCENARIOS:\n  " + failed.join("\n  "));
+await ctx.stopServer();
+for (const c of children) c.kill("SIGTERM");
 console.log(ok ? "\nALL SCENARIOS PASSED" : "\nSOME CHECKS FAILED");
 process.exit(ok ? 0 : 1);

@@ -43,7 +43,11 @@ export async function run(ctx) {
   check("oversized request bodies are rejected", huge.status === 400, "status " + huge.status);
 
   // 4. Production mode refuses insecure configuration
-  const bin = path.join(root, "bin/tilework");
+  // ctx.exe is the binary this runner actually built (bin/tilework-e2e.exe on Windows);
+  // the plain "bin/tilework" fallback only fits fresh non-Windows checkouts. spawnSync
+  // results are null-guarded: a missing binary yields r.error + status null, and an
+  // unguarded r.stdout.trim() once aborted the whole Windows suite (fresh-checkout only).
+  const bin = ctx.exe ?? path.join(root, "bin/tilework");
   const tries = [
     ["no LiveKit keys", { TILEWORK_ENV: "production" }],
     ["default dev key", { TILEWORK_ENV: "production", LIVEKIT_URL: "wss://x.example", LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret" }],
@@ -51,12 +55,12 @@ export async function run(ctx) {
   ];
   for (const [what, env] of tries) {
     const r = spawnSync(bin, [], { env: { PATH: process.env.PATH, TILEWORK_DB: path.join(ctx.dir, "prod-check.db"), ...env }, timeout: 5000 });
-    check("production refuses to start: " + what, r.status === 2, "exit " + r.status);
+    check("production refuses to start: " + what, r.status === 2 && !r.error, "exit " + r.status + (r.error ? " spawn: " + r.error.code : ""));
   }
   const prodJoin = spawnSync(bin, ["-invite", "member"], { env: { PATH: process.env.PATH, TILEWORK_DB: path.join(ctx.dir, "cli-invite.db") }, encoding: "utf8" });
-  check("CLI can mint a bootstrap invite (-invite)", prodJoin.status === 0 && prodJoin.stdout.startsWith("/?invite="), prodJoin.stdout.trim().slice(0, 20) + "…");
+  check("CLI can mint a bootstrap invite (-invite)", prodJoin.status === 0 && typeof prodJoin.stdout === "string" && prodJoin.stdout.startsWith("/?invite="), String(prodJoin.stderr ?? prodJoin.error ?? "").trim().slice(0, 80));
   const bk = path.join(ctx.dir, "backup.db");
   const b = spawnSync(bin, ["-backup", bk], { env: { PATH: process.env.PATH, TILEWORK_DB: path.join(ctx.dir, "e2e.db") }, encoding: "utf8" });
-  check("online backup (VACUUM INTO) works while the server is running", b.status === 0, b.stdout.trim() || b.stderr.trim());
+  check("online backup (VACUUM INTO) works while the server is running", b.status === 0 && typeof b.stdout === "string", typeof b.stdout === "string" ? (b.stdout.trim() || b.stderr.trim()) : String(b.error ?? "spawn failed"));
   return summary();
 }

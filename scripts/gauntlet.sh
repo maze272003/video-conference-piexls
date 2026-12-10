@@ -51,6 +51,12 @@ gate dep-pnpm-audit bash -c 'if command -v pnpm >/dev/null 2>&1 && [ "${OFFLINE:
 
 if [ -z "${GAUNTLET_SKIP_E2E:-}" ]; then
   gate e2e bash -c 'cd e2e && CI=1 node run.mjs "$@"' _ "$@"
+  # Recording journey on the fake SFU + FakeEgress: its own server mode (TILEWORK_FAKE_SFU
+  # + TILEWORK_EGRESS_DIR), out of the default suite's server mode, reusing the binary and
+  # client the e2e gate just built (SKIP_BUILD). The egress dir must reach the Go server as
+  # a native path: under Git Bash an MSYS-style /tmp path would resolve to a different
+  # directory on the current drive, so hop through cygpath where it exists.
+  gate e2e-recording bash -c 'recdir=$(mktemp -d "${TMPDIR:-/tmp}/tilework-rec.XXXXXX"); command -v cygpath >/dev/null 2>&1 && recdir=$(cygpath -w "$recdir"); cd e2e && SKIP_BUILD=1 TILEWORK_FAKE_SFU=1 TILEWORK_EGRESS_DIR="$recdir" CI=1 node run.mjs recording'
 else
   echo 'SKIPPED e2e' | tee -a "$record"
 fi

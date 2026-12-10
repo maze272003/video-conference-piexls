@@ -42,13 +42,22 @@ export async function launch(extra = [], { waitEmpty = true } = {}) {
   });
 }
 
-export async function waitFor(fn, { timeout = 15000, every = 100, what = "condition" } = {}) {
+/** Wait until fn() returns truthy. Self-diagnosing on timeout: the message carries the
+ *  last exception fn() threw (so a broken selector is not read as a slow page) and, when a
+ *  diag callback is given, a page-state snapshot — the error banner text, for example —
+ *  captured at timeout. Diagnostics must never mask the timeout itself. */
+export async function waitFor(fn, { timeout = 15000, every = 100, what = "condition", diag = null } = {}) {
   const t0 = Date.now();
+  let lastErr = null;
   for (;;) {
     let v;
-    try { v = await fn(); } catch { v = false; }
+    try { v = await fn(); } catch (e) { lastErr = e; }
     if (v) return v;
-    if (Date.now() - t0 > timeout) throw new Error("timeout waiting for " + what);
+    if (Date.now() - t0 > timeout) {
+      let extra = lastErr ? ` (last error: ${String(lastErr?.message ?? lastErr).slice(0, 120)})` : "";
+      if (diag) { try { const d = await diag(); if (d) extra += ` — page: ${String(d).slice(0, 200)}`; } catch { /* diagnostics must never mask the timeout */ } }
+      throw new Error("timeout waiting for " + what + extra);
+    }
     await sleep(every);
   }
 }

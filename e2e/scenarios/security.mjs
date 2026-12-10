@@ -1,4 +1,6 @@
 // Media isolation attacks against the real SFU: replayed, tampered and expired tokens.
+import fs from "node:fs";
+import path from "node:path";
 import { check, summary, resetChecks, launch, joinAs, waitFor, walkTo, st, sleep, lkParticipants, metrics } from "../lib.mjs";
 
 const prefixOf = (room) => room.split(".").slice(0, 2).join(".");
@@ -61,12 +63,44 @@ export async function run(ctx) {
     // attacker vanished unmeasured is retried. An attacker that stays listed but is never
     // removed is a reconciler bug and fails without retry.
     const removals = async () => (await metrics()).tilework_media_reconcile_removals_total ?? 0;
+    // The attacker's browser reports the same opaque error ("could not establish signal
+    // connection: Failed to fetch") whether the SFU rejected the token (401 on the signal
+    // handshake) or the network flaked — the client string alone proves nothing. The SFU's
+    // own log is the verdict: a fresh 401 "invalid authorization token" line for /rtc/v1
+    // in the attack window is the authorization error these attacks must produce.
+    const lkLog = () => path.join(ctx.dir, "livekit.log");
+    const logMark = () => { try { return fs.readFileSync(lkLog(), "utf8").length; } catch { return 0; } };
+    const sfu401Since = (mark) => {
+      try {
+        return fs.readFileSync(lkLog(), "utf8").slice(mark).split("\n")
+          .filter((l) => l.includes('"status": 401') && l.includes("invalid authorization token"));
+      } catch { return []; }
+    };
+    // Bounded-retry verdict for one token attack: (a) the SFU's authorization error — pass;
+    // (b) transport flake — retried within the budget, then reported as unmeasured, never
+    // as pass; (c) anything else (including a token that connects where rejection was the
+    // point) — a failed check. No verdict can pass vacuously.
+    const attackVerdict = async (tweak, { budget = 2 } = {}) => {
+      for (let attempt = 0; ; attempt++) {
+        const mark = logMark();
+        const r = await attack(tweak);
+        if (r === "connected") return { kind: "connected", detail: r };
+        const proof = sfu401Since(mark);
+        if (r.startsWith("rejected") && proof.length > 0) return { kind: "sfu-rejected", detail: r + " — SFU log: " + proof[proof.length - 1].slice(-140) };
+        if (attempt >= budget) return { kind: "unmeasured", detail: r + " (no SFU 401 in the attack window — the browser error is opaque between a flake and a rejection)" };
+        await sleep(1500);
+      }
+    };
     const base = await removals();
-    let replay = await attack("none");
-    // "could not establish pc connection" is an ICE/DTLS setup flake of the headless browser, not a token verdict
-    // (a rejected token fails at the signal step). Retry it once so the check measures the token.
-    if (replay !== "connected" && /pc connection|Failed to fetch/.test(replay)) replay = await attack("none");
-    check("a replayed token can still connect inside its validity window (known, bounded)", replay === "connected", replay);
+    let replay = "untried";
+    // the untampered token must connect first: this proves the transport. Without it every
+    // tamper verdict below would be unmeasurable, and the checks report exactly that.
+    for (let attempt = 0; attempt < 3 && replay !== "connected"; attempt++) {
+      if (attempt > 0) await sleep(1500);
+      replay = await attack("none");
+    }
+    const transportOk = replay === "connected";
+    check("a replayed token can still connect inside its validity window (known, bounded)", transportOk, transportOk ? replay : "unmeasured: transport flake (" + replay + ")");
     let counted = false, stuck = false, unmeasured = 0, t0 = 0;
     for (let attempt = 0; replay === "connected" && attempt < 3 && !counted && !stuck; attempt++) {
       if (attempt > 0) { // the last attempt vanished unmeasured: reconnect with the same stale token
@@ -90,8 +124,12 @@ export async function run(ctx) {
     await a.page.evaluate(() => window.__attacker?.disconnect());
 
     // Attack 2: change the room inside the token (private room) without the signing secret.
-    const tamper = await attack("room");
-    check("a token whose room claim was edited is rejected by the SFU (signature)", tamper.startsWith("rejected"), tamper);
+    // The verdict must be the SFU's authorization error — evidenced by its own 401 log line,
+    // never by the browser's opaque rejection string. Without a proven transport (attack 1)
+    // the verdict is unmeasured and the check fails rather than passes vacuously.
+    const tamper = await attackVerdict("room");
+    check("a token whose room claim was edited is rejected by the SFU (signature)", transportOk && tamper.kind === "sfu-rejected",
+      transportOk ? tamper.detail : "unmeasured: the untampered token could not connect (" + replay + ")");
     check("the private room stayed empty", (await lkParticipants(prefixOf(room) + ".r.boardroom")).length === 0);
 
     // Attack 3: token past its validity. LiveKit's JWT library tolerates 60 s of clock skew (measured: a token
@@ -99,8 +137,9 @@ export async function run(ctx) {
     const LEEWAY = 60;
     const wait = Math.max(0, TTL + LEEWAY + 8 - (Date.now() - issued) / 1000);
     await sleep(wait * 1000);
-    const expired = await attack("none");
-    check("an expired token is rejected once LiveKit\'s 60 s clock-skew leeway has passed", expired.startsWith("rejected"), expired + " (" + TTL + " s validity + " + LEEWAY + " s leeway)");
+    const expired = await attackVerdict("none");
+    check("an expired token is rejected once LiveKit's 60 s clock-skew leeway has passed", transportOk && expired.kind === "sfu-rejected",
+      (transportOk ? expired.detail : "unmeasured: the untampered token could not connect (" + replay + ")") + " (" + TTL + " s validity + " + LEEWAY + " s leeway)");
     check("no unauthorised participant remains in the SFU room", (await lkParticipants(room)).length === 0);
 
     const errs = [a, b].flatMap((u) => u.logs).filter((l) => !/WebSocket|ERR_|net::|closed|401|Unauthorized|validation|token|Failed to load/i.test(l));

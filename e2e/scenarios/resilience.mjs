@@ -1,5 +1,5 @@
 // Reconnection, persistence across a server restart, and hostile/invalid client input.
-import { check, summary, resetChecks, launch, joinAs, waitFor, walkTo, pos, st, sleep, lkParticipants, rtpBytes } from "../lib.mjs";
+import { check, summary, resetChecks, launch, joinAs, waitFor, walkTo, pos, st, sleep, lkParticipants, rtpBytes, APP } from "../lib.mjs";
 
 export async function run(ctx) {
   resetChecks();
@@ -72,6 +72,30 @@ export async function run(ctx) {
 
     const errs = [a, b, c2].flatMap((u) => u.logs).filter((l) => !/WebSocket|ERR_|closed|1009|net::/.test(l));
     check("no unexpected console errors", errs.length === 0, errs.slice(0, 2).join(" | "));
+
+    // --- Crash probe (e2e-only seam, never active in normal use): ?crash=1 throws inside
+    // the React UI region ~600 ms after mount, after the office is live. The error
+    // boundary must catch it (fallback visible), the Pixi world must keep running
+    // (canvas + view alive), and dismissing must restore the office UI. RED until the
+    // client lands the boundary — that red is this check's purpose. Runs after the
+    // console-error check on purpose: a deliberately crashing page is not an error
+    // signal for the checks above it.
+    await a.page.goto(APP + "/?crash=1", { waitUntil: "domcontentloaded" });
+    const probeOk = await waitFor(() => a.page.evaluate(() =>
+      !!document.querySelector(".error-boundary") && !!document.querySelector(".stage canvas") && !!window.__tilework?.view?.map),
+      { timeout: 8000, every: 250, what: "the error boundary catches the crash probe (canvas and view stay alive)" })
+      .then(() => true).catch(() => false);
+    let dismissOk = false;
+    if (probeOk) {
+      await a.page.evaluate(() => [...document.querySelectorAll(".error-boundary button")].find((b) => b.textContent.includes("Close the panel"))?.click());
+      await sleep(500);
+      dismissOk = await a.page.evaluate(() => !document.querySelector(".error-boundary") && window.__tilework?.state?.phase === "play");
+    }
+    check("a render crash inside the UI region is caught: boundary shows, world keeps running, dismiss restores the office",
+      probeOk && dismissOk,
+      !probeOk ? "no .error-boundary appeared — the crash probe unmounted the UI (error boundary missing)"
+        : dismissOk ? "boundary visible, canvas + view alive, dismissed back to the office"
+        : "the boundary showed but dismissing did not restore the office");
   } finally {
     await browser.close();
   }

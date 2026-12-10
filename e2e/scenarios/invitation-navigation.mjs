@@ -95,10 +95,22 @@ export async function run(ctx) {
     await waitFor(() => p1.evaluate(() => document.querySelectorAll(".recovery-codes li").length > 0), { timeout: 15000, what: "recovery codes" });
     await p1.click("button.primary");
     // the invite context survives registration: acceptance is offered or already applied
-    await waitFor(() => p1.evaluate(() => document.querySelector(".org-page") !== null || document.querySelector(".invite-banner button") !== null), { timeout: 20000, what: "post-registration destination" });
+    const pageState = (page) => () => page.evaluate(() =>
+      document.querySelector("p.error")?.textContent ? "error: " + document.querySelector("p.error").textContent
+      : document.querySelector(".invite-banner")?.textContent ?? document.body.innerText.slice(0, 120));
+    await waitFor(() => p1.evaluate(() => document.querySelector(".org-page") !== null || document.querySelector(".invite-banner button") !== null),
+      { timeout: 20000, what: "post-registration destination", diag: pageState(p1) });
     // the banner may still be offering acceptance — accept it, as a user would
-    await p1.evaluate(() => document.querySelector(".invite-banner button.primary")?.click());
-    await waitFor(() => p1.evaluate(() => document.querySelector(".org-page") !== null), { timeout: 20000, what: "acceptance lands in the organization" });
+    const clicked = await p1.evaluate(() => { const b = document.querySelector(".invite-banner button.primary"); b?.click(); return !!b; });
+    if (clicked) {
+      await waitFor(() => p1.evaluate(() => document.querySelector(".org-page") !== null),
+        { timeout: 20000, what: "acceptance lands in the organization", diag: pageState(p1) });
+    } else {
+      // no banner button: acceptance may already have been applied at registration (the
+      // org page is up) — that is the passing case; a dead end fails with the page state.
+      const settled = await p1.evaluate(() => document.querySelector(".org-page") !== null || document.querySelector(".invite-banner button") !== null);
+      check("the banner offers acceptance after registration (or acceptance already applied)", settled, "no org page and no accept button");
+    }
     const me1 = await p1.evaluate(() => fetch("/api/me").then((r) => r.json()));
     check("authentication retains the invitation and the membership lands", (me1.orgs ?? []).some((o) => o.slug === org), JSON.stringify((me1.orgs ?? []).map((o) => o.slug)));
 

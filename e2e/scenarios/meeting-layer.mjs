@@ -215,6 +215,44 @@ export async function run() {
       await a.page.evaluate(() => !document.querySelector('.meeting-head button.chip[aria-label^="Recordings for"]')),
       "chip rendered without a configured recording backend");
 
+    // --- 7b. meeting input lock (Teams semantics): while the meeting view is open, the
+    // world must not take movement (W/A/S/D, arrows) or interact (X) from the keyboard —
+    // emotes and hand-raise stay allowed as deliberate social signals. RED until the
+    // client lands the lock: that red is this check's purpose (integration turns it
+    // green). Real keyboard events, not view.setDirection: the input path is the subject.
+    const kbBefore = await a.page.evaluate(() => window.__tilework.view.position());
+    await a.page.keyboard.down("KeyW");
+    await a.page.waitForTimeout(500);
+    await a.page.keyboard.up("KeyW");
+    const kbAfter = await a.page.evaluate(() => window.__tilework.view.position());
+    await a.page.keyboard.press("x");
+    await a.page.waitForTimeout(400);
+    const kbDialog = await a.page.evaluate(() => !!document.querySelector(".scrim, .modal"));
+    check("while the meeting view is open, W never moves the player and X opens no dialog",
+      Math.hypot(kbAfter.x - kbBefore.x, kbAfter.y - kbBefore.y) < 1 && !kbDialog,
+      JSON.stringify({ before: kbBefore, after: kbAfter, moved: Math.hypot(kbAfter.x - kbBefore.x, kbAfter.y - kbBefore.y).toFixed(1), dialog: kbDialog }));
+    // red-state repair: close whatever the unguarded X opened, through the scrim's own
+    // dismissal path, so the scenario's later steps keep running
+    await a.page.evaluate(() => { const s = document.querySelector(".scrim"); if (s) s.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
+    await a.page.waitForTimeout(300);
+
+    // --- 7c. dialog-over-meeting Escape ownership: with a dialog (the shortcuts dialog,
+    // opened through its real topbar control) mounted over the meeting view, one Escape
+    // must close ONLY the dialog — the meeting view under it stays open. RED until the
+    // client lands the modal Escape stack: today both window-level handlers fire.
+    await a.page.click('.tb-actions button[aria-label^="Keyboard shortcuts"]');
+    await a.page.waitForSelector(".scrim");
+    await a.page.keyboard.press("Escape");
+    await a.page.waitForTimeout(300);
+    const escState = await a.page.evaluate(() => ({ dialog: !!document.querySelector(".scrim"), meeting: !!document.querySelector(".meeting") }));
+    check("one Escape closes only the dialog, never the meeting view under it", !escState.dialog && escState.meeting,
+      JSON.stringify(escState));
+    if (!escState.meeting) {
+      // red-state repair: re-open the meeting view through its real dock control
+      await a.page.click("button.dock-meet").catch(() => {});
+      await a.page.waitForSelector(".meeting", { timeout: 10000 }).catch(() => {});
+    }
+
     // --- workspace structure (docs/decisions/0021): the office header is an in-flow strip
     // ABOVE the viewport row, so the workspace can never interleave with it (the old view
     // painted its control chips between the topbar's); and the workspace renders header /
@@ -541,12 +579,17 @@ export async function run() {
       JSON.stringify({ docks: s.dockCount, meetings: s.meetingCount, inLayer: s.dockInLayer || s.meetingInLayer, videos: s.videos }));
     await a.page.screenshot({ path: path.join(shots, "06-after-room-switch.png") });
 
-    // --- 16. phone width: both systems stay separated
+    // --- 16. phone width: both systems stay separated. No escape hatch: whichever
+    // container is actually mounted (dock or meeting view) must sit inside the office
+    // region with no horizontal overflow — no container at all is a failure that names
+    // what was (not) found, not a vacuous pass.
     await a.page.setViewportSize({ width: 390, height: 700 });
     await a.page.waitForTimeout(400);
     s = await audit(a);
-    check("at phone width the meeting UI stays in the region with no horizontal overflow", s.hOver <= 1 && boxInside(s.dockBox, s.officeBox) || s.dockCount === 0,
-      JSON.stringify({ hOver: s.hOver, dock: s.dockBox, office: s.officeBox }));
+    const phoneBox = s.dockCount === 1 ? s.dockBox : s.meetingBox;
+    check("at phone width the meeting UI stays in the region with no horizontal overflow",
+      s.dockCount + s.meetingCount === 1 && !!phoneBox && s.hOver <= 1 && boxInside(phoneBox, s.officeBox),
+      JSON.stringify({ hOver: s.hOver, docks: s.dockCount, meetings: s.meetingCount, container: phoneBox, office: s.officeBox }));
     await a.page.screenshot({ path: path.join(shots, "07-phone-width.png") });
     await a.page.setViewportSize({ width: 1280, height: 720 });
     await a.page.waitForTimeout(400);
