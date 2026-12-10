@@ -4,6 +4,8 @@ What is planned, in rough order, and what each item has to prove before it count
 
 Every item goes through [the gauntlet](gauntlet.md): written acceptance criteria, a failing check first, the whole suite green, and independent review.
 
+**Where this stands (2026-12-10).** The current cycle is *stabilize & secure*, and it comes before everything below: making CI honestly green (a shared per-IP rate-limit bucket overflowed exactly at the invitation-acceptance step), fair rate limiting behind a reverse proxy, a shutdown that drains instead of dropping, and a client that fails visibly instead of dead-ending. Its scope is the [approved spec](superpowers/specs/2026-12-09-stabilize-and-secure-design.md), and its measured round record lives in [Status](status.md) — this page keeps only the plan. When that cycle lands, the order of work below is the queue; the feature work deferred during it (breakout rooms, chat depth, meetings-suite completion, the hosted-pilot slice) folds into the sections below rather than forming a separate plan.
+
 ## Order of work
 
 Decided on 2026-10-02, to serve the [business model](business-model.md)'s target of three paying customers by early April 2027:
@@ -112,4 +114,4 @@ The [business model](business-model.md) sells hosted instances. The software is 
 
 ## Out of scope for now
 
-Recording, AI transcription, native apps, a marketplace and 3D worlds. Enterprise integrations wait for the enterprise plan.
+Native apps, a marketplace, enterprise integrations and 3D worlds. (Recording is **not** on this list any more: meeting recording and room transcripts shipped on 2026-12-02 — audio-only MP4 recordings a room moderator starts ([decision 0019](decisions/0019-meeting-recording-egress.md)) and the final speech-to-text lines each speaker's own device produces; see [Status](status.md). What remains unbuilt there is transcription beyond the room transcripts, for example server-side transcription of the stored recordings.)

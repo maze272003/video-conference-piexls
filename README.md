@@ -137,7 +137,7 @@ More in the [getting started guide](docs/getting-started.md), including every en
 
 **How many people can it hold?** We do not claim a number yet. One run on the free 1 GB Oracle VM, loaded over the internet, was smooth at 100 bots, slower in the worst cases at 200 and saturated at 500; a 4-person video call and 20 people in audio groups were clean, larger media runs lost packets. Details in [Benchmark results](docs/benchmark-results.md).
 
-**Is anything recorded?** No. Audio, video and screen shares only pass through the media server, direct and conversation chat are never stored, and nothing is captured before you opt in. The office chat keeps its last 500 messages. See [Privacy and security](docs/privacy-and-security.md).
+**Is anything recorded?** Camera video and screen shares are never recorded; meeting-room audio can be, when a room moderator starts an audio-only MP4 recording (everyone in the room sees a banner and a red indicator, and files are deleted after 30 days by default). Meeting rooms can also keep transcripts of final speech-to-text lines, 30 days by default. Direct and conversation chat are never stored, the office chat keeps its last 500 messages, and nothing is captured before you opt in. See [Privacy and security](docs/privacy-and-security.md).
 
 More answers in the [FAQ](docs/faq.md). AI assistants and tools can read a summary of the whole project at [llms.txt](https://guhcostan.github.io/tilework/llms.txt) or every doc page in one file at [llms-full.txt](https://guhcostan.github.io/tilework/llms-full.txt).
 
@@ -170,7 +170,7 @@ World state, durable data and media transport are deliberately separate, so the 
 
 Last updated 2026-12-02. Most results below were executed on macOS (Apple M1 Pro), Go 1.26.5, Google Chrome with fake camera and microphone, LiveKit 1.13.7; the mobile audit, the meeting-layer isolation run and the meeting workspace round (their own rows) ran on Windows. Details and the exact counts: [Status](docs/status.md).
 
-Planned next: breakout rooms, a stage, audio-only areas set by administrators and a lounge, see the [Roadmap](docs/roadmap.md). Hosted plans are being planned on top of the open source project: [Business model](docs/business-model.md).
+Current cycle: *stabilize & secure* — making CI honestly green, rate limits fair behind a reverse proxy and the client resilient; see [Status](docs/status.md). Feature work follows it: breakout rooms, a stage, audio-only areas set by administrators and a lounge, see the [Roadmap](docs/roadmap.md). Hosted plans are being planned on top of the open source project: [Business model](docs/business-model.md).
 
 | Area | State |
 | --- | --- |

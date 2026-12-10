@@ -32,7 +32,7 @@ The server compares each person only with people nearby (a spatial grid and area
 
 ## Is audio or video recorded?
 
-No. Audio, video and screen shares only flow through the media server and are never recorded. Direct and conversation chat messages live in memory only; the office chat keeps its last 500 messages. Camera and microphone stay off until you opt in, and busy, away or invisible people are never pulled into a call. See [Privacy and security](privacy-and-security.md).
+Camera video and screen shares are never recorded. Meeting-room audio can be: a room moderator can start an audio-only MP4 recording, everyone in the room sees a banner and a red indicator while it runs, and both the file and its row are deleted after 30 days by default. Meeting rooms can also keep transcripts — the final speech-to-text lines produced on each speaker's own device, stored for 30 days by default; proximity conversations are never recorded or transcribed. Direct and conversation chat messages live in memory only, and the office chat keeps its last 500 messages. Camera and microphone stay off until you opt in. See [Privacy and security](privacy-and-security.md).
 
 ## Do I need a domain and HTTPS?
 

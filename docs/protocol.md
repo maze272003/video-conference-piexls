@@ -13,6 +13,7 @@ Every connection starts with a full `hello`; the same happens on every reconnect
 | `st` | `v` | set status: `available`, `busy`, `away`, `invisible` |
 | `consent` | `b` | opt in or out of automatic conversations |
 | `chat` | `sc` (`o` office, `g` group, `d` direct), `text`, `id` (peer for `d`) | send a message |
+| `tr` | `text` | one **final** speech-to-text line produced by the speaker's own device (browser speech recognition); meeting rooms only — the server drops it outside a room group, cleans it and bounds it to 140 characters |
 | `loc` | `id` | ask where a person is |
 | `sync` | none | ask for the current state of everything in view (sent when a hidden tab becomes visible) |
 | `tok` | none | request a fresh media token for the current conversation |
@@ -33,13 +34,14 @@ Every connection starts with a full `hello`; the same happens on every reconnect
 
 | Message | Fields | Meaning |
 | --- | --- | --- |
-| `hello` | `you`, `role`, `mapEdit` (when true), `status`, `office`, `cfg`, `map`, `roster`, `chat` | initial state; `mapEdit` marks the member who may edit the office map (org admins by default, plus the per-member grant); `cfg` has speed, the run multiplier (`run`), tick, media availability, your position and the areas denied to you; `chat` is the persisted office chat |
+| `hello` | `you`, `role`, `mapEdit` (when true), `status`, `office`, `cfg`, `map`, `roster`, `chat` | initial state; `mapEdit` marks the member who may edit the office map (org admins by default, plus the per-member grant); `cfg` has speed, the run multiplier (`run`), tick, media availability, recording availability (`rec`, false when the server has no egress directory configured — the recordings chip and the sidebar's room entry hide), your position and the areas denied to you; `chat` is the persisted office chat |
 | `w` | `k` tick, `m` [[id, x, y, d]...], `l` [id...] | **state records** in your area of interest and entities that left it |
 | `a` | `s`, `x`, `y` | acknowledgement with the authoritative position at the time of input `s` |
 | `p` | `a` people added/updated, `d` ids removed | presence roster changes; a person is `{id, n, av, s, r}` plus `h: 1` (hand raised) and `m` (status note) when set |
 | `c` | `sc`, `f` from, `to`, `x` text, `ts` | chat message |
 | `conv` | `op` = `join` / `m` / `leave` | conversation lifecycle, including room name and token on `join`; a room-group `join` also carries `rec` (`{on, id, by, n, ts}`) when that room is being recorded |
 | `rec` | `on`, `id` recording row, `by`, `n`, `ts`; off-frames add `reason` (`area` or `end`) | recording awareness for the room group you are in: a consent banner while `on`, and why it ended when `off` (no `reason` = an explicit stop) |
+| `tr` | `u` speaker id, `n` name, `x` text | one final transcript line, broadcast to the speaker's room group only and stored with the room's transcripts (backfilled over HTTP, last 50) |
 | `map` | `map`, `deny`, optional `x`/`y` | the office map changed (admin edit); `x`/`y` present if you were moved |
 | `loc` | `id`, `ok`, `x`, `y`, `a` | answer to a locate request |
 | `e` | `id`, `v` 1-7 | somebody's reaction; rendered above their avatar |
@@ -91,6 +93,14 @@ Avatars are `{sk, hs, hc, sh, pa, pt}` small integers; `pt` is the companion pet
 | `POST /api/admin/announce` | admin | `{text}` (1-280 characters): banner to everybody online; one per 15 s per admin (burst 2); audited as `announce` without the text |
 | `PUT /api/map` | admin | validate, apply and save a new map |
 | `GET /api/admin/map` | admin | the saved map including hidden interactive-object content (the world map redacts it; editors must round-trip through this endpoint or they will erase object content) |
+| `POST /api/orgs/{org}/workspaces/{ws}/rooms/{room}/recordings` | room moderator | start an audio-only MP4 recording of that room's live meeting (one per room; 503 when the server has no egress configured; 409 when no live meeting or already recording); audited |
+| `GET /api/orgs/{org}/workspaces/{ws}/rooms/{room}/recordings` | room view | that room's recordings (running and finalized, newest 50) |
+| `POST /api/orgs/{org}/workspaces/{ws}/rooms/{room}/recordings/{id}/stop` | room moderator | stop the egress; the row stays `running` until the server-side poll finalizes the file; audited |
+| `GET /api/orgs/{org}/workspaces/{ws}/rooms/{room}/recordings/{id}/media` | room view (org member once the room is gone from the map) | Range-streamed `audio/mp4` playback of a `completed` recording |
+| `GET /api/orgs/{org}/workspaces/{ws}/rooms/{room}/transcripts` | room view | the room's transcript lines (newest 50) |
+| `GET /api/orgs/{org}/recordings` | org owner/admin | every room's recording metadata (newest 100), restricted rooms included |
+| `GET /api/orgs/{org}/recordings/{id}/media` | org member (archived rooms or rooms they can view), owner/admin for any | org-level playback for recordings whose workspace or room no longer resolves the room route |
+| `DELETE /api/orgs/{org}/recordings/{id}` | org owner/admin | stop a still-running egress if needed, delete the file and the row |
 | `GET /ws` | cookie | the world WebSocket |
 
 ## WebSocket close codes
@@ -112,6 +122,8 @@ The reason is recorded on the world goroutine right before the outbound channel 
 | Movement input rate | 40/s, burst 80 |
 | Control messages | 10/s, burst 30 |
 | Chat | 3/s, burst 8; 500 characters |
+| Whiteboard ops (`wb`) | 60/s, burst 120 |
+| Transcript lines (`tr`) | 2/s, burst 6 — one utterance at a time; 600 bytes at the socket, 140 characters after cleaning |
 | Outbound queue per client | 128 frames |
 | Reconnect grace before removal | 10 s |
 | Join / map / profile requests | rate limited per IP or user; bodies capped (4 KB, 512 KB, 4 KB) |

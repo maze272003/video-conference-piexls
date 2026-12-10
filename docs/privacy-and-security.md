@@ -17,6 +17,7 @@ This page states what the current code does and, just as important, what it does
 - **Lockable rooms:** locks are in-memory door state; movement refuses outsiders (admins bypass, admitted visitors pass), so a locked call cannot be joined from outside and media isolation follows automatically. Knocks reach only people inside and expire.
 - **Spotlight:** one extra SFU room with a single speaker; the audience gets subscribe-only tokens scoped to that room, revoked on step-off or consent withdrawal; the room is covered by the reconciler.
 - **Whiteboards:** strokes are bounded and relayed to viewers only; deletes require stroke ownership (admins may delete any), clearing requires admin; boards persist per office in SQLite.
+- **Meeting recording consent:** only a room moderator can start a recording (403 for everyone else, one recording per room) and every member of the room sees a live banner plus a red indicator; anyone joining later is told the room is recorded. Recordings are audio-only MP4 files written by the LiveKit egress service; when the server has no egress directory configured, starting one returns 503 and the UI does not advertise recording. (Browser tests on the fake SFU with FakeEgress, and against the Docker Compose stack.)
 
 ## What is stored
 
@@ -27,7 +28,11 @@ This page states what the current code does and, just as important, what it does
 | Admin audit log (actor, action, target name, short detail; no message content) | SQLite | last 2,000 entries per office |
 | **Office chat** | SQLite | last 500 messages per office; 100 replayed on connect |
 | Direct and conversation chat | memory only, never stored | gone when delivered |
-| Audio, video, screen share | not recorded; only flows through the SFU | none |
+| Audio, video and screen share | flows through the SFU only, never written to disk by Tilework | not persisted as media (meeting-room **audio** can be recorded — next row) |
+| **Meeting-room recordings** (audio-only MP4, started by a room moderator) | file in `TILEWORK_EGRESS_DIR` plus a metadata row in SQLite | 30 days by default (`TILEWORK_RECORDING_RETENTION_DAYS`); a janitor sweep deletes file and row |
+| **Room transcripts** (final speech-to-text lines of room speech, produced on each speaker's own device) | SQLite | 30 days by default (`TILEWORK_TRANSCRIPT_RETENTION_DAYS`); purged by the same janitor sweep |
+
+Audio and video flow through the SFU and are not captured by Tilework itself; the one exception is meeting-room audio, which a room moderator can record as an MP4 through the LiveKit egress service (never camera video or screen share). Transcripts are also room-scoped: the speech-to-text runs in the speaker's browser (the browser's own speech recognition, which may use its vendor's speech service), and only the final text line — bounded to 140 characters — reaches the server, which broadcasts it to the room group and stores it; whoever can enter the room can read its transcripts. Proximity conversations are never recorded or transcribed.
 
 ## Not implemented or not verified
 
