@@ -49,7 +49,7 @@ func newRigMedia(t *testing.T, mutate func(*config.Config), md *media.Client) *r
 		t.Fatal(err)
 	}
 	cfg := &config.Config{Env: "dev", OfficeSlug: "default", OfficeName: "T", SessionTTL: time.Hour, TickHz: 15, AOICells: 2,
-		MaxPlayers: 100, MaxGroup: 8, JoinRate: 1000, MediaTTL: 30 * time.Second, MediaReconcile: time.Hour}
+		MaxPlayers: 100, MaxGroup: 8, JoinRate: 1000, AuthRate: 0.5, MediaTTL: 30 * time.Second, MediaReconcile: time.Hour}
 	if mutate != nil {
 		mutate(cfg)
 	}

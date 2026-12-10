@@ -72,7 +72,7 @@ type authReq struct {
 
 // register creates a password account and returns the five one-time recovery codes once.
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
@@ -129,7 +129,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 
 // login verifies credentials and binds the session to the user's office when they have one.
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
@@ -171,7 +171,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 
 // recoverAccount spends a one-time recovery code and sets a new password.
 func (s *Server) recoverAccount(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
@@ -240,7 +240,7 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		http.Error(w, "rate limited", http.StatusTooManyRequests)
 		return
 	}
@@ -292,7 +292,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		http.Error(w, "rate limited", http.StatusTooManyRequests)
 		return
 	}

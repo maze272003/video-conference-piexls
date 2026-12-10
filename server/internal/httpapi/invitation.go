@@ -384,7 +384,7 @@ func (s *Server) revokeInvitation(w http.ResponseWriter, r *http.Request) {
 // previewInvitation: public; the token is the capability. Returns org/team names, role,
 // inviter display name, expiry and computed status — never the invitee email.
 func (s *Server) previewInvitation(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
@@ -413,13 +413,22 @@ func (s *Server) previewInvitation(w http.ResponseWriter, r *http.Request) {
 // acceptInvitation: any signed-in account whose email matches the invitation (when it was
 // addressed). On success the session switches to the organization.
 func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
-		return
-	}
 	se, err := s.session(r)
 	if err != nil {
+		// requests without a valid session keep the shared IP guard (flood damping);
+		// signed-in users get their own budget below instead of sharing this bucket.
+		if !s.authLim.Allow(s.clientIP(r)) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
+			return
+		}
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	// per-user key (the joinrequest.go pattern): behind one reverse proxy or one test IP,
+	// each account has its own acceptance budget. Keys never collide with clientIP keys:
+	// those are dotted addresses, these are bare integers.
+	if !s.authLim.Allow(strconv.FormatInt(se.UserID, 10)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
 	token := r.PathValue("token")

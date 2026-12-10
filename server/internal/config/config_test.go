@@ -109,3 +109,41 @@ func TestMetricsTokenIsOptionalButValidated(t *testing.T) {
 		t.Fatalf("%v %v", c, err)
 	}
 }
+
+func TestAuthRateMustBePositive(t *testing.T) {
+	t.Setenv("TILEWORK_AUTH_RATE", "0")
+	if _, err := Load(); err == nil {
+		t.Fatal("a zero auth rate must be rejected: it would brick every auth endpoint after the burst")
+	}
+}
+
+func TestTrustedProxiesParsing(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int
+		fail bool
+	}{
+		{"", 0, false},
+		{"10.0.0.0/8, 192.168.1.1", 2, false},
+		{"172.18.0.0/16", 1, false},
+		{"not-an-ip", 0, true},
+	}
+	for _, c := range cases {
+		t.Run(c.in, func(t *testing.T) {
+			t.Setenv("TILEWORK_TRUSTED_PROXIES", c.in)
+			cfg, err := Load()
+			if c.fail {
+				if err == nil {
+					t.Fatalf("%q must be rejected", c.in)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("%q: %v", c.in, err)
+			}
+			if len(cfg.TrustedProxies) != c.want {
+				t.Fatalf("%q: got %d nets, want %d", c.in, len(cfg.TrustedProxies), c.want)
+			}
+		})
+	}
+}

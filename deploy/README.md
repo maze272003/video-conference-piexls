@@ -27,6 +27,8 @@ docker compose -f deploy/docker-compose.local.yml up --build
 
 The stack uses the prebuilt image `ghcr.io/guhcostan/tilework:latest` (linux/amd64 and linux/arm64, published by `.github/workflows/docker.yml`). Drop `--build` to pull it instead of building on the server; set `TILEWORK_IMAGE` in `.env` to pin a version.
 
+**Behind the reverse proxy:** Caddy forwards every request, so the app sees all visitors as one peer address. Set `TILEWORK_TRUSTED_PROXIES` on the app service to the proxy's Docker network range (for example `172.18.0.0/16`) so rate-limit keys come from each visitor's real address in `X-Forwarded-For`. **Only list proxies you control** — a trusted proxy can dictate rate-limit keys. With it unset (the default) `X-Forwarded-For` is ignored entirely and every visitor shares one rate-limit bucket; for authenticated endpoints (invitation acceptance, org switching) each account always has its own bucket either way.
+
 ### No domain yet?
 
 Any wildcard-IP DNS service works for a first try, for example `APP_DOMAIN=office.203-0-113-7.sslip.io` and `LIVEKIT_DOMAIN=rtc.203-0-113-7.sslip.io` (replace with your public IP, dots as dashes). Caddy gets real certificates for them. Use your own domain for anything that matters: these hostnames depend on a third-party resolver and share Let's Encrypt rate limits with everyone else using them.

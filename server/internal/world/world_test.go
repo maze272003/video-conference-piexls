@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -653,4 +654,23 @@ func nPendingPos(p *Player) int {
 		}
 	}
 	return n
+}
+
+// Shutdown drain: cancelling Run's context must remove every connected player through
+// the regular removePlayer path, so OnLeave (the last-position save) fires for each.
+func TestRunCancelRemovesEveryPlayer(t *testing.T) {
+	h := newHarness(t)
+	left := make(chan uint32, 4)
+	h.w.OnLeave = func(officeID int64, userID uint32, x, y float64) { left <- userID }
+	h.add(1, "member", sx, sy)
+	h.add(2, "member", 3*16, 3*16)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { h.w.Run(ctx); close(done) }()
+	time.Sleep(50 * time.Millisecond) // let the world process the joins
+	cancel()
+	<-done
+	if len(left) != 2 {
+		t.Fatalf("ctx cancel must remove every player through removePlayer (OnLeave fires); got %d", len(left))
+	}
 }

@@ -81,7 +81,7 @@ func cleanOrgName(n string) string {
 
 // createOrg: any authenticated account may create an organization and becomes its owner.
 func (s *Server) createOrg(w http.ResponseWriter, r *http.Request) {
-	if !s.orgLim.Allow(clientIP(r)) {
+	if !s.orgLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
@@ -245,13 +245,21 @@ func (s *Server) patchOrg(w http.ResponseWriter, r *http.Request) {
 // Missing organizations and non-memberships answer 404, like every other org route, so this
 // endpoint cannot be used to probe which organizations exist.
 func (s *Server) switchOrg(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
-		return
-	}
 	se, err := s.session(r)
 	if err != nil {
+		// requests without a valid session keep the shared IP guard (flood damping);
+		// signed-in users get their own budget below instead of sharing this bucket.
+		if !s.authLim.Allow(s.clientIP(r)) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
+			return
+		}
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	// per-user key (the joinrequest.go pattern): behind one reverse proxy or one test IP,
+	// each account has its own switch budget.
+	if !s.authLim.Allow(strconv.FormatInt(se.UserID, 10)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
 	ref := r.PathValue("org")

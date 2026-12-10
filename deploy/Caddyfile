@@ -3,6 +3,8 @@
 	# metrics stay on the internal network (scrape tilework:8080/metrics from inside)
 	@internal path /metrics
 	respond @internal 404
+	# visitors arrive through this proxy: set TILEWORK_TRUSTED_PROXIES on the app service
+	# (the compose network range) so per-IP rate limiting sees real client addresses
 	reverse_proxy tilework:8080
 }
 

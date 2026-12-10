@@ -18,7 +18,7 @@ import (
 // organization owners/admins. Foreign organizations are indistinguishable from missing ones.
 
 func (s *Server) joinInfo(w http.ResponseWriter, r *http.Request) {
-	if !s.authLim.Allow(clientIP(r)) {
+	if !s.authLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}

@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"regexp"
 	"strconv"
@@ -47,6 +48,10 @@ type Config struct {
 	MediaTTL       time.Duration // validity of a media join token
 	MediaReconcile time.Duration // how often SFU rooms are compared with the world's membership
 	JoinRate       int           // dev /api/join requests per second per IP (raise for load tests only)
+
+	AuthRate       float64      // auth-family requests per second per key (IP, or user for session endpoints); load-test knob
+	AllowSpeech    bool         // opt-in: adds Chrome's speech endpoint to CSP connect-src (Web Speech API)
+	TrustedProxies []*net.IPNet // peers allowed to set X-Forwarded-For for rate-limit keying; empty = ignore XFF entirely
 
 	// SMTP delivery for invitation emails. Without TILEWORK_SMTP_HOST the server runs in
 	// dev mode: invitation links are returned to the inviter and logged, nothing is sent.
@@ -90,6 +95,15 @@ func envInt(k string, d int) int {
 	if v := os.Getenv(k); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
+		}
+	}
+	return d
+}
+
+func envFloat(k string, d float64) float64 {
+	if v := os.Getenv(k); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
 		}
 	}
 	return d
@@ -159,11 +173,13 @@ func Load() (*Config, error) {
 		LiveKitAPIURL:           env("LIVEKIT_API_URL", ""),
 		LiveKitKey:              env("LIVEKIT_API_KEY", ""),
 		LiveKitSecret:           env("LIVEKIT_API_SECRET", ""),
-		TickHz:                  envInt("TILEWORK_TICK_HZ", 15),
+		TickHz:                  envInt("TILEWORK_TICK_HZ", 20),
 		AOICells:                envInt("TILEWORK_AOI_CELLS", 2),
 		MaxPlayers:              envInt("TILEWORK_MAX_PLAYERS", 2000),
 		MaxGroup:                envInt("TILEWORK_MAX_GROUP", 8),
 		JoinRate:                envInt("TILEWORK_JOIN_RATE", 20),
+		AuthRate:                envFloat("TILEWORK_AUTH_RATE", 0.5),
+		AllowSpeech:             env("TILEWORK_ALLOW_SPEECH", "") == "1",
 		SMTPHost:                env("TILEWORK_SMTP_HOST", ""),
 		SMTPPort:                env("TILEWORK_SMTP_PORT", "587"),
 		SMTPUser:                env("TILEWORK_SMTP_USER", ""),
@@ -191,6 +207,27 @@ func Load() (*Config, error) {
 		}
 	}
 	c.PlatformAdmins = platAdmins
+	for _, e := range strings.Split(env("TILEWORK_TRUSTED_PROXIES", ""), ",") {
+		if e = strings.TrimSpace(e); e == "" {
+			continue
+		}
+		if _, n, err := net.ParseCIDR(e); err == nil {
+			c.TrustedProxies = append(c.TrustedProxies, n)
+			continue
+		}
+		if ip := net.ParseIP(e); ip != nil {
+			bits := 32
+			if ip.To4() == nil {
+				bits = 128
+			}
+			c.TrustedProxies = append(c.TrustedProxies, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+			continue
+		}
+		return nil, fmt.Errorf("TILEWORK_TRUSTED_PROXIES: %q is not an IP address or CIDR range", e)
+	}
+	if c.AuthRate <= 0 {
+		return nil, errors.New("TILEWORK_AUTH_RATE must be a positive number of requests per second")
+	}
 	if c.Env == "production" && c.FakeSFU {
 		return nil, errors.New("TILEWORK_FAKE_SFU is a test-only mode and must never run in production")
 	}

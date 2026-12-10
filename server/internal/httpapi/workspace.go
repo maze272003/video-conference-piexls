@@ -567,7 +567,6 @@ func (s *Server) deleteRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.reloadWorkspaceMap(r, az.Org.ID, ws.ID)
-	s.reloadWorkspaceMap(r, az.Org.ID, ws.ID)
 	s.auditOrg(r, az.Org.ID, az.UserID, "room.delete", ws.ID, roomID, "ws="+ws.WsSlug)
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": roomID})
 }

@@ -200,6 +200,14 @@ func (w *World) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			w.flushBoards(true)
+			// shutdown drain: every player leaves through the regular removePlayer path so
+			// OnLeave (last position save) and every leave-side effect run once. Iterate a
+			// copy: removePlayer mutates w.list.
+			gone := make([]*Player, len(w.list))
+			copy(gone, w.list)
+			for _, p := range gone {
+				w.removePlayer(p)
+			}
 			return
 		case e := <-w.inbox:
 			w.handle(e, time.Now())
@@ -488,7 +496,10 @@ func (w *World) handle(e ev, now time.Time) {
 	case evPresence:
 		out := make([]PresenceEntry, 0, len(w.list))
 		for _, p := range w.list {
-			out = append(out, PresenceEntry{ID: p.ID, Name: p.Name, Status: string(p.Status)})
+			if p.Status == StatusInvisible {
+				continue // the presence directory is an online list; invisible players are not in it
+			}
+			out = append(out, PresenceEntry{ID: p.ID, Name: p.Name, Status: publicStatus(p)})
 		}
 		e.pres <- out
 		return
@@ -886,8 +897,8 @@ func (w *World) doChat(p *Player, scope string, to uint32, text string, now time
 		}
 	case "d":
 		q := w.players[to]
-		if q == nil || q == p {
-			return
+		if q == nil || q == p || q.Status == StatusInvisible {
+			return // an invisible target is indistinguishable from a missing one: no delivery oracle
 		}
 		f := mk("d", `,"to":`+strconv.FormatUint(uint64(to), 10))
 		w.sendShared(p, f)
@@ -1158,17 +1169,6 @@ func contact(c, v, half float64) float64 {
 		return math.Floor((c+half-0.001)/T)*T - half
 	}
 	return (math.Floor((c-half)/T)+1)*T + half
-}
-
-// resetOcc rebuilds the occupancy table after a map swap.
-func (w *World) resetOcc(n int) []int {
-	occ := make([]int, n)
-	for _, p := range w.list {
-		if p.area >= 0 && p.area < n {
-			occ[p.area]++
-		}
-	}
-	return occ
 }
 
 // occLeave removes a departing player from the occupancy table.

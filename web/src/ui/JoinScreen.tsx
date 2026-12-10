@@ -4,6 +4,7 @@ import { PET_KINDS } from "../game/art/pets";
 import { saveAvatar, setState, useStore } from "../store";
 import { t, type Key } from "../i18n";
 import { refreshMe } from "./App";
+import { acceptInvite } from "./invite";
 import { ChevronDownIcon, ChevronRightIcon } from "./Icons";
 
 export function JoinScreen() {
@@ -18,7 +19,14 @@ export function JoinScreen() {
     fetch("/api/invitations/" + inviteToken).then((r) => r.json()).then((j) => {
       if (j.error) {
         setInv(null);
-        setInviteErr(j.error === "revoked" ? t("invite.state.revoked") : j.error === "exhausted" ? t("invite.state.exhausted") : j.error === "expired" ? t("invite.state.expired") : t("invite.state.invalid"));
+        // a 429 on the preview is the shared auth bucket, not a bad token
+        const mapped: Record<string, Key> = {
+          revoked: "invite.state.revoked",
+          exhausted: "invite.state.exhausted",
+          expired: "invite.state.expired",
+          "rate limited": "auth.error.rate",
+        };
+        setInviteErr(mapped[j.error] ? t(mapped[j.error]) : t("invite.state.invalid"));
       } else {
         setInv(j);
       }
@@ -27,15 +35,16 @@ export function JoinScreen() {
   const accept = async () => {
     if (accepting) return;
     setAccepting(true);
-    const r = await fetch("/api/invitations/" + inviteToken + "/accept", { method: "POST" }).catch(() => null);
-    if (!r || !r.ok) {
-      const j = r ? await r.json().catch(() => ({})) : {};
-      if (r && r.status === 401) {
+    const r = await acceptInvite(inviteToken);
+    if (!r.ok) {
+      if (r.status === 401) {
         // not signed in: the account screen keeps the token in the URL
         location.href = "/?invite=" + inviteToken + "&auth=1";
         return;
       }
-      setInviteErr((j as { error?: string }).error ?? t("on.error"));
+      // server error strings are never rendered raw: known ones map to i18n keys
+      const key: Record<string, Key> = { "rate limited": "auth.error.rate" };
+      setInviteErr(t(key[r.error ?? ""] ?? "on.error"));
       setAccepting(false);
       return;
     }

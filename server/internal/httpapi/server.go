@@ -6,10 +6,10 @@ import (
 
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -91,8 +91,10 @@ type recEnd struct {
 }
 
 func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.Store, md *media.Client) *Server {
+	// authLim burst stays fixed; the refill rate is TILEWORK_AUTH_RATE (default 0.5/s)
+	// — load-test knob, not production tuning.
 	s := &Server{cfg: cfg, log: log, st: st, media: md, ctx: ctx, worlds: map[int64]*world.World{}, wstop: map[int64]context.CancelFunc{},
-		posQ: make(chan posSave, 1024), roomGrants: map[int64]*roomGrantSnapshot{}, chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), recEndQ: make(chan recEnd, 64), authLim: newLimiter(0.5, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
+		posQ: make(chan posSave, 1024), roomGrants: map[int64]*roomGrantSnapshot{}, chatQ: make(chan chatSave, 256), boardQ: make(chan boardSave, 64), recEndQ: make(chan recEnd, 64), authLim: newLimiter(cfg.AuthRate, 10), orgLim: newLimiter(0.2, 5), joinLim: newLimiter(float64(cfg.JoinRate), float64(cfg.JoinRate)*2), mapLim: newLimiter(1, 5), profLim: newLimiter(0.5, 5), adminLim: newLimiter(5, 20), annLim: newLimiter(1.0/15, 2)}
 	if id, err := st.InstanceID(ctx); err == nil {
 		s.inst = id
 	} else {
@@ -117,27 +119,79 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger, st *store.St
 
 func (s *Server) savePositions(ctx context.Context) {
 	for {
+		// cancellation has priority over queued work: every store write under the dead
+		// server context fails, so once ctx is done rows must never be consumed by the
+		// normal loop — they go to drainQueues' fresh bounded context instead.
 		select {
 		case <-ctx.Done():
+			s.drainQueues(5 * time.Second)
 			return
+		default:
+		}
+		select {
 		case b := <-s.boardQ:
-			if err := s.st.SaveBoard(ctx, b.office, b.key, b.data); err != nil {
-				s.log.Error("save whiteboard", "err", err) // never log the strokes
-			}
+			s.saveBoardRow(ctx, b)
 		case a := <-s.auditQ:
-			if err := s.st.Audit(ctx, a.org, a.office, a.actor, a.action, 0, a.target, ""); err != nil {
-				s.log.Error("audit action", "err", err)
-			}
+			s.saveAuditRow(ctx, a)
 		case c := <-s.chatQ:
-			if err := s.st.AppendChat(ctx, c.office, c.user, c.text, c.ts); err != nil {
-				s.log.Error("save chat", "err", err) // never log the message text
-			}
+			s.saveChatRow(ctx, c)
 		case p := <-s.posQ:
-			if err := s.st.SavePosition(ctx, p.office, p.user, p.x, p.y); err != nil {
-				s.log.Error("save last position", "err", err)
-			}
+			s.savePositionRow(ctx, p)
 		case e := <-s.recEndQ:
 			s.finishEndedRecording(ctx, e)
+		case <-ctx.Done():
+			s.drainQueues(5 * time.Second)
+			return
+		}
+	}
+}
+
+func (s *Server) saveBoardRow(ctx context.Context, b boardSave) {
+	if err := s.st.SaveBoard(ctx, b.office, b.key, b.data); err != nil {
+		s.log.Error("save whiteboard", "err", err) // never log the strokes
+	}
+}
+
+func (s *Server) saveAuditRow(ctx context.Context, a actionSave) {
+	if err := s.st.Audit(ctx, a.org, a.office, a.actor, a.action, 0, a.target, ""); err != nil {
+		s.log.Error("audit action", "err", err)
+	}
+}
+
+func (s *Server) saveChatRow(ctx context.Context, c chatSave) {
+	if err := s.st.AppendChat(ctx, c.office, c.user, c.text, c.ts); err != nil {
+		s.log.Error("save chat", "err", err) // never log the message text
+	}
+}
+
+func (s *Server) savePositionRow(ctx context.Context, p posSave) {
+	if err := s.st.SavePosition(ctx, p.office, p.user, p.x, p.y); err != nil {
+		s.log.Error("save last position", "err", err)
+	}
+}
+
+// drainQueues persists everything already queued at shutdown under a fresh bounded
+// context (the server context is dead by then). Producers stop before it runs; the one
+// row in flight when cancel hit is lost — a bounded, documented loss. Queues stay
+// bounded (invariant 4): no channel or buffer changes.
+func (s *Server) drainQueues(howLong time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), howLong)
+	defer cancel()
+	deadline := time.Now().Add(howLong)
+	for time.Now().Before(deadline) {
+		select {
+		case b := <-s.boardQ:
+			s.saveBoardRow(ctx, b)
+		case a := <-s.auditQ:
+			s.saveAuditRow(ctx, a)
+		case c := <-s.chatQ:
+			s.saveChatRow(ctx, c)
+		case p := <-s.posQ:
+			s.savePositionRow(ctx, p)
+		case e := <-s.recEndQ:
+			s.finishEndedRecording(ctx, e)
+		default:
+			return // drained
 		}
 	}
 }
@@ -418,10 +472,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) secureHeaders(h http.Handler) http.Handler {
 	// The SPA ships without inline <script>/<style> tags; React's per-element style
 	// attributes still need style 'unsafe-inline'. LiveKit media arrive as blob:.
-	const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss: https://tilepixel-2gepyd9e.livekit.cloud wss://tilepixel-2gepyd9e.livekit.cloud; " +
-		"font-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; " +
-		"base-uri 'self'; form-action 'self'; object-src 'none'"
+	csp := s.csp()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hd := w.Header()
 		hd.Set("X-Content-Type-Options", "nosniff")
@@ -435,6 +486,38 @@ func (s *Server) secureHeaders(h http.Handler) http.Handler {
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// csp derives the Content-Security-Policy from the configuration: only the configured
+// SFU host is connectable (in both schemes), never a hardcoded tenant URL or a bare
+// scheme wildcard. img-src/frame-src allow https: for the documented embedded-sites and
+// images workspace objects — the sandbox (no allow-same-origin) and the ObjectDialog
+// click-gate remain the isolation control (ADR 0027).
+func (s *Server) csp() string {
+	connect := "'self'"
+	if h := mediaHost(s.cfg.LiveKitURL); h != "" {
+		// the configured SFU host in both schemes: the client is handed the URL verbatim,
+		// and some deployments rewrite the scheme at the proxy
+		connect += " ws://" + h + " wss://" + h
+	}
+	if s.cfg.AllowSpeech {
+		// opt-in (TILEWORK_ALLOW_SPEECH=1): Chrome's built-in Web Speech recognition.
+		// The endpoint is Google-internal and may change — documented as best-effort.
+		connect += " https://www.google.com/speech-api/"
+	}
+	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src " + connect + "; " +
+		"font-src 'self'; worker-src 'self' blob:; frame-src 'self' https:; frame-ancestors 'none'; " +
+		"base-uri 'self'; form-action 'self'; object-src 'none'"
+}
+
+// mediaHost returns host:port of the configured media URL, or "" when unset/unparseable.
+func mediaHost(u string) string {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil || p.Host == "" {
+		return ""
+	}
+	return p.Host
 }
 
 func spa(dir string) http.Handler {
@@ -484,7 +567,7 @@ type joinReq struct {
 // join creates a member. In production an invite is mandatory; in dev an invite-less join is allowed
 // (the first member of an office becomes admin) to keep local development friction-free.
 func (s *Server) join(w http.ResponseWriter, r *http.Request) {
-	if !s.joinLim.Allow(clientIP(r)) {
+	if !s.joinLim.Allow(s.clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 		return
 	}
@@ -513,7 +596,7 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) {
 		o, err = s.st.OfficeByID(r.Context(), inv.OfficeID)
 	case s.cfg.Demo:
 		// Public sandbox: no invite, always a plain member (never the office's first admin), tight per-IP limit.
-		if !s.demoLim.Allow(clientIP(r)) {
+		if !s.demoLim.Allow(s.clientIP(r)) {
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limited"})
 			return
 		}
@@ -663,8 +746,6 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		"inOffice": se.OfficeID != nil, "avatar": se.Avatar, "auth": s.authMethods(), "dev": s.cfg.Dev(), "demo": s.demoInfo(),
 		"orgs": orgs, "activeOrg": activeOrg, "platformAdmin": isPlatform})
 }
-
-var errBadOrigin = errors.New("origin not allowed")
 
 type inviteReq struct {
 	Role    string `json:"role"`
