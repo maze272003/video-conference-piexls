@@ -148,6 +148,32 @@ html.high-contrast,
   --blue-hi: #a8c8f8;
 }
 
+/* ---- skip to canvas ------------------------------------------------------------
+   Visually-hidden link that lets keyboard users jump straight to the game canvas.
+   Becomes visible on focus so sighted keyboard users can see where they are. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  z-index: 10000;
+}
+.skip-link:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  margin: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  border: 3px solid var(--dark);
+  border-radius: 4px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 /* Forced-colors mode (Windows High Contrast): let the OS palette drive everything,
    and make sure borders/opacity don't disappear. */
 @media (forced-colors: active) {

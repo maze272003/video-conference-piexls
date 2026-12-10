@@ -97,6 +97,7 @@ export function OfficeScreen() {
 
   return (
     <div className={"office" + (editing ? " editing" : "")}>
+      <a href="#game-canvas" className="skip-link">{t("aria.skipCanvas")}</a>
       {/* Crash containment (stabilize & secure, task 9): every React-UI region runs inside
           an ErrorBoundary; the Pixi host below stays OUTSIDE them (hard constraint: nothing
           may ever be mounted between React and the host div, and a dialog crash must never
@@ -143,7 +144,7 @@ export function OfficeScreen() {
       <main className="office-main">
         {/* The one unwrapped element in this file: Pixi owns it (session.start mounts the
             world here). A crash in any sibling region must never tear it down. */}
-        <div className="stage" ref={host} role="application" aria-label={t("map.label")} />
+        <div className="stage" id="game-canvas" ref={host} role="application" aria-label={t("map.label")} />
         <ErrorBoundary>
           <SidePanel />
           {!editing && <SocialControls />}
