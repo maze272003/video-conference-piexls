@@ -51,8 +51,8 @@ export function MediaBar({ onEnable, onSettings }: { onEnable: () => void; onSet
           <button className="primary" onClick={onEnable}>{t("media.enable")}</button>
         ) : (
           <>
-            <button className={"round" + (micOn ? "" : " off")} onClick={toggleMic} title={micOn ? t("media.mute") : t("media.unmute")} aria-pressed={micOn}>{micOn ? <MicIcon /> : <MicOffIcon />}</button>
-            <button className={"round" + (camOn && !audioOnly ? "" : " off")} onClick={toggleCam} disabled={audioOnly} title={camOn ? t("media.camOff") : t("media.camOn")} aria-pressed={camOn}>{camOn && !audioOnly ? <CamIcon /> : <CamOffIcon />}</button>
+            <button className={"round" + (micOn ? "" : " off")} onClick={toggleMic} aria-label={micOn ? t("media.mute") : t("media.unmute")} aria-pressed={micOn}>{micOn ? <MicIcon /> : <MicOffIcon />}</button>
+            <button className={"round" + (camOn && !audioOnly ? "" : " off")} onClick={toggleCam} disabled={audioOnly} aria-label={camOn ? t("media.camOff") : t("media.camOn")} aria-pressed={camOn}>{camOn && !audioOnly ? <CamIcon /> : <CamOffIcon />}</button>
             {/* aria-disabled keeps the button focusable and tappable, so it can say why sharing is not possible */}
             <button className={"round" + (sharing ? " on" : "")} aria-disabled={!live || !canShareScreen()}
               onClick={() => {
@@ -62,10 +62,10 @@ export function MediaBar({ onEnable, onSettings }: { onEnable: () => void; onSet
               }}
               aria-label={t("media.share")} aria-pressed={sharing}
               title={!canShareScreen() ? t("share.unsupported") : !live ? t("share.needCall") : sharing ? t("media.stopShare") : t("media.share")}><ScreenIcon /></button>
-            <button className="round danger" onClick={() => { session.setConsent(false); toast(t("media.disabledHint")); }} title={t("media.leave")}><LeaveIcon /></button>
+            <button className="round danger" onClick={() => { session.setConsent(false); toast(t("media.disabledHint")); }} aria-label={t("media.leave")}><LeaveIcon /></button>
           </>
         )}
-        <button className="round ghost" onClick={onSettings} title={t("settings.title")}><GearIcon /></button>
+        <button className="round ghost" onClick={onSettings} aria-label={t("settings.title")}><GearIcon /></button>
       </div>
       {available && !consent && <p className="hint">{t("media.disabledHint")}</p>}
     </footer>
