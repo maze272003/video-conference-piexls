@@ -120,3 +120,66 @@ h1, h2, h3 { font-weight: 700; }
 .meeting-live { color: var(--cream); font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: .5px; text-shadow: 2px 2px 0 rgba(20, 16, 40, .85); }
 .meeting-solo .solo-title { color: var(--cream); font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-size: 20px; letter-spacing: .5px; text-shadow: 2px 2px 0 rgba(20, 16, 40, .85); }
 .meeting-solo .solo-hint { color: #d8c890; }
+
+/* ---- high-contrast theme -------------------------------------------------------
+   Applied as a class on #root (or html) by the store's highContrast setting.
+   Overrides the shell token layer (styles.css) and the game surface re-points
+   (this file) so every surface meets WCAG AA contrast (4.5:1 normal, 3:1 large). */
+html.high-contrast,
+#root.high-contrast {
+  /* shell token layer */
+  --bg: #000000;
+  --panel: #0a0a0a;
+  --line: #ffffff;
+  --ink: #ffffff;
+  --muted: #cccccc;
+  --accent: #ffff00;
+  --focus-ring: 3px solid #ffff00;
+  --st-online: #00ff00;
+  --st-away: #ffff00;
+  --st-offline: #888888;
+  /* game surface re-points */
+  --dark: #ffffff;
+  --shade: #444444;
+  --coral: #ffff00;
+  --orange: #ffff00;
+  --cream: #000000;
+  --blue: #00ffff;
+  --blue-hi: #a8c8f8;
+}
+
+/* Forced-colors mode (Windows High Contrast): let the OS palette drive everything,
+   and make sure borders/opacity don't disappear. */
+@media (forced-colors: active) {
+  html,
+  #root {
+    --bg: Canvas;
+    --panel: Canvas;
+    --line: CanvasText;
+    --ink: CanvasText;
+    --muted: GrayText;
+    --accent: Highlight;
+    --focus-ring: 3px solid Highlight;
+  }
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    border: 1px solid CanvasText !important;
+    forced-color-adjust: exact;
+  }
+  .btn-primary,
+  button.primary,
+  [class*="primary"] {
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  .modal.game,
+  .modal.game .btn,
+  .modal.game .chip,
+  .editor .btn,
+  .editor .chip {
+    border: 2px solid CanvasText !important;
+  }
+}
