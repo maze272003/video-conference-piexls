@@ -419,6 +419,9 @@ const en = {
   "auth.error.email": "Enter a valid email address.",
   "auth.error.rate": "Too many attempts. Please wait a moment.",
   "auth.error.default": "Sign-in failed. Please try again.",
+  "err.boundary": "Something went wrong in this panel. The office itself is still running.",
+  "err.dismiss": "Close the panel",
+  "err.reload": "Reload the page",
   "auth.oauth.denied": "The sign-in was cancelled.",
   "auth.oauth.state": "The sign-in attempt expired. Please try again.",
   "auth.oauth.exchange": "The provider could not be reached. Please try again.",
@@ -655,6 +658,14 @@ const en = {
   "media.transcribeUnsupported": "This browser cannot transcribe speech (try Chrome or Edge)",
   "rec.none": "No matching room found for recordings",
   "media.restore": "Restore the call",
+  "aria.peoplePanel": "People panel",
+  "aria.chatPanel": "Chat panel",
+  "aria.status": "Set status",
+  "aria.mic": "Microphone",
+  "aria.camera": "Camera",
+  "aria.screenShare": "Share screen",
+  "aria.close": "Close",
+  "aria.skipCanvas": "Skip to game canvas",
 } as const;
 
 export type Key = keyof typeof en;
