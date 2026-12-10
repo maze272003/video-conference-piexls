@@ -31,6 +31,8 @@ export interface Settings {
   shareSmooth?: boolean;
   /** Office sidebar collapsed to the icon rail (desktop). */
   sidebarRail?: boolean;
+  /** High-contrast theme for low-vision users. */
+  highContrast?: boolean;
 }
 
 export interface MediaPrefs {
@@ -236,6 +238,12 @@ const load = <T,>(k: string, d: T): T => {
   }
 };
 
+let highContrast = false;
+try {
+  const stored = localStorage.getItem('tilework.highContrast');
+  if (stored === '1') highContrast = true;
+} catch { /* private mode: keep default false */ }
+
 const initial: State = {
   phase: "boot",
   authed: false,
@@ -257,7 +265,7 @@ const initial: State = {
   conv: null,
   chat: [],
   unread: 0,
-  settings: load<Settings>("tilework.settings", { eco: false, maxVideos: 6, audioOnly: false, debug: false, sounds: true, notify: false, minimap: true, sidebarRail: false }),
+  settings: load<Settings>("tilework.settings", { eco: false, maxVideos: 6, audioOnly: false, debug: false, sounds: true, notify: false, minimap: true, sidebarRail: false, highContrast }),
   prefs: load<MediaPrefs>("tilework.prefs", { micOn: true, camOn: false, micId: "", camId: "", spkId: "" }),
   mic: false,
   cam: false,
@@ -314,6 +322,12 @@ export function saveSettings(s: Partial<Settings>) {
   const settings = { ...state.settings, ...s };
   localStorage.setItem("tilework.settings", JSON.stringify(settings));
   setState({ settings });
+}
+export function setHighContrast(on: boolean) {
+  setState({ settings: { ...state.settings, highContrast: on } });
+  try {
+    localStorage.setItem('tilework.highContrast', on ? '1' : '0');
+  } catch { /* private mode: ignore */ }
 }
 export function savePrefs(p: Partial<MediaPrefs>) {
   const prefs = { ...state.prefs, ...p };
