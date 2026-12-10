@@ -9,3 +9,4 @@ bench/results/**/*.log
 bench/mediagen/assets
 bench/mediagen/mediagen
 .env
+graphify-out

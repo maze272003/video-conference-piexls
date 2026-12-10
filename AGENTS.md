@@ -40,6 +40,22 @@ Build against written acceptance criteria, reproduce behaviour failures with **r
 | `site/` | landing page and docs generator (GitHub Pages) |
 | `docs/` | documentation sources (`docs/decisions/` holds ADRs) |
 
+## Codebase graph (graphify): query before you re-read
+
+`graphify-out/graph.json` is a queryable knowledge graph of this codebase (Go, TypeScript, JavaScript and the SQL migrations), built locally by [graphify](https://github.com/Graphify-Labs/graphify) with tree-sitter AST parsing — no LLM for code, nothing leaves the machine. Treat it as the first stop for "where is this / how does X connect to Y" questions, so you do not grep and re-read the same files session after session:
+
+~~~bash
+graphify query "how are admin actions audited?"   # scoped subgraph for a plain-language question
+graphify def NAME                                 # where a symbol is defined (file:line)
+graphify callers NAME / callees NAME              # call sites (callers cross-checked against rg)
+graphify outline FILE                             # symbols in a file, in line order
+graphify importers FILE                           # what imports a module or file
+graphify chain FROM TO                            # shortest directed call path between two symbols
+graphify path A B / explain NAME                  # cross-concept path, node with community and connections
+~~~
+
+Refresh it after substantive code changes with `graphify update .` (incremental, code-only, seconds). If `graphify-out/` is missing or badly stale, rebuild with `graphify extract . --code-only`; `/graphify .` inside an assistant additionally maps docs. The graph is a **map, not proof**: it tells you where to look, but behaviour claims still follow the evidence rules below — read the real source and run the tests. `graphify-out/` is a local, gitignored artifact: never commit it or edit it by hand.
+
 ## Commands
 
 ~~~bash
