@@ -23,6 +23,8 @@ import { OfficeSidebar } from "./OfficeSidebar";
 import { InviteMembersDialog } from "./InviteMembersDialog";
 import { SidebarIcon, MenuIcon, HelpIcon, SettingsIcon, BellIcon, XIcon } from "./Icons";
 import { RecordingBanner, RecordingIndicator } from "./Recording";
+import { CrashProbe } from "./CrashProbe";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 export function OfficeScreen() {
   const host = useRef<HTMLDivElement>(null);
@@ -95,12 +97,18 @@ export function OfficeScreen() {
 
   return (
     <div className={"office" + (editing ? " editing" : "")}>
-      <OfficeSidebar drawer={nav} onCloseDrawer={() => setNav(false)} onOpenSettings={() => setDialog("settings")} onOpenInvite={() => setInviting(true)} />
-      {nav && <div className="nav-scrim" onClick={() => setNav(false)} aria-hidden="true" />}
-      {/* The office header is an in-flow grid row above the viewport (docs/decisions/0021):
-          room name, connection, status and office actions live here in every state, so the
-          meeting workspace can never paint over or interleave with them. */}
-      <header className="topbar">
+      {/* Crash containment (stabilize & secure, task 9): every React-UI region runs inside
+          an ErrorBoundary; the Pixi host below stays OUTSIDE them (hard constraint: nothing
+          may ever be mounted between React and the host div, and a dialog crash must never
+          unmount the running world — invariant 7). ErrorBoundary renders no DOM node, so
+          the DOM structure is unchanged. */}
+      <ErrorBoundary>
+        <OfficeSidebar drawer={nav} onCloseDrawer={() => setNav(false)} onOpenSettings={() => setDialog("settings")} onOpenInvite={() => setInviting(true)} />
+        {nav && <div className="nav-scrim" onClick={() => setNav(false)} aria-hidden="true" />}
+        {/* The office header is an in-flow grid row above the viewport (docs/decisions/0021):
+            room name, connection, status and office actions live here in every state, so the
+            meeting workspace can never paint over or interleave with them. */}
+        <header className="topbar">
         <button className="btn tb-nav" aria-label={t("nav.openMenu")} aria-expanded={nav} aria-controls="office-sidebar" onClick={() => setNav(!nav)}>
           <SidebarIcon />
         </button>
@@ -130,47 +138,55 @@ export function OfficeScreen() {
           {(role === "admin" || mapEdit) && !editing && <button role="menuitem" className="drawer-row" onClick={() => { setDrawer(false); setEditing(true); }}>{t("editor.open")}</button>}
           <div className="drawer-status"><StatusMenu drawer /></div>
         </div>
-      </header>
+        </header>
+      </ErrorBoundary>
       <main className="office-main">
+        {/* The one unwrapped element in this file: Pixi owns it (session.start mounts the
+            world here). A crash in any sibling region must never tear it down. */}
         <div className="stage" ref={host} role="application" aria-label={t("map.label")} />
-        <SidePanel />
-        {!editing && <SocialControls />}
-        {!editing && <Minimap />}
-        {!editing && <TouchPad />}
-        {editing && <MapEditor onClose={() => setEditing(false)} />}
-        <MediaBar onEnable={() => setDialog("media")} onSettings={() => setDialog("settings")} />
-        {debug && <DebugHud />}
+        <ErrorBoundary>
+          <SidePanel />
+          {!editing && <SocialControls />}
+          {!editing && <Minimap />}
+          {!editing && <TouchPad />}
+          {editing && <MapEditor onClose={() => setEditing(false)} />}
+          <MediaBar onEnable={() => setDialog("media")} onSettings={() => setDialog("settings")} />
+          {debug && <DebugHud />}
+        </ErrorBoundary>
       </main>
-      {/* Meeting video layer (docs/decisions/0020 + 0021): a SIBLING of the office viewport,
-          never a child of it. It shares the viewport's grid cell (row 2, strictly below the
-          in-flow header), so its box is the office viewport's box by construction — no
-          coordinate or clipping coupling with the tilemap renderer and no overlap with the
-          office header's controls. */}
-      <div className="meeting-layer">
-        <VideoDock />
-        <SpotlightDock />
-      </div>
-      {/* Transient notifications (admin announcements, recording state, toasts): a third
-          sibling in the viewport's grid cell, painted above both workspaces (z 32 < header
-          41 / drawer 40) so an open call never hides them — the same sibling-layer pattern
-          as the meeting layer, no coupling with the tilemap renderer. */}
-      <div className="office-overlays">
-        {announcement && (
-          <div className="announce" role="alert">
-            <span aria-hidden="true"><BellIcon size={16} /></span> <b>{announcement.name}</b> <span>{announcement.text}</span>
-            <button className="btn" onClick={() => setState({ announcement: null })} aria-label={t("announce.dismiss")} title={t("announce.dismiss")}><XIcon size={18} /></button>
-          </div>
-        )}
-        <RecordingBanner />
-        {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
-      </div>
-      {dialog === "media" && <MediaDialog onClose={() => setDialog("")} />}
-      {inviting && activeOrg && <InviteMembersDialog orgSlug={activeOrg.slug} onClose={() => setInviting(false)} />}
-      {dialog === "settings" && <SettingsDialog onClose={() => setDialog("")} />}
-      {dialog === "admin" && <AdminDialog onClose={() => setDialog("")} />}
-      {dialog === "keys" && <ShortcutsDialog onClose={() => setDialog("")} />}
-      {object && <ObjectDialog object={object} onClose={() => setState({ object: null })} />}
-      {boardKey && <WhiteboardDialog onClose={() => { session.board({ bk: boardKey, op: "close" }); setState({ boardKey: "" }); }} />}
+      <ErrorBoundary>
+        {/* Meeting video layer (docs/decisions/0020 + 0021): a SIBLING of the office viewport,
+            never a child of it. It shares the viewport's grid cell (row 2, strictly below the
+            in-flow header), so its box is the office viewport's box by construction — no
+            coordinate or clipping coupling with the tilemap renderer and no overlap with the
+            office header's controls. */}
+        <div className="meeting-layer">
+          <VideoDock />
+          <SpotlightDock />
+        </div>
+        {/* Transient notifications (admin announcements, recording state, toasts): a third
+            sibling in the viewport's grid cell, painted above both workspaces (z 32 < header
+            41 / drawer 40) so an open call never hides them — the same sibling-layer pattern
+            as the meeting layer, no coupling with the tilemap renderer. */}
+        <div className="office-overlays">
+          {announcement && (
+            <div className="announce" role="alert">
+              <span aria-hidden="true"><BellIcon size={16} /></span> <b>{announcement.name}</b> <span>{announcement.text}</span>
+              <button className="btn" onClick={() => setState({ announcement: null })} aria-label={t("announce.dismiss")} title={t("announce.dismiss")}><XIcon size={18} /></button>
+            </div>
+          )}
+          <RecordingBanner />
+          {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+        </div>
+        {new URLSearchParams(location.search).get("crash") === "1" && <CrashProbe />}
+        {dialog === "media" && <MediaDialog onClose={() => setDialog("")} />}
+        {inviting && activeOrg && <InviteMembersDialog orgSlug={activeOrg.slug} onClose={() => setInviting(false)} />}
+        {dialog === "settings" && <SettingsDialog onClose={() => setDialog("")} />}
+        {dialog === "admin" && <AdminDialog onClose={() => setDialog("")} />}
+        {dialog === "keys" && <ShortcutsDialog onClose={() => setDialog("")} />}
+        {object && <ObjectDialog object={object} onClose={() => setState({ object: null })} />}
+        {boardKey && <WhiteboardDialog onClose={() => { session.board({ bk: boardKey, op: "close" }); setState({ boardKey: "" }); }} />}
+      </ErrorBoundary>
     </div>
   );
 }

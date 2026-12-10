@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { media, spotlightMedia, activeMedia, canShareScreen, type MediaManager, type Tile } from "../media/MediaManager";
 import { session } from "../session";
 import { savePrefs, setState, toast, useStore } from "../store";
@@ -6,10 +6,21 @@ import { t } from "../i18n";
 import { ArrowLeftIcon, ArrowRightIcon, CamIcon, CamOffIcon, ChatIcon, ExpandIcon, LeaveIcon, MaximizeIcon, MicIcon, MicLinesIcon, MicOffIcon, MinimizeIcon, Pin2Icon, PipIcon, RecIcon, ScreenIcon, ShrinkIcon, StopIcon, UsersIcon, VolumeHighIcon, VolumeLowIcon, VolumeOffIcon, XIcon } from "./Icons";
 import { AvatarCanvas } from "./AvatarEditor";
 import { RoomRecordingsDialog } from "./Recording";
+import { fetchRoomTranscript, resolveRoom } from "./roomLookup";
 
 function Video({ el, mirror }: { el: HTMLVideoElement | null; mirror?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Adoption must be SYNCHRONOUS with the commit (useLayoutEffect, not useEffect): the
+  // media element lives in exactly one host at a time, so between a host unmount and its
+  // effect re-parenting the element there is a window where the element is detached from
+  // the document — with a passive effect that window is one task long and a busy main
+  // thread (or a paint) can land inside it: the dock rendered with zero videos for a
+  // frame or more exactly when the meeting view closes (the readopt remount deletes the
+  // old dock section with the videos inside its hosts; found red under CPU load by the
+  // meeting-layer scenario, e2e/scenarios/meeting-layer.mjs step 10). A layout effect
+  // closes it: the move happens in the same synchronous commit block, before any paint
+  // or interleaved task can observe the empty hosts.
+  useLayoutEffect(() => {
     const host = ref.current;
     if (!host) return;
     if (el) {
@@ -184,7 +195,11 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
 
   useEffect(() => { localStorage.setItem(layoutKey, layout); }, [layout]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !recDialog) onClose(); };
+    // Escape closes the meeting workspace only when no dialog owns the layer: Modal
+    // overlays render .scrim, and this window listener is registered BEFORE any dialog's
+    // (the meeting mounts first), so stopImmediatePropagation in the topmost modal cannot
+    // reach it — the .scrim check here is the actual guard (stabilize & secure, task 10).
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !recDialog && !document.querySelector(".scrim")) onClose(); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose, recDialog]);
@@ -193,24 +208,21 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
   }, []);
 
   const backfillKey = conv.kind === "r" ? conv.name : "";
+  // Transcript backfill (spec: stabilize & secure): the resolution chain — every
+  // workspace searched, every r.ok checked, cancellation on panel switch/unmount —
+  // lives in roomLookup.ts and is unit-tested there. A failed or late backfill never
+  // blocks the live transcript: null keeps rendering live lines only.
   useEffect(() => {
     if (panel !== "transcript" || !backfillKey) return;
-    const me = fetch("/api/me").then((r) => r.json());
-    void me.then(async (meJ: { activeOrg?: { slug?: string } }) => {
-      const org = meJ.activeOrg?.slug;
-      if (!org) return;
-      const list = await fetch("/api/orgs/" + org + "/workspaces").then((r) => r.json());
-      const first = Array.isArray(list) ? list[0] : (list.workspaces ?? [])[0];
-      const wsSlug = first?.slug ?? first?.[0]?.slug;
-      if (!wsSlug) return;
-      const rooms = await fetch("/api/orgs/" + org + "/workspaces/" + wsSlug + "/rooms").then((r) => r.json());
-      const arr = Array.isArray(rooms) ? rooms : (rooms.rooms ?? []);
-      const room = arr.find((x: { name?: string }) => x.name === backfillKey);
-      if (!room?.id) return;
-      const lines = await fetch("/api/orgs/" + org + "/workspaces/" + wsSlug + "/rooms/" + room.id + "/transcripts").then((r) => r.json());
-      if (Array.isArray(lines?.lines)) setBackfill(lines.lines as { u: number; n: string; x: string; ts: number }[]);
-    }).catch(() => {});
+    const ctl = new AbortController();
+    void fetchRoomTranscript(backfillKey, fetch, ctl.signal)
+      .then((lines) => { if (lines) setBackfill(lines); })
+      .catch(() => {});
+    return () => ctl.abort();
   }, [panel, backfillKey]);
+  // a room switch must not keep the previous room's lines on screen while (or after)
+  // the new room's backfill resolves — the same late-response class the abort closes
+  useEffect(() => { setBackfill(null); }, [backfillKey]);
 
   const toggleMic = () => {
     savePrefs({ micOn: !mic });
@@ -267,19 +279,13 @@ function MeetingWorkspace({ tiles, conv, onClose }: { tiles: Tile[]; conv: { kin
   };
 
   const openRecordings = async () => {
-    const meJ = await fetch("/api/me").then((r) => r.json());
-    const org = meJ.activeOrg?.slug;
-    if (!org) return;
-    const list = await fetch("/api/orgs/" + org + "/workspaces").then((r) => r.json());
-    const first = Array.isArray(list) ? list[0] : (list.workspaces ?? [])[0];
-    const wsSlug = first?.slug ?? first?.[0]?.slug;
-    if (!wsSlug) { setRecErr(t("rec.none")); return; }
-    const rooms = await fetch("/api/orgs/" + org + "/workspaces/" + wsSlug + "/rooms").then((r) => r.json());
-    const arr = Array.isArray(rooms) ? rooms : (rooms.rooms ?? []);
-    const room = arr.find((x: { name?: string }) => x.name === conv.name);
-    if (!room?.id) { setRecErr(t("rec.none")); return; }
-    const role = meJ.activeOrg?.myRole ?? "";
-    setRecDialog({ orgSlug: org, wsSlug, roomId: String(room.id), roomName: conv.name, canModerate: !!room.myPerms?.moderate, canAdmin: role === "owner" || role === "admin" });
+    // same hardened resolution as the transcript backfill (roomLookup.ts): every
+    // workspace searched, r.ok checked — an org whose room lives outside the first
+    // workspace used to be told "no recordings" here
+    const ref = await resolveRoom(conv.name, fetch).catch(() => null);
+    if (!ref) { setRecErr(t("rec.none")); return; }
+    setRecDialog({ orgSlug: ref.orgSlug, wsSlug: ref.wsSlug, roomId: ref.roomId, roomName: ref.roomName,
+      canModerate: !!ref.myPerms?.moderate, canAdmin: ref.myRole === "owner" || ref.myRole === "admin" });
   };
 
   const active = tiles.find((x) => x.speaking);

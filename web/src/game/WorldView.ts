@@ -250,6 +250,7 @@ export class WorldView {
   destroy() {
     this.destroyed = true;
     this.cleanup.forEach((f) => f());
+    this.mapSprite?.destroy({ texture: true, textureSource: true }); // do not leak the baked map (~24 MB per office visit)
     this.app?.destroy(true, { children: true });
   }
 
@@ -274,6 +275,11 @@ export class WorldView {
     const k = e.key.toLowerCase();
     // Modal controls and the editor own their keyboard interaction.
     if (document.querySelector(".scrim, .editor")) return;
+    // The meeting workspace owns movement and interact while it is mounted: the session layer
+    // already blocks the network input, this also stops the local prediction and the X dialog
+    // behind the meeting. Key-ups still pass (a key held when the meeting opened must release
+    // cleanly); emotes, dance, hand-raise and run stay deliberate social signals.
+    if (down && document.querySelector(".meeting") && (k === "x" || k === "a" || k === "d" || k === "w" || k === "s" || k.startsWith("arrow"))) return;
     if (down && !e.repeat && /^[1-7]$/.test(k)) {
       e.preventDefault();
       this.hooks.onEmote?.(Number(k));

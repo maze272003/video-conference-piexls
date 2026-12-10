@@ -10,6 +10,9 @@ export class Socket {
   private pingTimer = 0;
   private retryTimer = 0;
   rtt = 0;
+  /** Malformed frames seen: each one closes the socket (the reconnect path reopens it).
+   *  Public so tests and the debug HUD can assert on protocol health. */
+  faults = 0;
 
   constructor(
     private onMsg: (m: ServerMsg) => void,
@@ -31,7 +34,10 @@ export class Socket {
     };
     ws.onmessage = (e) => {
       if (typeof e.data !== "string") return;
-      const m = JSON.parse(e.data) as ServerMsg;
+      let m: ServerMsg;
+      // a malformed frame must never throw inside onmessage (it would keep firing on every
+      // bad frame and crash the page): count a fault and close — the reconnect path reopens
+      try { m = JSON.parse(e.data) as ServerMsg; } catch { this.faults++; this.ws?.close(1002, "protocol"); return; }
       if (m.t === "pong") {
         this.rtt = Math.round(performance.now()) - m.c;
         return;

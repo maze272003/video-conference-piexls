@@ -1,7 +1,7 @@
 // Recording dialog error mapping: server JSON bodies -> i18n keys. Run: node --test web/test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recordingErrorKey } from "../src/ui/recordingErrors.ts";
+import { recordingErrorKey, recStatusKey } from "../src/ui/recordingErrors.ts";
 import { t, type Key } from "../src/i18n.ts";
 
 test("maps every known server error to a distinct message", () => {
@@ -31,4 +31,11 @@ test("unrecognized and malformed bodies map to null (the dialog keeps its generi
   assert.equal(recordingErrorKey({ error: "__proto__" }), null);
   assert.equal(recordingErrorKey({ error: "constructor" }), null);
   assert.equal(recordingErrorKey({ error: "toString" }), null);
+});
+
+test("unknown status keys and prototype names fall back, never leak through", () => {
+  for (const bad of ["constructor", "__proto__", "toString", "running-but-new"]) {
+    assert.equal(recStatusKey(bad), "rec.status.ended", `status: ${bad}`);
+  }
+  assert.equal(recStatusKey("running"), "rec.status.running");
 });

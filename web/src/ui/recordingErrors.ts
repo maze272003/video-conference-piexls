@@ -19,3 +19,20 @@ export function recordingErrorKey(body: unknown): Key | null {
   // ("__proto__", "constructor") to inherited members, which are not message keys
   return Object.hasOwn(REC_ERRORS, error) ? REC_ERRORS[error] : null;
 }
+
+// The server's raw recording statuses (store/recordings.go: "running" | "completed" |
+// "failed" | "ended") mapped to their label keys. Keyed by the RAW status and returning
+// the i18n key — the plan's test pins recStatusKey("running") === "rec.status.running".
+const REC_STATUSES: Record<string, Key> = {
+  running: "rec.status.running",
+  completed: "rec.status.completed",
+  failed: "rec.status.failed",
+  ended: "rec.status.ended",
+};
+
+/** Maps a recording status to its label key; own keys only — `in` would also resolve
+ *  prototype names ("constructor") to inherited members, and a raw status must become an
+ *  i18n key, never render as raw text. Unknown statuses fall back to "ended". */
+export function recStatusKey(status: string): Key {
+  return Object.hasOwn(REC_STATUSES, status) ? REC_STATUSES[status] : "rec.status.ended";
+}

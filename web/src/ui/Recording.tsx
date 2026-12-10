@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { setState, useStore } from "../store";
 import { t } from "../i18n";
-import { recordingErrorKey } from "./recordingErrors";
+import { recordingErrorKey, recStatusKey } from "./recordingErrors";
 import { Modal } from "./Modal";
 import { XIcon } from "./Icons";
 
@@ -25,17 +25,6 @@ function mmss(ms: number): string {
   const s = Math.floor(ms / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
-
-function recStatusKey(status: string): keyof typeof recStatuses {
-  return status in recStatuses ? (status as keyof typeof recStatuses) : "rec.status.ended";
-}
-
-const recStatuses = {
-  "rec.status.running": true,
-  "rec.status.completed": true,
-  "rec.status.failed": true,
-  "rec.status.ended": true,
-} as const;
 
 /** Small red timer pill for the topbar. The live region carries a STATIC label (a
  *  mutating role=status would re-announce every second); the ticking text is hidden. */
@@ -159,7 +148,7 @@ export function RoomRecordingsDialog(props: { orgSlug: string; wsSlug: string; r
             {r.status === "completed" && (
               <audio controls preload="none" src={`${base}/${r.id}/media`} aria-label={t("rec.play", { room: props.roomName })} />
             )}
-            {r.status === "failed" && r.error && <span className="rec-error" role="alert">{r.error}</span>}
+            {r.status === "failed" && r.error && <span className="rec-error" role="alert">{t(recordingErrorKey({ error: r.error }) ?? "rec.actionFailed")}</span>}
             {props.canAdmin && (
               <button className="btn" disabled={busy !== ""} onClick={() => { if (window.confirm(t("rec.deleteConfirm"))) void act("delete", r.id); }}>
                 {busy === `delete:${r.id}` ? t("rec.deleting") : t("rec.delete")}
