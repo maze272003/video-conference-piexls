@@ -50,6 +50,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!statusUntil) return;
+    setNow(Date.now()); // a freshly armed timer must not render against a stale mount-time clock
     const iv = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(iv);
   }, [statusUntil]);
