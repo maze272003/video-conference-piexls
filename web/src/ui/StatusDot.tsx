@@ -27,6 +27,7 @@ const STATUS_LABEL: Record<PublicStatus, string> = {
 export function StatusDot({ status }: { status: PublicStatus }) {
   return (
     <span
+      role="img"
       className={`sdot ${STATUS_CLASS[status]}`}
       aria-label={STATUS_LABEL[status]}
     />
