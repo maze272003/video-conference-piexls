@@ -33,6 +33,8 @@ export interface Settings {
   sidebarRail?: boolean;
   /** High-contrast theme for low-vision users. */
   highContrast?: boolean;
+  /** Reduced motion: "auto" follows prefers-reduced-motion; "on"/"off" override it. */
+  reducedMotion?: "auto" | "on" | "off";
 }
 
 export interface MediaPrefs {
@@ -269,7 +271,7 @@ const initial: State = {
   conv: null,
   chat: [],
   unread: 0,
-  settings: load<Settings>("tilework.settings", { eco: false, maxVideos: 6, audioOnly: false, debug: false, sounds: true, notify: false, minimap: true, sidebarRail: false, highContrast }),
+  settings: load<Settings>("tilework.settings", { eco: false, maxVideos: 6, audioOnly: false, debug: false, sounds: true, notify: false, minimap: true, sidebarRail: false, highContrast, reducedMotion: "auto" }),
   prefs: load<MediaPrefs>("tilework.prefs", { micOn: true, camOn: false, micId: "", camId: "", spkId: "" }),
   mic: false,
   cam: false,
