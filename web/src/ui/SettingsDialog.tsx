@@ -85,6 +85,18 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <span>{t("settings.notify")}</span>
           </label>
         </section>
+        <section className="settings-sec">
+          <h3>{t("settings.sec.access")}</h3>
+          <label className="field" htmlFor="motion-select">
+            <span>{t("settings.motion")}</span>
+            <select id="motion-select" value={s.reducedMotion ?? "auto"}
+              onChange={(e) => saveSettings({ reducedMotion: e.target.value as "auto" | "on" | "off" })}>
+              <option value="auto">{t("settings.motionAuto")}</option>
+              <option value="on">{t("settings.motionOn")}</option>
+              <option value="off">{t("settings.motionOff")}</option>
+            </select>
+          </label>
+        </section>
         {meId > 0 && (
           <section className="settings-sec">
             <h3>{t("settings.sec.account")}</h3>
