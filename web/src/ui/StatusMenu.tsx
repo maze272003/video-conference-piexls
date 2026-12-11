@@ -29,7 +29,7 @@ function BusyRow({ onPicked }: { onPicked: () => void }) {
         </li>
       ))}
       <li>
-        <form className="note-form busy-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form className="busy-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <input value={custom} inputMode="numeric" maxLength={3} placeholder={t("status.custom")} aria-label={t("status.custom")}
             onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ""))} />
           <button className="btn" type="submit">{t("status.busyGo")}</button>

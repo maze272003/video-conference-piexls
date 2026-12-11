@@ -90,13 +90,13 @@ button { cursor: pointer; }
 .join-card { width: min(520px, 100%); background: var(--surface-1); border: 1px solid var(--interactive); border-radius: var(--r-lg); padding: 24px; display: grid; gap: 12px; box-shadow: 0 20px 60px #0008; }
 .join-card h1 { margin: 0; font-size: var(--fs-display); letter-spacing: 0.2px; }
 .field { display: grid; gap: 8px; font-size: 14px; color: var(--muted); }
-.field input, .field select, .search, .composer input, .note-form input { background: var(--surface-2); border: 1px solid var(--interactive); border-radius: var(--r-md); padding: 11px 13px; color: var(--ink); width: 100%; }
+.field input, .field select, .search, .composer input, .note-form input, .busy-form input { background: var(--surface-2); border: 1px solid var(--interactive); border-radius: var(--r-md); padding: 11px 13px; color: var(--ink); width: 100%; }
 /* input state contract: hover brightens the border (one step above --interactive),
    :focus-visible rides the global --focus-ring rule above, disabled dims to the faint
-   text role on a flat well. .note-form input joined the shared field rule when the GBA
-   skin stopped styling it globally. */
-.field input:hover, .field select:hover, .search:hover, .composer input:hover, .note-form input:hover { border-color: #4a4274; }
-.field input:disabled, .field select:disabled, .search:disabled, .composer input:disabled, .note-form input:disabled { background: var(--surface-1); color: var(--text-3); cursor: not-allowed; }
+   text role on a flat well. .note-form/.busy-form input joined the shared field rule
+   when the GBA skin stopped styling it globally. */
+.field input:hover, .field select:hover, .search:hover, .composer input:hover, .note-form input:hover, .busy-form input:hover { border-color: #4a4274; }
+.field input:disabled, .field select:disabled, .search:disabled, .composer input:disabled, .note-form input:disabled, .busy-form input:disabled { background: var(--surface-1); color: var(--text-3); cursor: not-allowed; }
 /* Chromium gives range inputs a 2px UA margin on every side; width:100% does not include
    margins, so the slider overflowed its grid row by 2px and made the settings modal-body
    scroll horizontally at phone widths. Keep the vertical breathing room, drop the sides. */
@@ -202,11 +202,11 @@ button { cursor: pointer; }
 .minimap canvas { display: block; cursor: crosshair; }
 .wave-card { background: #fff; color: #1a1526; padding: 8px 12px; border-radius: 10px; display: grid; gap: 6px; justify-items: center; box-shadow: 0 3px 0 #1a1526; }
 .people .note { display: block; font-size: 12px; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-.note-form { display: flex; gap: 4px; padding: 6px; }
+.note-form, .busy-form { display: flex; gap: 4px; padding: 6px; }
 /* sizing comes from the shared field rule (padding 9px 11px); only the flex shrink is
-   note-form specific. The old 4px 6px override left the input ~23px tall — under the
+   note-form/busy-form specific. The old 4px 6px override left the input ~23px tall — under the
    24px touch floor responsive-mobile audits (WCAG 2.5.8). */
-.note-form input { min-width: 0; flex: 1; }
+.note-form input, .busy-form input { min-width: 0; flex: 1; }
 .touchpad { position: absolute; left: 16px; bottom: 120px; z-index: 6; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; touch-action: none; user-select: none; }
 .touchpad button { border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--interactive); color: var(--text-1); touch-action: none; display: grid; place-items: center; }
 .touchpad button:hover { background: var(--surface-hover); }
