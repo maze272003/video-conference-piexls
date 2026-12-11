@@ -6,14 +6,53 @@ import type { Status } from "../net/protocol";
 import { StatusDot } from "./StatusDot";
 
 const OPTIONS: Status[] = ["available", "busy", "away", "invisible"];
+const BUSY_MINUTES = [15, 30, 60];
+
+/** Busy-duration rows + a custom 1-240 input, shared by the popover and the drawer. */
+function BusyRow({ onPicked }: { onPicked: () => void }) {
+  const [custom, setCustom] = useState("");
+  const submit = () => {
+    const m = Math.round(Number(custom));
+    if (!(m >= 1 && m <= 240)) return;
+    session.setStatus("busy", m);
+    setCustom("");
+    onPicked();
+  };
+  return (
+    <>
+      {BUSY_MINUTES.map((m) => (
+        <li key={m}>
+          <button aria-pressed={false} onClick={() => { session.setStatus("busy", m); onPicked(); }}>
+            <StatusDot status="busy" />
+            {t("status.busyFor", { m })}
+          </button>
+        </li>
+      ))}
+      <li>
+        <form className="note-form busy-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <input value={custom} inputMode="numeric" maxLength={3} placeholder={t("status.custom")} aria-label={t("status.custom")}
+            onChange={(e) => setCustom(e.target.value.replace(/[^0-9]/g, ""))} />
+          <button className="btn" type="submit">{t("status.busyGo")}</button>
+        </form>
+      </li>
+    </>
+  );
+}
 
 export function StatusMenu({ drawer }: { drawer?: boolean }) {
   const status = useStore((s) => s.status);
+  const statusUntil = useStore((s) => s.statusUntil);
   const myNote = useStore((s) => s.roster.get(s.meId)?.m ?? "");
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [now, setNow] = useState(Date.now());
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!statusUntil) return;
+    const iv = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(iv);
+  }, [statusUntil]);
   useEffect(() => {
     if (!open) return;
     // dismissal (ui-refresh #5): a pointerdown outside this menu (the trigger stays inside,
@@ -38,8 +77,12 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
       window.removeEventListener("tilework:modal-open", modalOpen);
     };
   }, [open]);
+  const busyLeft = status === "busy" && statusUntil ? Math.max(0, Math.ceil((statusUntil - now) / 60000)) : null;
+  const label = busyLeft !== null
+    ? (busyLeft >= 1 ? t("status.busyIn", { m: busyLeft }) : t("status.busySoon"))
+    : t(("status." + status) as Key);
   if (drawer) {
-    // the drawer's always-open status picker: stacked rows + the note form
+    // the drawer's always-open status picker: stacked rows, the busy durations and the note form
     return (
       <div className="status-menu drawer-status">
         <ul className="menu" id="status-menu-drawer">
@@ -51,6 +94,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
               </button>
             </li>
           ))}
+          <BusyRow onPicked={() => {}} />
           <li>
             <form className="note-form" onSubmit={(e) => { e.preventDefault(); session.note(note.trim()); setNote(""); }}>
               <input value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} placeholder={t("note.placeholder")} aria-label={t("note.label")} />
@@ -66,7 +110,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
     <div className="status-menu" ref={root}>
       <button ref={trigger} className="btn" aria-expanded={open} aria-controls="status-menu" onClick={() => { setNote(myNote); setOpen(!open); }} title={myNote || undefined}>
         <StatusDot status={status} />
-        {t(("status." + status) as Key)}
+        {label}
       </button>
       {open && (
         <ul className="menu" id="status-menu">
@@ -78,6 +122,7 @@ export function StatusMenu({ drawer }: { drawer?: boolean }) {
               </button>
             </li>
           ))}
+          <BusyRow onPicked={() => setOpen(false)} />
           <li>
             <form className="note-form" onSubmit={(e) => { e.preventDefault(); session.note(note.trim()); setOpen(false); }}>
               <input value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} placeholder={t("note.placeholder")} aria-label={t("note.label")} />
