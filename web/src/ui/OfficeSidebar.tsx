@@ -6,7 +6,7 @@ import { t, type Key } from "../i18n";
 import { OrgSwitcher } from "./OrgSwitcher";
 import { loadRooms, loadTeamMembers, useOrgDirectory } from "./useOrgDirectory";
 import { MemberDirectory } from "./MemberDirectory";
-import { ArrowLeftIcon, ArrowRightIcon, BuildingIcon, DoorIcon, GearIcon, LockIcon, MailIcon, RecIcon, UsersIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, BuildingIcon, CamIcon, DoorIcon, GearIcon, LockIcon, MailIcon, RecIcon, UsersIcon } from "./Icons";
 import { RoomRecordingsDialog } from "./Recording";
 import type { DirRoom } from "../store";
 
@@ -65,6 +65,7 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
   const office = useStore((s) => s.office);
   const area = useStore((s) => s.currentArea);
   const areaCounts = useStore((s) => s.areaCounts);
+  const areaCallCounts = useStore((s) => s.areaCallCounts);
   const lockedIds = useStore((s) => s.locked);
   const map = session.view?.currentMap();
   const liveRooms = (map?.areas ?? []).map((a: Area, index: number) => ({ a, index })).filter(({ a }) => a.kind === "room");
@@ -74,13 +75,16 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
         {liveRooms.map(({ a, index }) => {
           const locked = lockedIds.includes(index);
           const count = areaCounts[index] ?? 0;
+          const live = (areaCallCounts[index] ?? 0) > 0;
           const current = a.name === area;
           return (
             <li key={index}>
               <button
                 className={"sb-item" + (current ? " on" : "")}
                 aria-current={current || undefined}
-                aria-label={locked ? `${a.name} — ${t("room.locked")}` : a.name}
+                aria-label={(locked || live)
+                  ? `${a.name} — ${locked ? t("room.locked") : ""}${locked && live ? " — " : ""}${live ? t("room.live") : ""}`.replace(/ — $/, "")
+                  : a.name}
                 onClick={() => {
                   if (map) {
                     const tt = walkTarget(map, a);
@@ -94,6 +98,7 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
                   <span className="mb-name">{a.name}</span>
                   <span className="mb-meta">
                     {count > 0 ? t("room.occupancy", { n: count }) : t("sidebar.empty")}
+                    {live ? <>{" · "}<CamIcon /><span className="sr-only">{t("room.live")}</span></> : null}
                     {locked ? <>{" · "}<LockIcon size={16} /></> : null}
                   </span>
                 </span>

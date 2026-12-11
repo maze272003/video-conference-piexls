@@ -792,6 +792,7 @@ button { cursor: pointer; }
 .mb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mb-name em { font-style: normal; color: var(--nav-muted); }
 .mb-meta { font-size: 11px; color: var(--nav-muted); display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mb-meta svg { width: 16px; height: 16px; flex: none; } /* rows use size-16 icons; CamIcon has no size prop */
 /* member rows run the tighter 28px density (avatar 24) — nav rows stay 32px */
 .mb-ava {
   width: 24px; height: 24px; border-radius: var(--r-sm); flex: none;
