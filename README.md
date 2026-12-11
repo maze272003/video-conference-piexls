@@ -67,8 +67,11 @@ Virtual offices are usually heavy on the browser, the server and the bill. Tilew
 | **Getting around** | Run with Shift or toggle it with R (2x speed); double-click any spot to run there along a path the server finds; "Walk to" anyone from the people panel. |
 | **Pets** | Pick a companion (cat, dog, bunny, fox, chick, slime, owl, axolotl) that walks your trail a step behind, goes around corners with you and sits beside you when you stop. Drawn by code, animated locally: zero bandwidth. |
 | **Presence** | Wave at anyone in the office (they can run straight to you), raise your hand (H), set a status note, dance (Z). Busy means do not disturb. |
+| **Busy timer** | Set "Busy for 15/30/60 min" (or any 1–240) from the status menu; the server flips you back when it ends. |
 | **Minimap** | The whole office at a glance with live head counts per area; click to run there (M toggles). |
+| **Room live calls** | Room rows show who is inside and when that room's call is live. |
 | **Phones and tablets** | An on-screen movement pad appears on touch screens. Optional sounds and desktop notifications for waves, knocks and direct messages. |
+| **Reduced motion** | Follows your system's reduced-motion preference, with an override in Settings; the walk cycle stays. |
 | **Announcements and help** | Administrators can send a banner to everyone online (audited, never stored). Press ? for every shortcut. Turn anyone in a call down or mute them for yourself only. |
 | **Meeting rooms** | Map areas with explicit access rules (open, members, admins, list) enforced by the server. |
 | **Lockable rooms and knocking** | Anyone inside can lock a room; outsiders knock and are let in one at a time; empty rooms unlock themselves. |
@@ -83,6 +86,7 @@ Virtual offices are usually heavy on the browser, the server and the bill. Tilew
 | **Office editor** | Administrators paint walls, place objects, draw meeting rooms with access rules and assign desks; changes go live for everyone and persist. |
 | **Profile** | Change your name and avatar any time. |
 | **Screen sharing** | Inside a live conversation, up to 1080p with cheap low layers for small tiles; expand over the map, full screen or picture-in-picture; a badge shows who is presenting. |
+| **Update banner** | Self-hosted servers stamp their build; when a new version is deployed you get a dismissible banner — it never reloads by itself. |
 | **Self-hosted** | One Go binary, SQLite in WAL mode, LiveKit. No paid service required. |
 
 <p align="center">

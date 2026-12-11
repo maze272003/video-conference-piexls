@@ -29,9 +29,11 @@ client-validated, server-clamped). The person's own chip shows the remaining
 time, in whole minutes rounded up ("Busy · 23 min"; under a minute shows
 "<1 min"). When the expiry passes, **the server** flips the person to
 `available` through the same roster path a manual status change uses — the
-client never self-flips. Setting any other status, or plain busy without a
-duration, clears a pending expiry. Others never see a countdown; they just see
-`busy` and then the roster update.
+client never self-flips. Plain busy without a duration **preserves** a pending
+expiry: the reconnect path re-asserts the same status without a duration, and
+clearing there would silently kill the timer on every reconnect. Any different
+status clears it, and busy with a valid duration (1–240) re-arms it. Others
+never see a countdown; they just see `busy` and then the roster update.
 
 **Server.** `st` (handled in `server/internal/httpapi/ws.go` case `"st"`)
 gains an optional `m` (integer minutes 1–240). Out-of-range or non-integer `m`
@@ -53,8 +55,9 @@ axe-audited surface; the custom input gets a proper label.
 
 **Tests (red-first).**
 - Go: expiry reverts to `available` and broadcasts the roster update; `m` of 0,
-  241, negative and non-integer each yield plain busy; a status change clears a
-  pending expiry; `hello` carries `se` while one is pending and not after a
+  241, negative and non-integer each yield plain busy; a different status
+  clears a pending expiry, plain busy preserves it and a new valid duration
+  re-arms it; `hello` carries `se` while one is pending and not after a
   restart.
 - E2e: through the real status menu, set a custom 1-minute busy; own chip
   counts down; a second browser sees `busy`, then `available`. Adds roughly
@@ -147,8 +150,9 @@ choice and the never-auto-reload rule.
 
 1. **AC1 (F1):** from the real status menu a member sets a 15-minute busy
    (and a custom 1–240 one); their chip counts down; on expiry the server sets
-   `available` and both browsers agree; plain busy still works and clears a
-   pending expiry; invalid `m` yields plain busy; a restart drops pending
+   `available` and both browsers agree; plain busy still works and preserves a
+   pending expiry (any different status clears it, a new valid duration
+   re-arms it); invalid `m` yields plain busy; a restart drops pending
    expiries without client errors.
 2. **AC2 (F2):** while two people share a meeting-room call, the room row
    shows the occupancy count and a call-live marker with an accessible name;

@@ -98,6 +98,8 @@ interleave with it, or with each other on the shared tree.
 | 5 | World and retention | C1, C2 | Ownership and charm, small cost |
 | backlog | Everything else | A4, A5, B3–B7, C3, D1–D4, E2, E3 | Scheduled after the first paying customers tell us which matters |
 
+**Status note (2026-12-12):** pack 1 (the quick wins) is implemented (this round; see [docs/status.md](../../status.md) for the executed evidence).
+
 Dependency notes: A6 is a protocol change (`ac` extension), so it updates
 `web/src/net/protocol.ts`, `docs/protocol.md` and the world tests together.
 A1/A2 touch capture settings but not the consent model — consent still gates
