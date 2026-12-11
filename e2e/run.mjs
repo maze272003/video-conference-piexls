@@ -26,7 +26,7 @@ process.env.TILEWORK_LK_HTTP ??= `http://127.0.0.1:${LK_PORT}`;
 // media-smoke is not in the default list: it needs TILEWORK_FAKE_SFU=1 (its own server mode,
 // "TILEWORK_FAKE_SFU=1 node run.mjs media-smoke"); in the default suite the server hands out
 // the real LiveKit URL and its "clearly fake" checks would always fail.
-const all = ["auth", "signout", "layout", "sidebar", "media-opt", "onboarding", "membership-sync", "invitation-navigation", "failure-recovery", "responsive", "responsive-mobile", "map-camera", "platform-ops", "presence-directory", "room-permissions", "join-requests-notifications", "proximity", "consent", "rooms", "meeting-layer", "access", "editor", "social", "admin", "a11y", "security", "resilience", "features", "spotlight", "movement", "presence", "offices", "idle"];
+const all = ["auth", "signout", "layout", "sidebar", "media-opt", "onboarding", "membership-sync", "invitation-navigation", "failure-recovery", "responsive", "responsive-mobile", "map-camera", "platform-ops", "presence-directory", "room-permissions", "join-requests-notifications", "proximity", "consent", "rooms", "meeting-layer", "access", "editor", "social", "admin", "a11y", "security", "resilience", "features", "spotlight", "movement", "presence", "offices", "quick-wins", "idle"];
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : EXTERNAL ? ["proximity", "consent", "rooms"] : all;
 
 const children = [];
@@ -61,7 +61,7 @@ if (!EXTERNAL && !(await portOpen(LK_PORT))) {
 }
 const ctx = { dir, exe, server: null, async startServer() {
   const child = spawn(exe, [], {
-    env: { ...process.env, TILEWORK_ENV: "dev", TILEWORK_ADDR: `127.0.0.1:${PORT}`, TILEWORK_DB: path.join(dir, "e2e.db"), TILEWORK_STATIC_DIR: path.join(root, "web/dist"),
+    env: { ...process.env, TILEWORK_ENV: "dev", TILEWORK_VERSION: "e2e", TILEWORK_ADDR: `127.0.0.1:${PORT}`, TILEWORK_DB: path.join(dir, "e2e.db"), TILEWORK_STATIC_DIR: path.join(root, "web/dist"),
       TILEWORK_ALLOWED_ORIGINS: `127.0.0.1:${PORT}`, LIVEKIT_URL: `ws://127.0.0.1:${LK_PORT}`, LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret",
       TILEWORK_JOIN_RATE: "5000", TILEWORK_AUTH_RATE: "5000", // journey tests, not limiter enforcement: 33 scenarios hammer auth from one IP
       // (exactly why TILEWORK_JOIN_RATE exists). Limiter semantics are unit/handler-tested.
