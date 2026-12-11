@@ -6,6 +6,7 @@ import { media, spotlightMedia } from "./media/MediaManager";
 import { getState, setState, toast, type ChatMsg } from "./store";
 import { t } from "./i18n";
 import { chime, desktopNotify } from "./notify";
+import { onUpdateSeen } from "./ui/updateBanner";
 
 const AWAY_AFTER_MS = 5 * 60 * 1000;
 
@@ -118,6 +119,7 @@ class Session {
         const history: ChatMsg[] = (m.chat ?? []).map((c) => ({ id: ++this.chatId, sc: "o", from: c.f, text: c.x, ts: c.ts, n: c.n }));
         setState({ chat: [...history, ...getState().chat.filter((c) => c.sc !== "o")] });
         setState({ meId: m.you, role: m.role, mapEdit: m.mapEdit === true, status: m.status, statusUntil: typeof m.se === "number" && m.se > 0 ? Date.now() + m.se * 1000 : null, office: m.office, mediaAvailable: m.cfg.media, recAvailable: m.cfg.rec === true, roster, phase: "play", locked: m.cfg.lk ?? [], rec: null });
+        this.handleVersion(m.cfg.ver);
         view.setMap(m.map, m.cfg.deny);
         view.clearRemote();
         view.setMe(m.you, m.cfg.x, m.cfg.y, m.cfg.speed, m.cfg.run ?? 2);
@@ -263,6 +265,7 @@ class Session {
     } else if (m.op === "leave") {
       void media.leave();
       setState({ conv: null, rec: null, meetingOpen: false, transcript: [] });
+      if (this.pendingVer) setState({ updateAvailable: true }); // the call ended: show the deferred banner
       view.setInConversation(new Set());
     }
   }
@@ -271,6 +274,32 @@ class Session {
   setStatus(s: Status, mins?: number) {
     setState({ status: s, ...(s === "busy" && mins ? { statusUntil: Date.now() + mins * 60000 } : s !== "busy" ? { statusUntil: null } : {}) });
     this.socket?.send({ t: "st", v: s, ...(mins ? { m: mins } : {}) });
+  }
+
+  /** The build stamp the server just advertised. First sight is stored silently, a change
+   *  arms the banner (deferred while a conversation is live), "dev"/absent never banners. */
+  private pendingVer: string | null = null;
+
+  private handleVersion(ver?: string) {
+    let stored: string | null = null;
+    try { stored = localStorage.getItem("tilework.ver"); } catch { /* private mode */ }
+    switch (onUpdateSeen(stored, ver)) {
+      case "store":
+        try { localStorage.setItem("tilework.ver", ver!); } catch { /* private mode */ }
+        break;
+      case "banner":
+        this.pendingVer = ver ?? null;
+        if (!getState().conv) setState({ updateAvailable: true });
+        break;
+    }
+  }
+
+  dismissUpdate() {
+    if (this.pendingVer) {
+      try { localStorage.setItem("tilework.ver", this.pendingVer); } catch { /* private mode */ }
+      this.pendingVer = null;
+    }
+    setState({ updateAvailable: false });
   }
   setConsent(b: boolean) {
     setState({ consent: b });

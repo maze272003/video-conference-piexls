@@ -217,6 +217,8 @@ export interface State {
   areaCallCounts: number[];
   /** The latest administrator announcement, until dismissed. */
   announcement: { name: string; text: string } | null;
+  /** A new server build was deployed (hello cfg.ver differs from the acknowledged one). */
+  updateAvailable: boolean;
   spotlight: { id: number; name: string; me: boolean; state: ConvState } | null;
   /** Active recording of the room group we are in (banner + indicator state). */
   rec: { id: number; by: number; name: string; since: number } | null;
@@ -294,6 +296,7 @@ const initial: State = {
   areaCounts: [],
   areaCallCounts: [],
   announcement: null,
+  updateAvailable: false,
   spotlight: null,
   rec: null,
   recDismissed: null,

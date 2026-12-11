@@ -71,7 +71,7 @@ export interface Hello {
   /** whole seconds left on the sender's own busy timer (absent when none) */
   se?: number;
   office: string;
-  cfg: { speed: number; run?: number; tick: number; media: boolean; rec?: boolean; x: number; y: number; deny: number[]; lk?: number[] };
+  cfg: { speed: number; run?: number; tick: number; media: boolean; rec?: boolean; ver?: string; x: number; y: number; deny: number[]; lk?: number[] };
   map: MapData;
   roster: Person[];
   chat?: { f: number; n: string; x: string; ts: number }[];
