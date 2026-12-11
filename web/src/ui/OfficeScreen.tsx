@@ -39,6 +39,7 @@ export function OfficeScreen() {
   const boardKey = useStore((s) => s.boardKey);
   const demo = useStore((s) => s.demo);
   const announcement = useStore((s) => s.announcement);
+  const updateAvailable = useStore((s) => s.updateAvailable);
   const activeOrg = useStore((s) => s.activeOrg); // org slug for the office-level invite dialog
   const [editing, setEditing] = useState(false);
   const [dialog, setDialog] = useState<"" | "media" | "settings" | "admin" | "keys">("");
@@ -170,6 +171,13 @@ export function OfficeScreen() {
             41 / drawer 40) so an open call never hides them — the same sibling-layer pattern
             as the meeting layer, no coupling with the tilemap renderer. */}
         <div className="office-overlays">
+          {updateAvailable && (
+            <div className="update-banner" role="status">
+              <span>{t("update.available")}</span>
+              <button className="btn" onClick={() => location.reload()}>{t("update.refresh")}</button>
+              <button className="btn" aria-label={t("update.dismiss")} title={t("update.dismiss")} onClick={() => session.dismissUpdate()}><XIcon size={18} /></button>
+            </div>
+          )}
           {announcement && (
             <div className="announce" role="alert">
               <span aria-hidden="true"><BellIcon size={16} /></span> <b>{announcement.name}</b> <span>{announcement.text}</span>
