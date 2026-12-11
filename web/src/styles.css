@@ -61,6 +61,18 @@ button { cursor: pointer; }
 .pixel { image-rendering: pixelated; }
 .boot { height: 100%; background: var(--bg); }
 
+/* Reduced motion: [data-motion="reduced"] on <html> is applied by ui/MotionSync.tsx from the
+   settings' reducedMotion preference (auto = prefers-reduced-motion). Essential feedback
+   (focus rings, walk cycles, hit states) is never disabled by this. */
+[data-motion="reduced"] *,
+[data-motion="reduced"] *::before,
+[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* ---- presence dots (StatusDot, audit §4.5) ----------------------------------------------
    Inline-size dot, 2px ring in the surface colour, per-status fill from the --st-* tokens.
    The ring defaults to surface-1; a dot sitting on another surface sets --sdot-ring on any
@@ -163,7 +175,6 @@ button { cursor: pointer; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; flex: none; animation: rec-pulse 1.6s ease-in-out infinite; }
 .rec-dot.big { width: 14px; height: 14px; }
 @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
 .rec-pill { display: inline-flex; gap: 6px; align-items: center; color: var(--red); border-color: var(--red); font-weight: 700; }
 .rec-pill .rec-dot { width: 8px; height: 8px; }
 .rec-timer { font-variant-numeric: tabular-nums; }
@@ -331,7 +342,6 @@ button { cursor: pointer; }
 .convline { font-size: 12px; background: var(--panel); border: 1px solid var(--line); padding: 4px 12px; border-radius: 999px; display: flex; align-items: center; gap: 6px; }
 .rec { width: 9px; height: 9px; border-radius: 50%; background: var(--red); display: inline-block; animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .rec { animation: none; } }
 .bar-error { background: #4a1f28; border: 1px solid var(--red); color: #ffd2cf; padding: 6px 12px; border-radius: 10px; font-size: 13px; max-width: 420px; text-align: center; }
 
 /* video dock */
@@ -433,6 +443,7 @@ button { cursor: pointer; }
 .preview-ava .ph { position: static; }
 
 .toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
+.update-banner { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
 .debug { position: absolute; left: 12px; bottom: 12px; margin: 0; background: #000b; color: #9fffa8; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 8px; pointer-events: none; }
 
 /* below 900 px the panel narrows (the header is an in-flow row above the viewport, so the
