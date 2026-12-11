@@ -1,6 +1,6 @@
 // Quick-wins pack: busy expiry, room live marker, reduced motion, update banner.
 // One scenario per feature group, driven through the real controls.
-import { check, summary, resetChecks, launch, waitFor, APP } from "../lib.mjs";
+import { check, summary, resetChecks, launch, waitFor, walkTo, APP } from "../lib.mjs";
 
 const join = async (page, name) => {
   // desktop viewport: below 900px the topbar collapses into the phone drawer (styles.css),
@@ -32,6 +32,101 @@ export async function run(ctx) {
 
     await waitFor(() => page.evaluate(() => window.__tilework?.state?.status === "available"), { timeout: 90000, what: "busy expiry flips to available" });
     check("after the minute the server flips the player back", true, "");
+
+    // F2: two people in Aurora with consent share a call; the room row shows the live marker
+    const c2 = await browser.createBrowserContext();
+    const page2 = await c2.newPage();
+    await join(page2, "LiveProbe");
+    for (const p of [page, page2]) {
+      await p.evaluate(() => window.__tilework.session.setConsent(true));
+    }
+    // The plan's direction-only walk cannot reach Aurora from the spawn (Aurora sits at
+    // y 1-6, the spawn at y 7, and the pattern has no upward leg): navigate with the
+    // suite's BFS walkTo over the real solid grid — the same route meeting-layer.mjs
+    // drives for this room (tiles 47,3 / 48,4 are clear of the meeting table and chairs).
+    const reach = async (u, tx, ty) => {
+      try { await walkTo(u, tx, ty); } catch { /* reported by the check below */ }
+      return u.page.evaluate(() => window.__tilework?.state?.currentArea === "Aurora room");
+    };
+    check("both walkers reach Aurora", await reach({ page, name: "BusyProbe" }, 47 * 16 + 8, 3 * 16 + 8)
+      && await reach({ page: page2, name: "LiveProbe" }, 48 * 16 + 8, 4 * 16 + 8), "");
+    await waitFor(() => page.evaluate(() => !!window.__tilework?.state?.conv), { timeout: 20000, what: "room call forms" });
+    // the cc counts ride the at-most-every-2s on-change ac broadcast, so the marker gets
+    // that cadence to land before the check reads the sidebar DOM
+    const live = await waitFor(() => page.evaluate(() =>
+      [...document.querySelectorAll(".sb-item .mb-meta")].some((el) => el.textContent?.includes("call live"))),
+      { timeout: 8000, what: "the live marker reaches the sidebar" }).then(() => true).catch(() => false);
+    check("the room row shows the live-call marker", live, "");
+
+    await page2.evaluate(() => window.__tilework.session.setStatus("busy"));
+    // room groups persist for a remaining occupant by design (prox.go dissolves only
+    // non-room groups below two members, and the cc test expects the count to drop to 1):
+    // the observer's own call ends when she leaves the call too
+    await page.evaluate(() => window.__tilework.session.setStatus("busy"));
+    await waitFor(() => page.evaluate(() => !window.__tilework?.state?.conv), { timeout: 20000, what: "call ends" });
+    const liveGone = await waitFor(() => page.evaluate(() =>
+      ![...document.querySelectorAll(".sb-item .mb-meta")].some((el) => el.textContent?.includes("call live"))),
+      { timeout: 8000, what: "the live marker leaves the sidebar" }).then(() => true).catch(() => false);
+    check("the marker clears when the call ends", liveGone, "");
+    await page2.close(); await c2.close();
+
+    // F3: reduced motion — attribute follows setting + media query; a toast has zero animation
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await waitFor(() => page.evaluate(() => document.documentElement.dataset.motion === "reduced"), { timeout: 5000, what: "auto reduced" });
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    await page.click(".status-menu > .btn"); // open the popover so nothing else owns the pointer
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => window.__tilework.session.setEco?.(false));
+    const setMotion = async (value) => {
+      await page.evaluate((v) => {
+        const raw = localStorage.getItem("tilework.settings");
+        const s = raw ? JSON.parse(raw) : {};
+        s.reducedMotion = v;
+        localStorage.setItem("tilework.settings", JSON.stringify(s));
+      }, value);
+    };
+    await setMotion("off");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitFor(() => page.evaluate(() => window.__tilework?.state?.conn === "open"), { timeout: 30000, what: "reload" });
+    check("the off override restores full motion", await page.evaluate(() => document.documentElement.dataset.motion === "full"), "");
+    await setMotion("on");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitFor(() => page.evaluate(() => window.__tilework?.state?.conn === "open"), { timeout: 30000, what: "reload 2" });
+    // The emote renders in the Pixi layer (view.showEmote), never a DOM toast: raise the UI
+    // toast through its real control instead — the media bar's leave button toasts the
+    // disabled hint (consent survived F2 in localStorage, so the button is up).
+    await page.click("footer.bar button.round.danger");
+    await waitFor(() => page.evaluate(() => !!document.querySelector(".toast")), { timeout: 10000, what: "a toast is up" });
+    // .toast ships no keyframes of its own, so pin a known 10s animation on it and read the
+    // cascade: the reduced blanket (0.01ms !important) must win over the inline value.
+    const dur = await page.evaluate(() => {
+      const el = document.querySelector(".toast");
+      if (!el) return "missing";
+      el.style.animation = "tw-e2e-probe 10s linear infinite";
+      const d = getComputedStyle(el).animationDuration;
+      el.style.animation = "";
+      return d;
+    });
+    // Chrome normalizes the computed duration to seconds ("1e-05s" for 0.01ms): compare in ms
+    const durMs = dur === "missing" ? NaN : parseFloat(dur) * (dur.includes("ms") ? 1 : 1000);
+    check("a reduced-motion toast has zero animation", durMs < 1, dur);
+    check("the reduced attribute is set", await page.evaluate(() => document.documentElement.dataset.motion === "reduced"), "");
+
+    // F4: a client that has seen an old version sees the banner after joining
+    const c3 = await browser.createBrowserContext();
+    const page3 = await c3.newPage();
+    await page3.evaluateOnNewDocument(() => localStorage.setItem("tilework.ver", "oldversion"));
+    await join(page3, "UpdateProbe");
+    await waitFor(() => page3.evaluate(() => window.__tilework?.state?.updateAvailable === true), { timeout: 10000, what: "update banner" });
+    check("the banner renders in the UI", await page3.evaluate(() => !!document.querySelector(".update-banner")), "");
+    await page3.evaluate(() => window.__tilework.session.dismissUpdate());
+    check("dismiss clears and acknowledges the version", await page3.evaluate(() => window.__tilework?.state?.updateAvailable === false && localStorage.getItem("tilework.ver") === "e2e"), "");
+    // a fresh browser (no stored version) never banners
+    const c4 = await browser.createBrowserContext();
+    const page4 = await c4.newPage();
+    await join(page4, "FreshProbe");
+    check("a first-seen version stores silently", await page4.evaluate(() => window.__tilework?.state?.updateAvailable === false && localStorage.getItem("tilework.ver") === "e2e"), "");
+    await page3.close(); await page4.close(); await c3.close(); await c4.close();
 
     await page.close(); await c.close();
   } finally {
