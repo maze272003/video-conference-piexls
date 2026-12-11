@@ -22,7 +22,7 @@ function BusyRow({ onPicked }: { onPicked: () => void }) {
     <>
       {BUSY_MINUTES.map((m) => (
         <li key={m}>
-          <button aria-pressed={false} onClick={() => { session.setStatus("busy", m); onPicked(); }}>
+          <button onClick={() => { session.setStatus("busy", m); onPicked(); }}>
             <StatusDot status="busy" />
             {t("status.busyFor", { m })}
           </button>
