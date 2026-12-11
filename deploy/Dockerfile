@@ -10,7 +10,7 @@ COPY web/ ./
 RUN pnpm build
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
-# golang:1.27-alpine floats within the minor; server/go.mod pins toolchain go1.27.4 as
+# golang:1.27-alpine floats within the minor; server/go.mod pins toolchain go1.27.5 as
 # the exact floor (the govulncheck-clean stdlib), and Go auto-switches to it if needed.
 ARG TARGETOS=linux
 ARG TARGETARCH

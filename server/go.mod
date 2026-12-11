@@ -3,10 +3,11 @@ module tilework
 go 1.26.5
 
 // The stdlib is scanned by govulncheck (scripts/gauntlet.sh dep-govulncheck, CI fatal
-// step): the toolchain pin is the vulnerability floor — go1.27.4 closes every open
-// stdlib advisory at the time of writing (GO-2026-6859 needs .4; the rest need .2/.3).
-// Builders older than this automatically download it (GOTOOLCHAIN=auto since Go 1.21).
-toolchain go1.27.4
+// step): the toolchain pin is the vulnerability floor and tracks the newest Go patch,
+// because the advisory DB moves — four more stdlib advisories (GO-2026-7038, -7049,
+// -7051, -7052) landed 2026-12-12 against go1.27.4, all fixed in go1.27.5. Builders
+// older than the pin automatically download it (GOTOOLCHAIN=auto since Go 1.21).
+toolchain go1.27.5
 
 require (
 	github.com/coder/websocket v1.8.15
