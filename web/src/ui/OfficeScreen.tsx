@@ -174,7 +174,7 @@ export function OfficeScreen() {
           {updateAvailable && (
             <div className="update-banner" role="status">
               <span>{t("update.available")}</span>
-              <button className="btn" onClick={() => location.reload()}>{t("update.refresh")}</button>
+              <button className="primary" onClick={() => location.reload()}>{t("update.refresh")}</button>
               <button className="btn" aria-label={t("update.dismiss")} title={t("update.dismiss")} onClick={() => session.dismissUpdate()}><XIcon size={18} /></button>
             </div>
           )}

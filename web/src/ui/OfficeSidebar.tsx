@@ -98,7 +98,7 @@ function CurrentOffice({ onDone }: { onDone: () => void }) {
                   <span className="mb-name">{a.name}</span>
                   <span className="mb-meta">
                     {count > 0 ? t("room.occupancy", { n: count }) : t("sidebar.empty")}
-                    {live ? <>{" · "}<CamIcon /><span className="sr-only">{t("room.live")}</span></> : null}
+                    {live ? <>{" · "}<span className="live-flag"><CamIcon /></span><span className="sr-only">{t("room.live")}</span></> : null}
                     {locked ? <>{" · "}<LockIcon size={16} /></> : null}
                   </span>
                 </span>

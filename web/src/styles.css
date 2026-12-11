@@ -202,11 +202,13 @@ button { cursor: pointer; }
 .minimap canvas { display: block; cursor: crosshair; }
 .wave-card { background: #fff; color: #1a1526; padding: 8px 12px; border-radius: 10px; display: grid; gap: 6px; justify-items: center; box-shadow: 0 3px 0 #1a1526; }
 .people .note { display: block; font-size: 12px; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-.note-form, .busy-form { display: flex; gap: 4px; padding: 6px; }
-/* sizing comes from the shared field rule (padding 9px 11px); only the flex shrink is
-   note-form/busy-form specific. The old 4px 6px override left the input ~23px tall — under the
-   24px touch floor responsive-mobile audits (WCAG 2.5.8). */
-.note-form input, .busy-form input { min-width: 0; flex: 1; }
+.note-form, .busy-form { display: flex; gap: 4px; padding: 6px; width: 100%; }
+/* sizing comes from the shared field rule (padding 9px 11px). min-width floors the input so
+   the placeholder ("Minutes (1-240)", "What are you up to?") survives the flex squeeze: with a
+   0-floor the input collapsed to a ~34px unlabeled box in the shrink-to-fit popover and the
+   mobile drawer (UX critic frames 1/6). The 24px touch floor (WCAG 2.5.8) still holds. */
+.note-form input, .busy-form input { min-width: 140px; flex: 1; }
+.note-form input::placeholder, .busy-form input::placeholder { color: var(--text-2); opacity: 1; }
 .touchpad { position: absolute; left: 16px; bottom: 120px; z-index: 6; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; touch-action: none; user-select: none; }
 .touchpad button { border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--interactive); color: var(--text-1); touch-action: none; display: grid; place-items: center; }
 .touchpad button:hover { background: var(--surface-hover); }
@@ -443,7 +445,13 @@ button { cursor: pointer; }
 .preview-ava .ph { position: static; }
 
 .toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
-.update-banner { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
+/* width:max-content defeats the shrink-to-fit trap: with left:50%+translateX the banner's
+   width computed from the half-viewport origin and wrapped at ~340px (UX critic frame 5).
+   top:64px (not the toast's 12px) sits below the emote bar's natural band (~12-56px) so the
+   banner never covers the interactive bar; it cannot collide with .toast / .rec-banner
+   (top:12px) or .announce (bottom-anchored). Known residual: while a toast displaces the bar
+   to 68px AND the banner is up, they share that band — transient, clears on dismiss. */
+.update-banner { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--amber); padding: 8px 16px; border-radius: 10px; z-index: 10; }
 .debug { position: absolute; left: 12px; bottom: 12px; margin: 0; background: #000b; color: #9fffa8; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px 10px; border-radius: 8px; pointer-events: none; }
 
 /* below 900 px the panel narrows (the header is an in-flow row above the viewport, so the
@@ -793,6 +801,7 @@ button { cursor: pointer; }
 .mb-name em { font-style: normal; color: var(--nav-muted); }
 .mb-meta { font-size: 11px; color: var(--nav-muted); display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mb-meta svg { width: 16px; height: 16px; flex: none; } /* rows use size-16 icons; CamIcon has no size prop */
+.mb-meta .live-flag { display: inline-flex; color: var(--teal); } /* live-call marker: scannable accent (the speaking-ring teal), not alarm red */
 /* member rows run the tighter 28px density (avatar 24) — nav rows stay 32px */
 .mb-ava {
   width: 24px; height: 24px; border-radius: var(--r-sm); flex: none;
