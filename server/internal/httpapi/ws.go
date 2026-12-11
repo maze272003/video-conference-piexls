@@ -27,6 +27,7 @@ type inMsg struct {
 	Text  string `json:"text"`
 	C     int64  `json:"c"`
 	N     int    `json:"n"`
+	M     int    `json:"m"`
 }
 
 const maxFrame = 2048
@@ -237,7 +238,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 		case "go":
 			conn.GoTo(ctx, m.X, m.Y, m.ID)
 		case "st":
-			conn.SetStatus(ctx, m.V)
+			conn.SetStatus(ctx, m.V, m.M)
 		case "consent":
 			conn.SetConsent(ctx, m.B)
 		case "chat":
