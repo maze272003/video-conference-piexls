@@ -145,12 +145,14 @@ type World struct {
 	OnRecordingEnd func(officeID int64, areaID string, recID int64, reason string)
 	rec            map[string]RecState // active recordings by area ID
 	// RecEnabled reports recording availability into the hello config (UI gating).
-	RecEnabled bool
-	bfs        bfsScratch
-	counts     []int     // scratch for publishCounts
-	lastCounts []int     // last published head count per area
-	countsAt   time.Time // last head-count pass
-	statusPend int       // players with a pending busy expiry; tick skips the expiry pass when it is 0
+	RecEnabled     bool
+	bfs            bfsScratch
+	counts         []int     // scratch for publishCounts
+	lastCounts     []int     // last published head count per area
+	countsAt       time.Time // last head-count pass
+	statusPend     int       // players with a pending busy expiry; tick skips the expiry pass when it is 0
+	callCounts     []int     // scratch for the room-call counts (cc)
+	lastCallCounts []int     // last published live-call count per area
 
 	players map[uint32]*Player
 	list    []*Player

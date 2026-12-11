@@ -77,14 +77,28 @@ func (w *World) publishCounts(now time.Time) {
 			cur[p.area]++
 		}
 	}
-	same := len(w.lastCounts) == n
+	if cap(w.callCounts) < n {
+		w.callCounts = make([]int, n)
+	}
+	calls := w.callCounts[:n]
+	clear(calls)
+	// Only room groups anchor a call to an area (meeting rooms, private offices).
+	// Open-floor proximity calls are attributed to nothing: the group's members may
+	// straddle areas, and guessing a majority would lie on the minimap.
+	for _, g := range w.groups {
+		if g.isRoom && g.area >= 0 && g.area < n {
+			calls[g.area] += len(g.members)
+		}
+	}
+	same := len(w.lastCounts) == n && len(w.lastCallCounts) == n
 	for i := 0; same && i < n; i++ {
-		same = w.lastCounts[i] == cur[i]
+		same = w.lastCounts[i] == cur[i] && w.lastCallCounts[i] == calls[i]
 	}
 	if same {
 		return
 	}
 	w.lastCounts = append(w.lastCounts[:0], cur...)
+	w.lastCallCounts = append(w.lastCallCounts[:0], calls...)
 	b := w.countsMsg()
 	for _, q := range w.list {
 		w.sendCopy(q, b) // cosmetic: a congested client simply waits for the next change
@@ -94,6 +108,13 @@ func (w *World) publishCounts(now time.Time) {
 func (w *World) countsMsg() []byte {
 	b := []byte(`{"t":"ac","c":[`)
 	for i, c := range w.lastCounts {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = strconv.AppendInt(b, int64(c), 10)
+	}
+	b = append(b, `],"cc":[`...)
+	for i, c := range w.lastCallCounts {
 		if i > 0 {
 			b = append(b, ',')
 		}
