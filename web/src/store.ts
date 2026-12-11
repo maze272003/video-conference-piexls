@@ -211,6 +211,8 @@ export interface State {
   wave: { id: number; name: string } | null;
   /** Visible people per map area (index), for the minimap. */
   areaCounts: number[];
+  /** Live-call count per map area (index, same order as areaCounts): people in that area's room-group call. */
+  areaCallCounts: number[];
   /** The latest administrator announcement, until dismissed. */
   announcement: { name: string; text: string } | null;
   spotlight: { id: number; name: string; me: boolean; state: ConvState } | null;
@@ -288,6 +290,7 @@ const initial: State = {
   running: false,
   wave: null,
   areaCounts: [],
+  areaCallCounts: [],
   announcement: null,
   spotlight: null,
   rec: null,

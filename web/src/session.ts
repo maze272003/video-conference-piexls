@@ -193,7 +193,7 @@ class Session {
         toast(t(`wave.${m.st}`, { name }));
         break;
       }
-      case "ac": setState({ areaCounts: m.c }); break;
+      case "ac": setState({ areaCounts: m.c, areaCallCounts: m.cc ?? [] }); break;
       case "ann":
         setState({ announcement: { name: m.n, text: m.x } });
         chime("wave");

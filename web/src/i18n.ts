@@ -582,6 +582,7 @@ const en = {
   "room.occupancy": "{n} inside",
   "room.moderatorBadge": "moderator",
   "room.locked": "You do not have access to this room",
+  "room.live": "call live",
   "org.settingsSaved": "Settings saved.",
   "org.settingsError": "Could not save the settings. Please try again.",
   "org.joinRequests": "Allow people to request membership (via the join link)",
