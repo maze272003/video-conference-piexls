@@ -145,7 +145,9 @@ type World struct {
 	OnRecordingEnd func(officeID int64, areaID string, recID int64, reason string)
 	rec            map[string]RecState // active recordings by area ID
 	// RecEnabled reports recording availability into the hello config (UI gating).
-	RecEnabled     bool
+	RecEnabled bool
+	// Ver is the build stamp advertised in the hello cfg ("" or "dev" = omitted).
+	Ver            string
 	bfs            bfsScratch
 	counts         []int     // scratch for publishCounts
 	lastCounts     []int     // last published head count per area

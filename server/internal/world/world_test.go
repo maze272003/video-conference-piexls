@@ -572,6 +572,43 @@ func TestHelloCarriesOfficeChatHistoryAndProfileChangesReachTheRoster(t *testing
 	}
 }
 
+// The build stamp rides the hello config so a deployed server can tell its clients about
+// a new version. "" and "dev" (source runs) stay off the wire so they never banner.
+func TestHelloCarriesBuildVersionOnlyWhenStamped(t *testing.T) {
+	h := newHarness(t)
+	a := h.add(1, "member", sx, sy)
+	send := func() string {
+		h.w.sendHello(a, h.now)
+		hello := ""
+		for _, f := range drain(a) {
+			if strings.HasPrefix(f, `{"t":"hello"`) {
+				hello = f
+			}
+		}
+		return hello
+	}
+	if got := send(); strings.Contains(got, `"ver":`) {
+		t.Fatalf("an unstamped build stays off the wire: %q", got[len(got)-160:])
+	}
+	h.w.Ver = "dev"
+	if got := send(); strings.Contains(got, `"ver":`) {
+		t.Fatalf("dev builds never banner: %q", got[len(got)-160:])
+	}
+	h.w.Ver = "9abc123"
+	got := send()
+	var parsed struct {
+		Cfg struct {
+			Ver string `json:"ver"`
+		} `json:"cfg"`
+	}
+	if err := json.Unmarshal([]byte(got), &parsed); err != nil {
+		t.Fatalf("hello must stay valid JSON: %v", err)
+	}
+	if parsed.Cfg.Ver != "9abc123" {
+		t.Fatalf("hello carries the build stamp in cfg: %q", got[len(got)-200:])
+	}
+}
+
 func TestMediaRoomsAreNamespacedPerInstallation(t *testing.T) {
 	h := newHarness(t)
 	h.w.RoomPrefix = "abcd1234.o1"

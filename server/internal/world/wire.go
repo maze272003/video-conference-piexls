@@ -149,6 +149,11 @@ func (w *World) sendHello(p *Player, now time.Time) {
 	b = strconv.AppendBool(b, w.media != nil && w.media.Enabled())
 	b = append(b, `,"rec":`...)
 	b = strconv.AppendBool(b, w.RecEnabled)
+	if w.Ver != "" && w.Ver != "dev" {
+		b = append(b, `,"ver":`...)
+		vb, _ := json.Marshal(w.Ver)
+		b = append(b, vb...)
+	}
 	b = append(b, `,"x":`...)
 	b = strconv.AppendFloat(b, p.X, 'f', 1, 64)
 	b = append(b, `,"y":`...)
