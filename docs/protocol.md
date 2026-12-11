@@ -10,7 +10,7 @@ Every connection starts with a full `hello`; the same happens on every reconnect
 | --- | --- | --- |
 | `in` | `s` seq, `x`, `y` (-1, 0, 1), `b` run | movement intent; sent on change and every 400 ms while held. `b: true` runs at `cfg.run` times the walking speed |
 | `go` | `x`, `y` tile, or `id` of a player | run there along a path the server finds (walls, locked and forbidden rooms respected, portals avoided); any movement key cancels it |
-| `st` | `v` | set status: `available`, `busy`, `away`, `invisible` |
+| `st` | `v`, optional `m` minutes | set status: `available`, `busy`, `away`, `invisible`. With `busy`, `m` (1-240) arms a server-side expiry that flips you back to `available` when it passes; invalid values mean plain busy. Plain busy preserves a pending expiry (a reconnect re-asserts the same status without a duration and must not kill the timer), any different status clears it, and busy with a new valid duration re-arms it. Expiries live in server memory only: a restart drops them and the person stays busy until they change it |
 | `consent` | `b` | opt in or out of automatic conversations |
 | `chat` | `sc` (`o` office, `g` group, `d` direct), `text`, `id` (peer for `d`) | send a message |
 | `tr` | `text` | one **final** speech-to-text line produced by the speaker's own device (browser speech recognition); meeting rooms only — the server drops it outside a room group, cleans it and bounds it to 140 characters |
@@ -34,7 +34,7 @@ Every connection starts with a full `hello`; the same happens on every reconnect
 
 | Message | Fields | Meaning |
 | --- | --- | --- |
-| `hello` | `you`, `role`, `mapEdit` (when true), `status`, `office`, `cfg`, `map`, `roster`, `chat` | initial state; `mapEdit` marks the member who may edit the office map (org admins by default, plus the per-member grant); `cfg` has speed, the run multiplier (`run`), tick, media availability, recording availability (`rec`, false when the server has no egress directory configured — the recordings chip and the sidebar's room entry hide), your position and the areas denied to you; `chat` is the persisted office chat |
+| `hello` | `you`, `role`, `mapEdit` (when true), `status`, `se`, `office`, `cfg`, `map`, `roster`, `chat` | initial state; `mapEdit` marks the member who may edit the office map (org admins by default, plus the per-member grant); `se` carries the whole seconds remaining on your own busy expiry (absent when there is none — others never see a countdown); `cfg` has speed, the run multiplier (`run`), tick, media availability, recording availability (`rec`, false when the server has no egress directory configured — the recordings chip and the sidebar's room entry hide), the build stamp (`ver`, omitted when unset or `dev`, so development restarts never trigger the client's update banner), your position and the areas denied to you; `chat` is the persisted office chat |
 | `w` | `k` tick, `m` [[id, x, y, d]...], `l` [id...] | **state records** in your area of interest and entities that left it |
 | `a` | `s`, `x`, `y` | acknowledgement with the authoritative position at the time of input `s` |
 | `p` | `a` people added/updated, `d` ids removed | presence roster changes; a person is `{id, n, av, s, r}` plus `h: 1` (hand raised) and `m` (status note) when set |
@@ -49,7 +49,7 @@ Every connection starts with a full `hello`; the same happens on every reconnect
 | `fol` | `id`, `n` | you are now following (or stopped, `id` 0) |
 | `wv` | `from`, `n` | somebody waved at you |
 | `wvr` | `id`, `st` ok / busy / away / offline | what happened to your wave |
-| `ac` | `c` [count per area] | visible people per map area, in map order; sent with `hello` and then at most every 2 s when a count changes |
+| `ac` | `c` [count per area], `cc` [live-call count per area] | visible people per map area, in map order, and how many of them are in that area's room-group conversation (meeting rooms and private offices only; open-floor calls and the spotlight are never attributed); sent with `hello` and then at most every 2 s when either count changes |
 | `ann` | `n` sender name, `x` text | an administrator's announcement banner (one line, at most 280 characters, never stored) |
 | `go` | `ok`, `x`, `y` | a walk-to was accepted (the server now steers you, `self` carries the positions) or refused (`ok: false`: no path, nobody there); its end arrives as `fol` with `id` 0 |
 | `self` | `x`, `y`, `dx`, `dy`, `d`, `tp` | your authoritative position while following or walking to a place, once more where a guided walk stops, and after a portal (`tp`) |
