@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { ReactNode } from "react";
 import type { ActiveOrg, OrgSummary } from "../store";
 import { AuthScreen } from "./AuthScreen";
 import { Onboarding } from "./Onboarding";
@@ -7,6 +8,7 @@ import { TeamPage, WorkspacePage } from "./TeamPage";
 import { JoinScreen } from "./JoinScreen";
 import { PlatformConsole } from "./PlatformConsole";
 import { OfficeScreen } from "./OfficeScreen";
+import { MotionSync } from "./MotionSync";
 import { getState, setDashNav, setState, useStore } from "../store";
 
 interface Me {
@@ -124,18 +126,29 @@ export function App() {
       .then((j: Me) => routeMe(j))
       .catch(() => setState({ phase: "join" }));
   }, []);
-  if (phase === "boot") return <div className="boot" />;
-  if (phase === "auth") return <AuthScreen />;
-		if (location.hash === "#platform" && platformAdmin) return <PlatformConsole />;
-  if (phase === "onboarding") return <Onboarding />;
-  if (phase === "org") {
+  // MotionSync renders nothing: it owns <html data-motion> for the reduced-motion CSS block
+  // and the game-side gates. It must run in every phase, so it wraps the phase router.
+  let screen: ReactNode;
+  if (phase === "boot") screen = <div className="boot" />;
+  else if (phase === "auth") screen = <AuthScreen />;
+  else if (location.hash === "#platform" && platformAdmin) screen = <PlatformConsole />;
+  else if (phase === "onboarding") screen = <Onboarding />;
+  else if (phase === "org") {
     const m = location.pathname.match(/^\/organizations\/([^/]+)(?:\/teams\/([^/]+))?\/workspaces\/([^/]+)/);
-    if (m && m[3]) return <WorkspacePage orgSlug={m[1]} teamSlug={m[2] ?? ""} wsSlug={m[3]} />;
-    const t2 = location.pathname.match(/^\/organizations\/([^/]+)\/teams\/([^/]+)/);
-    if (t2) return <TeamPage orgSlug={t2[1]} teamSlug={t2[2]} />;
-    if (m && m[1]) return <OrgPage orgSlug={m[1]} />;
-    return <OrgPage orgSlug={activeOrg?.slug ?? orgs[0]?.slug ?? ""} />;
+    if (m && m[3]) screen = <WorkspacePage orgSlug={m[1]} teamSlug={m[2] ?? ""} wsSlug={m[3]} />;
+    else {
+      const t2 = location.pathname.match(/^\/organizations\/([^/]+)\/teams\/([^/]+)/);
+      if (t2) screen = <TeamPage orgSlug={t2[1]} teamSlug={t2[2]} />;
+      else if (m && m[1]) screen = <OrgPage orgSlug={m[1]} />;
+      else screen = <OrgPage orgSlug={activeOrg?.slug ?? orgs[0]?.slug ?? ""} />;
+    }
   }
-  if (phase === "join") return <JoinScreen />;
-  return <OfficeScreen />;
+  else if (phase === "join") screen = <JoinScreen />;
+  else screen = <OfficeScreen />;
+  return (
+    <>
+      <MotionSync />
+      {screen}
+    </>
+  );
 }

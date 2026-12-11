@@ -7,6 +7,8 @@ import { petFrames, PET_FEET_Y, PET_H, type PetFrames } from "./pets";
 import { followOwner, newPet, type PetState } from "./petFollow";
 import { bakeMap } from "./mapArt";
 import { ART } from "./art/pixel";
+import { getState } from "../store";
+import { resolveMotion } from "../ui/motion";
 
 const T = 16;
 // Reference view in world pixels. A 240x160 handheld screen would be 15x10 tiles; an office wants a little more room.
@@ -21,6 +23,12 @@ const BOX_HH = 3;
 const SUB_STEP_PX = 4;
 const MAX_ADVANCE = 1; // seconds integrated at most in one go (a backgrounded tab)
 const OFFSET_TAU = 0.08; // seconds over which a remote correction blends in
+
+/** Reduced motion (settings F3): the explicit setting wins over the OS media query. It gates
+ *  decorative motion — the dance — while the walk cycle stays: it is functional information. */
+function motionReduced(): boolean {
+  return resolveMotion(getState().settings.reducedMotion, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
 const SELF_TAU = 0.12; // seconds over which a correction of my own position blends in
 // ...but on each axis never faster than this fraction of the slowest per-axis walking speed (a diagonal
 // walk), so a held key never draws a step back in any direction
@@ -549,7 +557,9 @@ export class WorldView {
     this.dirty = true;
     if (kind === DANCE) {
       const e = this.ents.get(id);
-      if (e) e.danceUntil = performance.now() + 2400;
+      // reduced motion skips the dance entirely (decorative); the emote bubble itself has no
+      // per-frame float in the current art — it only tracks its avatar, so nothing to gate
+      if (e) e.danceUntil = motionReduced() ? 0 : performance.now() + 2400;
       return;
     }
     const emoji = EMOTES[kind - 1];
