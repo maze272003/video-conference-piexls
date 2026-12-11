@@ -247,6 +247,7 @@ class Session {
         meetingOpen: m.k === "r" && !suppressed,
         meetingSuppress: m.k === "r" && suppressed ? roomKey : null,
         transcript: [] });
+      if (getState().updateAvailable) setState({ updateAvailable: false }); // the call started: hide a shown banner (pendingVer stays armed, leave re-shows it)
       view.setInConversation(new Set(m.m));
       if (m.tok && m.url) {
         media.join({ url: m.url, token: m.tok, room: m.room }).catch(() => {
