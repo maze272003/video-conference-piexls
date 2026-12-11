@@ -15,6 +15,10 @@ import (
 	"time"
 )
 
+// Version is the build stamp (git short commit) injected with -ldflags -X at build time.
+// "dev" (source builds) and "" are omitted from the client's hello, so they never banner.
+var Version = "dev"
+
 type Config struct {
 	Env            string // dev | production
 	Addr           string
@@ -27,6 +31,9 @@ type Config struct {
 	// MetricsToken protects /metrics with a bearer token. In dev, an empty token leaves /metrics open;
 	// in production an empty token disables the endpoint (404).
 	MetricsToken string
+	// Version is the build stamp advertised in the hello config; the client compares it
+	// with the last one it saw to show an update banner. Overridable for tests.
+	Version string
 
 	LiveKitURL    string // public ws(s) URL used by browsers
 	LiveKitAPIURL string // http(s) URL used by this server for admin calls
@@ -161,13 +168,19 @@ func Load() (*Config, error) {
 		}
 	}
 	c := &Config{
-		Env:                     env("TILEWORK_ENV", "dev"),
-		Addr:                    env("TILEWORK_ADDR", ":8080"),
-		DBPath:                  env("TILEWORK_DB", "data/tilework.db"),
-		StaticDir:               env("TILEWORK_STATIC_DIR", ""),
-		OfficeSlug:              env("TILEWORK_OFFICE_SLUG", "default"),
-		OfficeName:              env("TILEWORK_OFFICE_NAME", "Office"),
-		MetricsToken:            env("TILEWORK_METRICS_TOKEN", ""),
+		Env:          env("TILEWORK_ENV", "dev"),
+		Addr:         env("TILEWORK_ADDR", ":8080"),
+		DBPath:       env("TILEWORK_DB", "data/tilework.db"),
+		StaticDir:    env("TILEWORK_STATIC_DIR", ""),
+		OfficeSlug:   env("TILEWORK_OFFICE_SLUG", "default"),
+		OfficeName:   env("TILEWORK_OFFICE_NAME", "Office"),
+		MetricsToken: env("TILEWORK_METRICS_TOKEN", ""),
+		Version: func() string {
+			if v := env("TILEWORK_VERSION", ""); v != "" {
+				return v
+			}
+			return Version
+		}(),
 		SessionTTL:              time.Duration(envInt("TILEWORK_SESSION_DAYS", 30)) * 24 * time.Hour,
 		LiveKitURL:              env("LIVEKIT_URL", ""),
 		LiveKitAPIURL:           env("LIVEKIT_API_URL", ""),

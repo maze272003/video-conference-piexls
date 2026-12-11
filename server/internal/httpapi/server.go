@@ -288,6 +288,7 @@ func (s *Server) worldFor(o *store.Office) (*world.World, error) {
 		}
 	}
 	w.RecEnabled = s.recordingEnabled()
+	w.Ver = s.cfg.Version
 	w.OnRecordingEnd = func(officeID int64, areaID string, recID int64, reason string) {
 		// the world never blocks: finalize on the worker pool through the egress job queue
 		select {

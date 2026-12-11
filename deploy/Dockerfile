@@ -14,11 +14,13 @@ FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
 # the exact floor (the govulncheck-clean stdlib), and Go auto-switches to it if needed.
 ARG TARGETOS=linux
 ARG TARGETARCH
+# Build stamp: pass --build-arg TILEWORK_VERSION=$(git rev-parse --short HEAD). Empty keeps it off the wire.
+ARG TILEWORK_VERSION=
 WORKDIR /s
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/tilework ./cmd/tilework \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X tilework/internal/config.Version=${TILEWORK_VERSION}" -o /out/tilework ./cmd/tilework \
  && mkdir /data
 
 FROM gcr.io/distroless/static-debian12:nonroot
