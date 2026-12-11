@@ -93,6 +93,7 @@ type ev struct {
 	occ     chan map[string]int
 	errc    chan error
 	x, y    int
+	m       int // minutes for a busy expiry (0 = none)
 	wb      *BoardMsg
 	rec     RecState
 	brec    chan bool
@@ -149,6 +150,7 @@ type World struct {
 	counts     []int     // scratch for publishCounts
 	lastCounts []int     // last published head count per area
 	countsAt   time.Time // last head-count pass
+	statusPend int       // players with a pending busy expiry; tick skips the expiry pass when it is 0
 
 	players map[uint32]*Player
 	list    []*Player
@@ -276,8 +278,8 @@ func (c *Conn) Input(ctx context.Context, seq uint32, dx, dy int8, run bool) {
 func (c *Conn) GoTo(ctx context.Context, x, y int, id uint32) {
 	c.w.post(ctx, ev{kind: evGoto, p: c.P, gen: c.Gen, x: x, y: y, id: id})
 }
-func (c *Conn) SetStatus(ctx context.Context, s string) {
-	c.w.post(ctx, ev{kind: evStatus, p: c.P, gen: c.Gen, s: s})
+func (c *Conn) SetStatus(ctx context.Context, s string, mins int) {
+	c.w.post(ctx, ev{kind: evStatus, p: c.P, gen: c.Gen, s: s, m: mins})
 }
 func (c *Conn) SetConsent(ctx context.Context, b bool) {
 	c.w.post(ctx, ev{kind: evConsent, p: c.P, gen: c.Gen, b: b})
@@ -547,7 +549,7 @@ func (w *World) handle(e ev, now time.Time) {
 		w.St.InputMsgs.Add(1)
 		w.doInput(p, e.seq, e.dx, e.dy, e.b, now)
 	case evStatus:
-		w.doStatus(p, e.s)
+		w.doStatus(p, e.s, e.m, now)
 	case evConsent:
 		p.consent = e.b
 		if !e.b {
@@ -644,7 +646,7 @@ func (w *World) doJoin(e ev, now time.Time) {
 	out := make(chan []byte, w.cfg.OutQueue)
 	p.out = out
 	w.resub(p)
-	w.sendHello(p)
+	w.sendHello(p, now)
 	if len(w.lastCounts) > 0 {
 		w.sendCopy(p, w.countsMsg())
 	}
@@ -724,6 +726,7 @@ func (w *World) doDetach(p *Player, now time.Time) {
 }
 
 func (w *World) removePlayer(p *Player) {
+	w.clearStatusExpiry(p)
 	w.occLeave(p)
 	w.dropSocial(p)
 	w.leaveGroup(p)
@@ -818,17 +821,28 @@ func (w *World) sendAck(p *Player, seq uint32) {
 	}
 }
 
-func (w *World) doStatus(p *Player, s string) {
+func (w *World) doStatus(p *Player, s string, mins int, now time.Time) {
 	switch s {
 	case StatusAvailable, StatusBusy, StatusAway, StatusInvisible:
 	default:
 		return
 	}
-	if p.Status == s {
-		return
+	dur := time.Duration(0)
+	if s == StatusBusy && mins >= 1 && mins <= 240 {
+		dur = time.Duration(mins) * time.Minute
+	}
+	if p.Status == s && dur == 0 {
+		return // same status without a duration: a pending timer keeps running (a reconnect re-assert is a no-op)
+	}
+	if !p.statusUntil.IsZero() { // any visible change re-arms or clears the timer
+		w.clearStatusExpiry(p)
 	}
 	prev := p.Status
 	p.Status = s
+	if dur > 0 {
+		p.statusUntil = now.Add(dur)
+		w.statusPend++
+	}
 	if s != StatusAvailable {
 		w.leaveGroup(p) // busy/away/invisible never sit in automatic conversations
 	}
@@ -836,9 +850,33 @@ func (w *World) doStatus(p *Player, s string) {
 		w.hide(p)
 	} else if prev == StatusInvisible {
 		w.insertVisible(p)
-		w.sendState(p, time.Now())
+		w.sendState(p, now)
 	}
 	w.rUpd[p.ID] = struct{}{}
+}
+
+func (w *World) clearStatusExpiry(p *Player) {
+	if p.statusUntil.IsZero() {
+		return
+	}
+	p.statusUntil = time.Time{}
+	if w.statusPend > 0 {
+		w.statusPend--
+	}
+}
+
+// expireStatuses flips expired busy timers back to available. tick calls it only when a
+// timer is pending (statusPend > 0): the common tick pays one integer compare and no
+// allocation. The flip goes out through the regular roster path, like a manual change.
+func (w *World) expireStatuses(now time.Time) {
+	for _, p := range w.list {
+		if p.statusUntil.IsZero() || p.statusUntil.After(now) {
+			continue
+		}
+		w.clearStatusExpiry(p)
+		p.Status = StatusAvailable
+		w.rUpd[p.ID] = struct{}{}
+	}
 }
 
 func cleanText(s string, max int) string {

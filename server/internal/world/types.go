@@ -100,12 +100,13 @@ type group struct {
 
 // Player is world-owned state. Fields are only touched from the world goroutine.
 type Player struct {
-	ID      uint32
-	Name    string
-	Avatar  json.RawMessage
-	Role    string
-	MapEdit bool
-	Status  string
+	ID          uint32
+	Name        string
+	Avatar      json.RawMessage
+	Role        string
+	MapEdit     bool
+	Status      string
+	statusUntil time.Time // pending busy expiry (zero = none); memory only, dropped on restart
 
 	X, Y     float64
 	Dx, Dy   int8

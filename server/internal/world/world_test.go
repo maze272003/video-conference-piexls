@@ -531,7 +531,7 @@ func TestHelloCarriesOfficeChatHistoryAndProfileChangesReachTheRoster(t *testing
 	// every admin\'s hello frame (the map stayed dark after entering a workspace)
 	b2 := h.add(9, "admin", sx, sy)
 	b2.MapEdit = true
-	h.w.sendHello(b2)
+	h.w.sendHello(b2, h.now)
 	hello2 := ""
 	for _, f := range drain(b2) {
 		if strings.HasPrefix(f, `{"t":"hello"`) {

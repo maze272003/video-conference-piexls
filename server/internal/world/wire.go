@@ -117,7 +117,7 @@ func (w *World) entry(p *Player) []byte {
 	return b
 }
 
-func (w *World) sendHello(p *Player) {
+func (w *World) sendHello(p *Player, now time.Time) {
 	b := make([]byte, 0, 4096+len(w.m.JSON)+len(w.players)*110)
 	b = append(b, `{"t":"hello","you":`...)
 	b = strconv.AppendUint(b, uint64(p.ID), 10)
@@ -129,7 +129,14 @@ func (w *World) sendHello(p *Player) {
 	}
 	b = append(b, `,"status":"`...)
 	b = append(b, p.Status...)
-	b = append(b, `","office":`...)
+	b = append(b, '"')
+	if !p.statusUntil.IsZero() {
+		if secs := int64(p.statusUntil.Sub(now).Seconds()); secs > 0 {
+			b = append(b, `,"se":`...)
+			b = strconv.AppendInt(b, secs, 10)
+		}
+	}
+	b = append(b, `,"office":`...)
 	nb, _ := json.Marshal(w.Name)
 	b = append(b, nb...)
 	b = append(b, `,"cfg":{"speed":`...)
@@ -350,6 +357,9 @@ func (w *World) tick(now time.Time) {
 		w.nextProx = now.Add(w.cfg.ProxEvery)
 	}
 	w.reconcileSpot(now)
+	if w.statusPend > 0 {
+		w.expireStatuses(now)
+	}
 	w.flushRoster()
 	w.publishCounts(now)
 	for _, p := range w.list {
