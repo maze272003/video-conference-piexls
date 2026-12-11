@@ -1,6 +1,8 @@
 // CSP derivation probe (stabilize & secure, T1 follow-up): the served
-// Content-Security-Policy comes from configuration only — the LiveKit host in both
-// schemes, and Chrome's speech endpoint strictly behind TILEWORK_ALLOW_SPEECH=1. Run in
+// Content-Security-Policy comes from configuration only — the LiveKit host in all
+// four schemes (ws/wss for the socket, http/https for the SDK's signal-error
+// validation probe), and Chrome's speech endpoint strictly behind
+// TILEWORK_ALLOW_SPEECH=1. Run in
 // BOTH variants, same built client, real browser:
 //   TILEWORK_ALLOW_SPEECH=1 node run.mjs csp-speech   (speech-on CSP)
 //   node run.mjs csp-speech                            (default CSP, no speech endpoint)
@@ -25,8 +27,8 @@ export async function run() {
     // --- 1. the header the browser actually received (same-origin responses expose it)
     const csp = await a.page.evaluate(() => fetch("/").then((r) => r.headers.get("content-security-policy")));
     const connect = /connect-src ([^;]+)/.exec(csp ?? "")?.[1] ?? "";
-    check("the served CSP allows exactly the configured SFU host in both schemes and no wildcard",
-      connect.includes(`ws://${host}`) && connect.includes(`wss://${host}`) && !connect.includes("*") && (csp ?? "").includes("default-src 'self'"),
+    check("the served CSP allows exactly the configured SFU host in all four schemes and no wildcard",
+      connect.includes(`ws://${host}`) && connect.includes(`wss://${host}`) && connect.includes(`http://${host}`) && connect.includes(`https://${host}`) && !connect.includes("*") && (csp ?? "").includes("default-src 'self'"),
       JSON.stringify({ csp }));
     check("the speech endpoint is in connect-src only behind TILEWORK_ALLOW_SPEECH=1",
       connect.includes("https://www.google.com/speech-api/") === speech,

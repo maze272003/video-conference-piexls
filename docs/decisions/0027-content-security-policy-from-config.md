@@ -28,10 +28,16 @@ Two problems and one gap:
 ## Decision
 
 - **The policy is computed from config, once, per server.** `connect-src` is `'self'` plus
-  the host of the configured `TILEWORK_LIVEKIT_URL` in both schemes (`ws://` and `wss://`
-  of that host: the client is handed the URL verbatim, and some deployments rewrite the
-  scheme at the proxy). No LiveKit URL configured → `'self'` alone. The hardcoded tenant
-  URL and the bare `ws:`/`wss:` wildcards are deleted.
+  the host of the configured `TILEWORK_LIVEKIT_URL` in all four schemes (`ws://`, `wss://`,
+  `http://`, `https://` of that host). The WebSocket schemes carry the signal socket, which
+  the client is handed verbatim — some deployments rewrite the scheme at the proxy. The
+  HTTP(S) schemes carry the LiveKit SDK's signal-error probe: when a signal WebSocket fails,
+  livekit-client fetches the same origin over plain HTTP(S)
+  (`/rtc/v1/validate?access_token=…&join_request=…`) to learn why, and a ws/wss-only policy
+  turns that diagnostic into browser console errors while media keeps flowing (observed in a
+  real-browser run during this round's gauntlet). No LiveKit URL configured → `'self'` alone.
+  The hardcoded tenant URL and the bare `ws:`/`wss:` wildcards are deleted. `http://` on an
+  HTTPS-served page stays inert under mixed-content rules, so the additions are safe there.
 - **Embeds load, sandboxed.** `img-src` gains `https:` and `frame-src` gains `https:` so
   the documented objects work. This is an accepted, deliberate trade-off: the wildcard is
   broad, but the control is not the CSP — it is the sandbox (no `allow-same-origin`, so an
@@ -49,13 +55,14 @@ Two problems and one gap:
   for React's per-element style attributes; media arrive as `blob:`; `frame-ancestors
   'none'`, `object-src 'none'`, `base-uri`, `form-action` as before).
 - `headers_test.go` pins the matrix: dev LiveKit URL, production URL, empty URL, speech
-  on and off, the embed entries, and the absence of the tenant URL and of any bare `ws:` /
-  `wss:` token.
+  on and off, the embed entries, the four schemes of the SFU host, and the absence of the
+  tenant URL and of any bare `ws:` / `wss:` token.
 
 ## Consequences
 
 - **Security:** the page's connect surface shrinks from "any WebSocket host plus a foreign
-  tenant" to exactly `'self'` and the operator's own SFU host. Embedded frames remain
+  tenant" to exactly `'self'` and the operator's own SFU host — all four schemes of that
+  one host:port, no scheme wildcards. Embedded frames remain
   possible from any https origin, contained by the sandbox and the click-gate — the
   residual risk is an operator embedding a hostile page that their own admin placed on the
   map, which the map-validation and object-permission rules already bound (absolute https

@@ -29,17 +29,18 @@ func cspOf(t *testing.T, r *rig) string {
 	return rec.Header().Get("Content-Security-Policy")
 }
 
-// The CSP is derived from config: the SFU host (both schemes), the speech endpoint only
-// when opted in, embed-capable img/frame sources, and no hardcoded tenant URL or scheme
-// wildcards.
+// The CSP is derived from config: the SFU host (all four schemes), the speech endpoint
+// only when opted in, embed-capable img/frame sources, and no hardcoded tenant URL or
+// scheme wildcards.
 func TestCSPFromConfig(t *testing.T) {
 	r1 := newRig(t, func(c *config.Config) { c.LiveKitURL = "wss://media.example.com" })
 	got := cspOf(t, r1)
 	connect := cspDirective(got, "connect-src")
 	tokens := strings.Fields(connect)
 	has := func(v string) bool { return slices.Contains(tokens, v) }
-	if !has("'self'") || !has("wss://media.example.com") || !has("ws://media.example.com") {
-		t.Fatalf("connect-src must carry the configured host in both schemes: %q", connect)
+	if !has("'self'") || !has("wss://media.example.com") || !has("ws://media.example.com") ||
+		!has("https://media.example.com") || !has("http://media.example.com") {
+		t.Fatalf("connect-src must carry the configured host in all four schemes (the LiveKit SDK also probes the SFU over HTTP(S) when a signal connection fails): %q", connect)
 	}
 	if strings.Contains(got, "tilepixel") {
 		t.Fatalf("the hardcoded tenant URL must be gone: %q", got)

@@ -490,16 +490,19 @@ func (s *Server) secureHeaders(h http.Handler) http.Handler {
 }
 
 // csp derives the Content-Security-Policy from the configuration: only the configured
-// SFU host is connectable (in both schemes), never a hardcoded tenant URL or a bare
+// SFU host is connectable (in all four schemes), never a hardcoded tenant URL or a bare
 // scheme wildcard. img-src/frame-src allow https: for the documented embedded-sites and
 // images workspace objects — the sandbox (no allow-same-origin) and the ObjectDialog
 // click-gate remain the isolation control (ADR 0027).
 func (s *Server) csp() string {
 	connect := "'self'"
 	if h := mediaHost(s.cfg.LiveKitURL); h != "" {
-		// the configured SFU host in both schemes: the client is handed the URL verbatim,
-		// and some deployments rewrite the scheme at the proxy
-		connect += " ws://" + h + " wss://" + h
+		// the configured SFU host in all four schemes: the client is handed the URL
+		// verbatim, some deployments rewrite the scheme at the proxy, and the LiveKit
+		// SDK's signal-error handler probes the same origin over plain HTTP(S)
+		// (/rtc/v1/validate?join_request=...) to learn why a connection failed —
+		// blocking that surfaced as browser console errors while media still flowed
+		connect += " ws://" + h + " wss://" + h + " http://" + h + " https://" + h
 	}
 	if s.cfg.AllowSpeech {
 		// opt-in (TILEWORK_ALLOW_SPEECH=1): Chrome's built-in Web Speech recognition.
