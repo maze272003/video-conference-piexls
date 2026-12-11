@@ -174,6 +174,7 @@ export interface State {
   /** per-member office map-editor grant / org role (server truth from hello) */
   mapEdit: boolean;
   status: Status;
+  statusUntil: number | null; // own busy-timer end (epoch ms), display only — the server decides
   office: string;
   mediaAvailable: boolean;
   /** Meeting recording is configured on this server (hello cfg.rec). */
@@ -257,6 +258,7 @@ const initial: State = {
   role: "member",
   mapEdit: false,
   status: "available",
+  statusUntil: null,
   office: "",
   mediaAvailable: false,
   recAvailable: false,

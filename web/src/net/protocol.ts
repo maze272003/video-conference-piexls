@@ -68,6 +68,8 @@ export interface Hello {
   /** per-member office map-editor grant (organization_members.can_edit_map) or an org role */
   mapEdit?: true;
   status: Status;
+  /** whole seconds left on the sender's own busy timer (absent when none) */
+  se?: number;
   office: string;
   cfg: { speed: number; run?: number; tick: number; media: boolean; rec?: boolean; x: number; y: number; deny: number[]; lk?: number[] };
   map: MapData;

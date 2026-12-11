@@ -117,7 +117,7 @@ class Session {
         // The server replays the persisted office chat on every connect; other scopes are kept as they are.
         const history: ChatMsg[] = (m.chat ?? []).map((c) => ({ id: ++this.chatId, sc: "o", from: c.f, text: c.x, ts: c.ts, n: c.n }));
         setState({ chat: [...history, ...getState().chat.filter((c) => c.sc !== "o")] });
-        setState({ meId: m.you, role: m.role, mapEdit: m.mapEdit === true, status: m.status, office: m.office, mediaAvailable: m.cfg.media, recAvailable: m.cfg.rec === true, roster, phase: "play", locked: m.cfg.lk ?? [], rec: null });
+        setState({ meId: m.you, role: m.role, mapEdit: m.mapEdit === true, status: m.status, statusUntil: typeof m.se === "number" && m.se > 0 ? Date.now() + m.se * 1000 : null, office: m.office, mediaAvailable: m.cfg.media, recAvailable: m.cfg.rec === true, roster, phase: "play", locked: m.cfg.lk ?? [], rec: null });
         view.setMap(m.map, m.cfg.deny);
         view.clearRemote();
         view.setMe(m.you, m.cfg.x, m.cfg.y, m.cfg.speed, m.cfg.run ?? 2);
@@ -143,7 +143,7 @@ class Session {
         view.setPeople(roster);
         const me = roster.get(getState().meId);
         if (me && this.handWanted !== null && !!me.h === this.handWanted) this.handWanted = null; // confirmed
-        if (me && me.s !== "offline" && me.s !== getState().status) setState({ status: me.s as Status });
+        if (me && me.s !== "offline" && me.s !== getState().status) setState({ status: me.s as Status, statusUntil: me.s === "available" ? null : getState().statusUntil });
         break;
       }
       case "tr":
@@ -268,9 +268,9 @@ class Session {
   }
 
   // ---- user actions ----
-  setStatus(s: Status) {
-    setState({ status: s });
-    this.socket?.send({ t: "st", v: s });
+  setStatus(s: Status, mins?: number) {
+    setState({ status: s, ...(s === "busy" && mins ? { statusUntil: Date.now() + mins * 60000 } : s !== "busy" ? { statusUntil: null } : {}) });
+    this.socket?.send({ t: "st", v: s, ...(mins ? { m: mins } : {}) });
   }
   setConsent(b: boolean) {
     setState({ consent: b });
